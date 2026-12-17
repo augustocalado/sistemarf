@@ -45,6 +45,10 @@ export interface UserQuery extends PageParams {
 
 export interface PropertyQuery extends PageParams, SearchFilters {
   companyId?: string
+  /** Filtra pelos imóveis cadastrados por um usuário específico */
+  createdByUserId?: string
+  /** Usuário que está consultando — necessário para autorizar busca por dados privados */
+  viewerId?: string
 }
 
 export interface CompanyQuery extends PageParams {
@@ -71,6 +75,7 @@ export interface PaymentQuery extends PageParams {
 
 export interface ImportQuery extends PageParams {
   companyId?: string
+  userId?: string
   status?: ImportStatus | ''
 }
 

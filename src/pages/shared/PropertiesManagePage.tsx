@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Eye, House, Pencil, Plus, Search, Trash } from 'lucide-react'
+import { Eye, FileSpreadsheet, House, Pencil, Plus, Search, Trash } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
+import { Button, buttonStyles } from '@/components/ui/Button'
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable'
 import { EmptyState } from '@/components/ui/Feedback'
 import { ConfirmDialog } from '@/components/ui/Modal'
@@ -15,12 +15,12 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useQuery } from '@/hooks/useQuery'
-import { propertyService, type PropertyView } from '@/services/properties/propertyService'
+import { propertyService, toProperty, type PropertyView } from '@/services/properties/propertyService'
 import type { Property, PropertyPurpose, PropertyStatus } from '@/types'
 import { formatCurrency, formatDate } from '@/utils/format'
 
 interface PropertiesManagePageProps {
-  scope: 'master' | 'company'
+  scope: 'master' | 'company' | 'broker'
 }
 
 export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
@@ -40,12 +40,16 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
   const [busy, setBusy] = useState(false)
 
   const companyId = scope === 'company' ? (session?.companyId ?? undefined) : undefined
+  const createdByUserId = scope === 'broker' ? (session?.userId ?? undefined) : undefined
+  const viewerId = session?.userId
 
   const { data: filterOptions } = useQuery(() => propertyService.getFilterOptions(), [])
   const { data: result, loading, reload } = useQuery(
     () =>
       propertyService.search({
         companyId,
+        createdByUserId,
+        viewerId,
         term: debouncedSearch || undefined,
         status: status || undefined,
         purpose: purpose || undefined,
@@ -55,7 +59,7 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
         sortBy: sort.by,
         sortDir: sort.dir,
       }),
-    [companyId, debouncedSearch, status, purpose, city, page, pageSize, sort.by, sort.dir],
+    [companyId, createdByUserId, viewerId, debouncedSearch, status, purpose, city, page, pageSize, sort.by, sort.dir],
   )
 
   useEffect(() => {
@@ -70,17 +74,12 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
   }
 
   const openEdit = async (row: PropertyView) => {
-    const fresh = await propertyService.getDetail(row.id).then((d) => d?.property ?? null)
+    const fresh = await propertyService.getDetail(row.id, session?.userId).then((d) => d?.property ?? null)
     if (!fresh) {
       toast.error('Não foi possível carregar o imóvel para edição.')
       return
     }
-    const { builderName: _b, developerName: _d, companyName: _c, developmentName: _dn, ...property } = fresh
-    void _b
-    void _d
-    void _c
-    void _dn
-    setEditing(property)
+    setEditing(toProperty(fresh))
     setFormOpen(true)
   }
 
@@ -171,7 +170,7 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
       key: 'status',
       header: 'Disponibilidade',
       render: (row) =>
-        session && canManageProperty(session, row.companyId) ? (
+        session && canManageProperty(session, row) ? (
           <select
             value={row.status}
             onChange={(e) => void changeStatus(row, e.target.value as PropertyStatus)}
@@ -237,12 +236,28 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
         subtitle={
           scope === 'master'
             ? 'Carteira completa de imóveis das imobiliárias. Cadastre, edite, altere a disponibilidade e acompanhe cada anúncio.'
-            : 'Gerencie a carteira de imóveis da sua imobiliária. Cadastre novos imóveis, atualize valores e disponibilidade.'
+            : scope === 'broker'
+              ? 'Cadastre e gerencie os imóveis que você cadastrou. O endereço, o nome e o contato do proprietário são visíveis apenas para você.'
+              : 'Gerencie a carteira de imóveis da sua imobiliária. Cadastre novos imóveis, atualize valores e disponibilidade.'
         }
         actions={
-          <Button variant="accent" leftIcon={<Plus className="h-4 w-4" />} onClick={openCreate}>
-            Novo imóvel
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            {scope === 'broker' && (
+              <Link to="/corretor/importacao" className={buttonStyles({ variant: 'outline' })}>
+                <FileSpreadsheet className="h-4 w-4" />
+                Importar tabela
+              </Link>
+            )}
+            {scope === 'company' && (
+              <Link to="/imobiliaria/importacao" className={buttonStyles({ variant: 'outline' })}>
+                <FileSpreadsheet className="h-4 w-4" />
+                Importar tabela
+              </Link>
+            )}
+            <Button variant="accent" leftIcon={<Plus className="h-4 w-4" />} onClick={openCreate}>
+              Novo imóvel
+            </Button>
+          </div>
         }
       />
 
@@ -329,7 +344,11 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
             <EmptyState
               icon={<House className="h-7 w-7" />}
               title="Nenhum imóvel cadastrado"
-              description="Cadastre o primeiro imóvel da carteira ou importe uma planilha com vários imóveis de uma só vez."
+              description={
+                scope === 'broker'
+                  ? 'Você ainda não cadastrou nenhum imóvel. Cadastre o primeiro para vê-lo nas buscas da plataforma.'
+                  : 'Cadastre o primeiro imóvel da carteira ou importe uma planilha com vários imóveis de uma só vez.'
+              }
               action={
                 <Button variant="accent" leftIcon={<Plus className="h-4 w-4" />} onClick={openCreate}>
                   Cadastrar imóvel
@@ -363,7 +382,7 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
           setEditing(null)
         }}
         property={editing}
-        defaultCompanyId={scope === 'company' ? (session?.companyId ?? undefined) : undefined}
+        defaultCompanyId={scope === 'master' ? undefined : (session?.companyId ?? undefined)}
         onSaved={() => reload()}
       />
 

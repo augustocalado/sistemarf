@@ -107,10 +107,18 @@ export interface Property {
   developmentId: string | null
   builderId: string
   developerId: string | null
-  companyId: string
+  /** Imobiliária responsável (null para corredor autônomo) */
+  companyId: string | null
+  /** Usuário que cadastrou o imóvel — único com acesso ao endereço, proprietário e contato */
+  createdByUserId: string
+  /** Nome do proprietário — dado privado, visível apenas para quem cadastrou o imóvel */
+  ownerName: string
+  /** Contato do proprietário (telefone/WhatsApp/e-mail) — dado privado, visível apenas para quem cadastrou o imóvel */
+  ownerContact: string
   state: string
   city: string
   neighborhood: string
+  /** Endereço completo — dado privado, visível apenas para quem cadastrou o imóvel */
   address: string
   type: PropertyType
   purpose: PropertyPurpose

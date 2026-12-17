@@ -82,6 +82,8 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
       title: 'Principal',
       items: [
         { to: '/corretor/dashboard', label: 'Meu painel', icon: LayoutDashboard, permission: 'broker.dashboard', end: true, keywords: 'dashboard inicio' },
+        { to: '/corretor/imoveis', label: 'Meus imóveis', icon: House, permission: 'broker.properties', keywords: 'imoveis cadastro carteira' },
+        { to: '/corretor/importacao', label: 'Importar tabelas', icon: FileSpreadsheet, permission: 'broker.imports', keywords: 'tabelas planilhas importacao xlsx csv xml' },
         { to: '/corretor/busca', label: 'Buscar imóveis', icon: Search, permission: 'broker.search', keywords: 'pesquisa filtros imoveis' },
       ],
     },

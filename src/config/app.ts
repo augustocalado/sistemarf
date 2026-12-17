@@ -101,6 +101,8 @@ export const IMPORT_COLUMNS: readonly ImportColumnDef[] = [
   { key: 'city', label: 'Cidade', required: true },
   { key: 'neighborhood', label: 'Bairro', required: true },
   { key: 'address', label: 'Endereço' },
+  { key: 'ownerName', label: 'Proprietário' },
+  { key: 'ownerContact', label: 'Contato do proprietário' },
   { key: 'area', label: 'Metragem (m²)' },
   { key: 'bedrooms', label: 'Dormitórios' },
   { key: 'suites', label: 'Suítes' },

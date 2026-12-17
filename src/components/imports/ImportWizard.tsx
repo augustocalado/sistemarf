@@ -25,15 +25,15 @@ const FILE_TYPES: { type: ImportFileType; label: string; description: string }[]
 ]
 
 const CSV_TEMPLATE = [
-  'codigo;titulo;tipo;finalidade;preco;cidade;bairro;estado;metragem;dormitorios;suites;vagas;construtora;empreendimento;status',
-  'BC-3001;Apartamento modelo 2 suítes;apartamento;venda;1250000;Balneário Camboriú;Barra Sul;SC;88;3;2;2;Construtora Atlântica;Residencial Vista Mar;disponivel',
+  'codigo;titulo;tipo;finalidade;preco;cidade;bairro;estado;endereco;proprietario;contato_proprietario;metragem;dormitorios;suites;vagas;construtora;empreendimento;status',
+  'BC-3001;Apartamento modelo 2 suítes;apartamento;venda;1250000;Balneário Camboriú;Barra Sul;SC;Av. Atlântica, 1500 - Apto 802;Maria Silva;(47) 99999-1234;88;3;2;2;Construtora Atlântica;Residencial Vista Mar;disponivel',
 ].join('\n')
 
 interface ImportWizardProps {
   open: boolean
   onClose: () => void
-  /** Empresa fixa (perfil imobiliária). No master o usuário escolhe. */
-  fixedCompanyId?: string
+  /** Empresa fixa (perfil imobiliária/corretor). No master o usuário escolhe. */
+  fixedCompanyId?: string | null
   onImported?: (result: { record: PropertyImport; createdProperties: Property[] }) => void
 }
 
@@ -41,6 +41,7 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
   const { session } = useAuth()
   const { toast } = useToast()
   const isMaster = session?.role === 'master'
+  const isBroker = session?.role === 'broker'
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
   const [step, setStep] = useState(0)
@@ -52,6 +53,10 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
   const [submitting, setSubmitting] = useState(false)
 
   const { data: companies } = useQuery(() => (open && isMaster ? repositories.companies.listAll() : Promise.resolve([])), [open, isMaster])
+  const { data: ownCompany } = useQuery(
+    () => (open && !isMaster && (fixedCompanyId || session?.companyId) ? repositories.companies.getById(fixedCompanyId || session?.companyId || '') : Promise.resolve(null)),
+    [open, isMaster, fixedCompanyId, session?.companyId],
+  )
   const { data: allProperties } = useQuery(() => (open ? repositories.properties.listAll() : Promise.resolve([])), [open])
   const existingCodes = useMemo(() => new Set((allProperties ?? []).map((p) => p.code.toLowerCase())), [allProperties])
 
@@ -127,13 +132,15 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
   }, [validatedRows, mapping])
 
   const filteredRows = rowFilter === 'all' ? validatedRows : validatedRows.filter((r) => r.status === rowFilter)
-  const companyName = companies?.find((c) => c.id === companyId)?.name ?? fixedCompanyId ?? ''
+  const companyName = isMaster
+    ? (companies?.find((c) => c.id === companyId)?.name ?? '')
+    : (ownCompany?.name ?? (isBroker ? (companyId ? 'Sua imobiliária' : 'Corretor autônomo') : 'Sua imobiliária'))
 
   const confirm = async () => {
     if (!session || !dataset) return
     setSubmitting(true)
     try {
-      const res = await importService.confirmImport({ dataset, mapping, rows: validatedRows, companyId, actor: session })
+      const res = await importService.confirmImport({ dataset, mapping, rows: validatedRows, companyId: companyId || null, actor: session })
       setResult(res)
       setStep(4)
       onImported?.(res)
@@ -244,9 +251,23 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
               hint="Os imóveis importados serão vinculados à carteira da imobiliária selecionada."
             />
           )}
-          {!isMaster && fixedCompanyId && (
+          {!isMaster && (
             <div className="rounded-xl bg-navy-50/70 px-4 py-3 text-sm text-navy-800">
-              Importando para a carteira de <strong>{companyName || 'sua imobiliária'}</strong>.
+              {isBroker ? (
+                companyId ? (
+                  <>
+                    Importando pela carteira de <strong>{companyName}</strong>. Endereço, nome e contato do proprietário ficam visíveis apenas para você.
+                  </>
+                ) : (
+                  <>
+                    Importando como <strong>corretor autônomo</strong>. Endereço, nome e contato do proprietário ficam visíveis apenas para você.
+                  </>
+                )
+              ) : (
+                <>
+                  Importando para a carteira de <strong>{companyName}</strong>. Endereço, nome e contato do proprietário ficam visíveis apenas para quem realizou a importação.
+                </>
+              )}
             </div>
           )}
 
@@ -489,7 +510,7 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
             <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
               {[
                 ['Arquivo', `${dataset.fileName} (${dataset.fileType.toUpperCase()})`],
-                ['Imobiliária de destino', companyName || '—'],
+                [isMaster || companyId ? 'Imobiliária de destino' : 'Vínculo', companyName || '—'],
                 ['Total de linhas', String(counts.total)],
                 ['Registros que serão importados', `${counts.valid} imóveis`],
                 ['Duplicados ignorados', String(counts.duplicate)],
@@ -508,7 +529,7 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
             <CircleCheckBig className="mt-0.5 h-5 w-5 shrink-0" />
             <p>
               Ao confirmar, os <strong>{counts.valid} imóveis válidos</strong> serão cadastrados na carteira e ficarão disponíveis para pesquisa e
-              compartilhamento. Esta ação também será registrada no histórico de atividades.
+              compartilhamento. Dados privados (endereço, proprietário e contato do proprietário) ficarão visíveis apenas para você.
             </p>
           </div>
           {submitting && (

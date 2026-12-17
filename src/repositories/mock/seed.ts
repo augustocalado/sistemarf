@@ -820,9 +820,46 @@ interface PropertySeed
   description?: string
   createdDaysAgo: number
   condoFee?: number
+  createdByUserId?: string
+  ownerName?: string
+  ownerContact?: string
 }
 
 const BASE_FEATURES = ['Portaria 24h', 'Elevador', 'Varanda gourmet', 'Ar-condicionado']
+
+/** Usuário administrador de cada imobiliária — autor padrão dos imóveis de demonstração. */
+const COMPANY_CREATORS: Record<string, string> = {
+  cmp_1: 'usr_c1',
+  cmp_2: 'usr_c2',
+  cmp_3: 'usr_c3',
+  cmp_4: 'usr_c4',
+}
+
+const SEED_OWNER_NAMES = [
+  'Carlos Eduardo Mendes',
+  'Marta Regina Silva',
+  'Roberto Almeida Filho',
+  'Juliana Pereira Costa',
+  'Antônio Carlos Becker',
+  'Fernanda Oliveira Ramos',
+  'Paulo Henrique Machado',
+  'Luciana Tavares Nunes',
+  'Sérgio Augusto Klein',
+  'Beatriz Helena Cardoso',
+]
+
+const SEED_OWNER_CONTACTS = [
+  '(47) 99124-3301',
+  '(47) 99832-1140',
+  '(48) 99641-8820',
+  '(47) 99210-7755',
+  '(48) 99904-5521',
+  '(41) 99755-6632',
+  '(47) 99418-2090',
+  '(48) 99187-4312',
+  '(41) 99562-9084',
+  '(47) 99633-1478',
+]
 
 function mkProperty(seed: PropertySeed): Property {
   const {
@@ -835,14 +872,22 @@ function mkProperty(seed: PropertySeed): Property {
     features = [],
     description,
     condoFee,
+    createdByUserId,
+    ownerName,
+    ownerContact,
     ...rest
   } = seed
+  const numericId = Number(rest.id.replace(/\D/g, '')) || 0
+  const creator = createdByUserId ?? (rest.companyId ? COMPANY_CREATORS[rest.companyId] : undefined) ?? 'usr_master'
   return {
     ...rest,
     state,
     address,
     developmentId,
     developerId,
+    createdByUserId: creator,
+    ownerName: ownerName ?? SEED_OWNER_NAMES[numericId % SEED_OWNER_NAMES.length],
+    ownerContact: ownerContact ?? SEED_OWNER_CONTACTS[numericId % SEED_OWNER_CONTACTS.length],
     status,
     features: features.length ? features : BASE_FEATURES,
     description:
@@ -1041,6 +1086,7 @@ export const seedProperties: Property[] = [
     code: 'BC-1006',
     title: 'Apartamento 3 dormitórios no Bairro Pioneiros',
     companyId: 'cmp_1',
+    createdByUserId: 'usr_b1',
     builderId: 'bld_2',
     city: 'Balneário Camboriú',
     neighborhood: 'Pioneiros',
@@ -1093,6 +1139,7 @@ export const seedProperties: Property[] = [
     code: 'BC-1008',
     title: 'Apartamento Garden com piscina privativa na Barra Sul',
     companyId: 'cmp_1',
+    createdByUserId: 'usr_b8',
     builderId: 'bld_5',
     developerId: 'dev_2',
     city: 'Balneário Camboriú',

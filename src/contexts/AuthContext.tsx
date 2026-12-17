@@ -39,14 +39,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (stored) {
         try {
           const found = await repositories.users.getById(stored.userId)
-          if (active && found && found.status !== 'suspended') {
+          // Efeito cancelado (ex.: dupla execução do StrictMode): não encerra a sessão da execução vigente.
+          if (!active) return
+          if (found && found.status !== 'suspended') {
             setSession(stored)
             setUser(found)
           } else {
             await authService.logout()
           }
         } catch {
-          await authService.logout()
+          if (active) await authService.logout()
         }
       }
       if (active) setInitializing(false)

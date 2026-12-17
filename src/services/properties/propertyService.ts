@@ -1,14 +1,17 @@
-import { canManageProperty } from '@/config/permissions'
+import { canManageProperty, canViewPropertyPrivateInfo } from '@/config/permissions'
 import { repositories } from '@/repositories'
 import type { PropertyQuery } from '@/repositories'
 import type {
+  Company,
   Development,
   PaginatedResult,
   PriceHistory,
   Property,
+  Role,
   SearchFilters,
   SearchHistory,
   Session,
+  User,
 } from '@/types'
 import { auditService } from '@/services/audit/auditService'
 import { formatCurrency } from '@/utils/format'
@@ -18,9 +21,19 @@ export interface PropertyView extends Property {
   developerName: string
   companyName: string
   developmentName: string | null
+  /** Indica se o visualizador pode ver endereço, nome e contato do proprietário */
+  canViewPrivate: boolean
+  /** Contato de quem cadastrou o imóvel (corretor ou imobiliária) */
+  contactName: string
+  contactRole: Role | 'unknown'
+  contactPhone: string
+  contactEmail: string
+  contactCreci: string
+  /** Imobiliária à qual o corretor que cadastrou está vinculado */
+  contactCompanyName: string | null
 }
 
-export type PropertyInput = Omit<Property, 'id' | 'createdAt' | 'updatedAt'>
+export type PropertyInput = Omit<Property, 'id' | 'createdAt' | 'updatedAt' | 'createdByUserId'>
 
 export interface PropertyDetail {
   property: PropertyView
@@ -39,51 +52,136 @@ export interface FilterOptions {
   areaMax: number
 }
 
+/** Remove os campos derivados/calculados de um PropertyView, devolvendo o Property puro. */
+export function toProperty(view: PropertyView): Property {
+  const {
+    builderName: _b,
+    developerName: _d,
+    companyName: _c,
+    developmentName: _dn,
+    canViewPrivate: _cv,
+    contactName: _cn,
+    contactRole: _cr,
+    contactPhone: _cp,
+    contactEmail: _ce,
+    contactCreci: _cc,
+    contactCompanyName: _ccn,
+    ...property
+  } = view
+  void _b
+  void _d
+  void _c
+  void _dn
+  void _cv
+  void _cn
+  void _cr
+  void _cp
+  void _ce
+  void _cc
+  void _ccn
+  return property
+}
+
 async function lookupMaps() {
-  const [builders, developers, companies, developments] = await Promise.all([
+  const [builders, developers, companies, developments, usersPage] = await Promise.all([
     repositories.builders.listAll(),
     repositories.developers.listAll(),
     repositories.companies.listAll(),
     repositories.developments.listAll(),
+    repositories.users.list({ pageSize: 5000 }),
   ])
   return {
     builders: new Map(builders.map((b) => [b.id, b.name])),
     developers: new Map(developers.map((d) => [d.id, d.name])),
-    companies: new Map(companies.map((c) => [c.id, c.name])),
+    companies: new Map<string, Company>(companies.map((c) => [c.id, c])),
     developments: new Map(developments.map((d) => [d.id, d.name])),
+    users: new Map<string, User>(usersPage.data.map((u) => [u.id, u])),
     developmentsList: developments,
     buildersList: builders,
     developersList: developers,
   }
 }
 
-async function enrich(properties: Property[]): Promise<PropertyView[]> {
+/**
+ * Enriquece os imóveis com dados de exibição e aplica a regra de privacidade:
+ * endereço completo, nome e contato do proprietário só existem no payload para o
+ * usuário que cadastrou o imóvel (`viewerId`).
+ */
+async function enrich(properties: Property[], viewerId?: string): Promise<PropertyView[]> {
   const maps = await lookupMaps()
-  return properties.map((p) => ({
-    ...p,
-    builderName: maps.builders.get(p.builderId) ?? 'Construtora não informada',
-    developerName: p.developerId ? (maps.developers.get(p.developerId) ?? '—') : '—',
-    companyName: maps.companies.get(p.companyId) ?? 'Imobiliária não informada',
-    developmentName: p.developmentId ? (maps.developments.get(p.developmentId) ?? null) : null,
-  }))
+  return properties.map((p) => {
+    const canViewPrivate = Boolean(viewerId && p.createdByUserId === viewerId)
+    const propertyCompany = p.companyId ? maps.companies.get(p.companyId) : undefined
+    const companyName = p.companyId ? (propertyCompany?.name ?? 'Imobiliária não informada') : 'Corretor autônomo'
+
+    const creator = maps.users.get(p.createdByUserId)
+    let contactName = 'Não informado'
+    let contactRole: Role | 'unknown' = 'unknown'
+    let contactPhone = ''
+    let contactEmail = ''
+    let contactCreci = ''
+    let contactCompanyName: string | null = null
+
+    if (creator) {
+      contactRole = creator.role
+      if (creator.role === 'company') {
+        const company = (creator.companyId ? maps.companies.get(creator.companyId) : undefined) ?? propertyCompany
+        contactName = company?.name ?? creator.name
+        contactPhone = company?.phone || creator.phone || ''
+        contactEmail = company?.email || creator.email || ''
+      } else {
+        contactName = creator.name
+        contactPhone = creator.phone || ''
+        contactEmail = creator.email || ''
+        contactCreci = creator.creci ?? ''
+        if (creator.role === 'broker' && propertyCompany) contactCompanyName = propertyCompany.name
+      }
+    } else if (propertyCompany) {
+      contactRole = 'company'
+      contactName = propertyCompany.name
+      contactPhone = propertyCompany.phone ?? ''
+      contactEmail = propertyCompany.email ?? ''
+    }
+
+    return {
+      ...p,
+      address: canViewPrivate ? p.address : '',
+      ownerName: canViewPrivate ? p.ownerName : '',
+      ownerContact: canViewPrivate ? (p.ownerContact ?? '') : '',
+      builderName: maps.builders.get(p.builderId) ?? 'Construtora não informada',
+      developerName: p.developerId ? (maps.developers.get(p.developerId) ?? '—') : '—',
+      companyName,
+      developmentName: p.developmentId ? (maps.developments.get(p.developmentId) ?? null) : null,
+      canViewPrivate,
+      contactName,
+      contactRole,
+      contactPhone,
+      contactEmail,
+      contactCreci,
+      contactCompanyName,
+    }
+  })
 }
 
 export const propertyService = {
   async search(query: PropertyQuery = {}): Promise<PaginatedResult<PropertyView>> {
     const page = await repositories.properties.list(query)
-    return { ...page, data: await enrich(page.data) }
+    return { ...page, data: await enrich(page.data, query.viewerId) }
   },
 
-  async listByIds(ids: string[]): Promise<PropertyView[]> {
+  async listByIds(ids: string[], viewerId?: string): Promise<PropertyView[]> {
     const all = await repositories.properties.listAll()
     const set = new Set(ids)
-    return enrich(all.filter((p) => set.has(p.id)))
+    return enrich(
+      all.filter((p) => set.has(p.id)),
+      viewerId,
+    )
   },
 
-  async getDetail(id: string, _userId?: string): Promise<PropertyDetail | null> {
+  async getDetail(id: string, viewerId?: string): Promise<PropertyDetail | null> {
     const property = await repositories.properties.getById(id)
     if (!property) return null
-    const [view] = await enrich([property])
+    const [view] = await enrich([property], viewerId)
     const maps = await lookupMaps()
     const development = property.developmentId ? (maps.developmentsList.find((d) => d.id === property.developmentId) ?? null) : null
     const all = await repositories.properties.listAll()
@@ -96,7 +194,7 @@ export const propertyService = {
       })
       .slice(0, 3)
     const priceHistory = await repositories.properties.getPriceHistory(id)
-    return { property: view, development, similar: await enrich(similarRaw), priceHistory }
+    return { property: view, development, similar: await enrich(similarRaw, viewerId), priceHistory }
   },
 
   async getFilterOptions(): Promise<FilterOptions> {
@@ -116,24 +214,35 @@ export const propertyService = {
    * Cria ou atualiza um imóvel aplicando as regras de autorização:
    * - master: qualquer imobiliária
    * - imobiliária: somente a própria carteira
-   * - corretor: sem permissão de escrita
+   * - corretor: cadastra e gerencia os próprios imóveis (vinculados à sua imobiliária, se houver)
+   *
+   * Endereço e proprietário só podem ser alterados por quem cadastrou o imóvel;
+   * ao editar um imóvel de terceiros, esses dados são preservados.
    */
   async save(input: PropertyInput, actor: Session, id?: string): Promise<Property> {
-    if (actor.role === 'broker') throw new Error('Corretores não têm permissão para cadastrar ou editar imóveis.')
     const payload: PropertyInput = { ...input }
-    if (actor.role === 'company') {
-      if (!actor.companyId) throw new Error('Seu usuário não está vinculado a uma imobiliária.')
-      payload.companyId = actor.companyId
-    }
-    if (!payload.companyId) throw new Error('Selecione a imobiliária responsável pelo imóvel.')
 
     if (id) {
       const current = await repositories.properties.getById(id)
       if (!current) throw new Error('Imóvel não encontrado.')
-      if (!canManageProperty(actor, current.companyId)) throw new Error('Você não tem permissão para editar este imóvel.')
-      if (actor.role === 'company' && payload.companyId !== current.companyId) {
-        throw new Error('Você só pode editar imóveis da sua imobiliária.')
+      if (!canManageProperty(actor, current)) throw new Error('Você não tem permissão para editar este imóvel.')
+
+      if (actor.role === 'company') {
+        if (!actor.companyId) throw new Error('Seu usuário não está vinculado a uma imobiliária.')
+        if (current.companyId !== actor.companyId) throw new Error('Você só pode editar imóveis da sua imobiliária.')
+        payload.companyId = actor.companyId
+      } else if (actor.role === 'broker') {
+        payload.companyId = current.companyId
+      } else if (!payload.companyId) {
+        throw new Error('Selecione a imobiliária responsável pelo imóvel.')
       }
+
+      if (!canViewPropertyPrivateInfo(actor, current)) {
+        payload.address = current.address
+        payload.ownerName = current.ownerName
+        payload.ownerContact = current.ownerContact
+      }
+
       const updated = await repositories.properties.update(id, payload)
       if (current.price !== updated.price) {
         await repositories.properties.addPriceHistory({
@@ -155,7 +264,16 @@ export const propertyService = {
       return updated
     }
 
-    const created = await repositories.properties.create(payload)
+    if (actor.role === 'company') {
+      if (!actor.companyId) throw new Error('Seu usuário não está vinculado a uma imobiliária.')
+      payload.companyId = actor.companyId
+    } else if (actor.role === 'broker') {
+      payload.companyId = actor.companyId ?? null
+    } else if (!payload.companyId) {
+      throw new Error('Selecione a imobiliária responsável pelo imóvel.')
+    }
+
+    const created = await repositories.properties.create({ ...payload, createdByUserId: actor.userId })
     await auditService.log(actor, 'property.create', 'properties', `Cadastrou o imóvel ${created.code} — ${created.title}`, created.id)
     return created
   },
@@ -163,7 +281,7 @@ export const propertyService = {
   async remove(id: string, actor: Session): Promise<void> {
     const current = await repositories.properties.getById(id)
     if (!current) throw new Error('Imóvel não encontrado.')
-    if (!canManageProperty(actor, current.companyId)) throw new Error('Você não tem permissão para excluir este imóvel.')
+    if (!canManageProperty(actor, current)) throw new Error('Você não tem permissão para excluir este imóvel.')
     await repositories.properties.remove(id)
     await auditService.log(actor, 'property.delete', 'properties', `Excluiu o imóvel ${current.code} — ${current.title}`, id)
   },
@@ -171,7 +289,7 @@ export const propertyService = {
   async updateStatus(id: string, status: Property['status'], actor: Session): Promise<void> {
     const current = await repositories.properties.getById(id)
     if (!current) throw new Error('Imóvel não encontrado.')
-    if (!canManageProperty(actor, current.companyId)) throw new Error('Você não tem permissão para alterar este imóvel.')
+    if (!canManageProperty(actor, current)) throw new Error('Você não tem permissão para alterar este imóvel.')
     await repositories.properties.update(id, { status })
     await auditService.log(actor, 'property.status', 'properties', `Alterou a disponibilidade do imóvel ${current.code} para ${status}`, id)
   },
@@ -185,7 +303,11 @@ export const propertyService = {
 
   async listFavorites(userId: string): Promise<{ property: PropertyView; favoritedAt: string }[]> {
     const favorites = await repositories.favorites.listByUser(userId)
-    const views = await propertyService.listByIds(favorites.map((f) => f.propertyId))
+    // O próprio usuário é o visualizador: se ele cadastrou algum favorito, vê os dados privados.
+    const views = await propertyService.listByIds(
+      favorites.map((f) => f.propertyId),
+      userId,
+    )
     const byId = new Map(views.map((v) => [v.id, v]))
     return favorites
       .filter((f) => byId.has(f.propertyId))

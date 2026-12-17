@@ -274,6 +274,7 @@ export class MockPropertyRepository implements PropertyRepository {
     const developments = new Map(db.developments.map((d) => [d.id, d.name]))
     const filtered = db.properties.filter((p) => {
       if (query.companyId && p.companyId !== query.companyId) return false
+      if (query.createdByUserId && p.createdByUserId !== query.createdByUserId) return false
       if (query.status && p.status !== query.status) return false
       if (query.state && p.state !== query.state) return false
       if (query.city && p.city !== query.city) return false
@@ -291,12 +292,14 @@ export class MockPropertyRepository implements PropertyRepository {
       if (query.developerId && p.developerId !== query.developerId) return false
       if (query.developmentId && p.developmentId !== query.developmentId) return false
       const search = query.term || query.search
+      // Endereço, proprietário e contato do proprietário só podem ser usados na busca pelo próprio autor do cadastro.
+      const canSearchPrivate = Boolean(query.viewerId && p.createdByUserId === query.viewerId)
       return matchSearch(search, [
         p.code,
         p.title,
         p.city,
         p.neighborhood,
-        p.address,
+        ...(canSearchPrivate ? [p.address, p.ownerName, p.ownerContact] : []),
         builders.get(p.builderId),
         developments.get(p.developmentId ?? ''),
       ])
@@ -682,6 +685,7 @@ export class MockImportRepository implements ImportRepository {
     await delay()
     const filtered = getDb().imports.filter((i) => {
       if (query.companyId && i.companyId !== query.companyId) return false
+      if (query.userId && i.userId !== query.userId) return false
       if (query.status && i.status !== query.status) return false
       return matchSearch(query.search, [i.fileName, i.userName])
     })

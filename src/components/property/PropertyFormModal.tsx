@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Save } from 'lucide-react'
+import { Lock as LockIcon, Save } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input, Select, Textarea } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
@@ -48,7 +48,9 @@ const schema = z.object({
   state: z.string().length(2, 'Selecione o estado'),
   city: z.string().trim().min(2, 'Informe a cidade'),
   neighborhood: z.string().trim().min(2, 'Informe o bairro'),
-  address: z.string().trim().min(3, 'Informe o endereço'),
+  address: z.string(),
+  ownerName: z.string(),
+  ownerContact: z.string(),
   description: z.string().trim().min(20, 'Descreva o imóvel com pelo menos 20 caracteres'),
   images: z.string(),
   features: z.string(),
@@ -78,6 +80,8 @@ function emptyValues(companyId: string): FormValues {
     city: '',
     neighborhood: '',
     address: '',
+    ownerName: '',
+    ownerContact: '',
     description: '',
     images: '',
     features: '',
@@ -88,7 +92,7 @@ function toFormValues(p: Property): FormValues {
   return {
     code: p.code,
     title: p.title,
-    companyId: p.companyId,
+    companyId: p.companyId ?? '',
     builderId: p.builderId,
     developerId: p.developerId ?? '',
     developmentId: p.developmentId ?? '',
@@ -106,6 +110,8 @@ function toFormValues(p: Property): FormValues {
     city: p.city,
     neighborhood: p.neighborhood,
     address: p.address,
+    ownerName: p.ownerName,
+    ownerContact: p.ownerContact ?? '',
     description: p.description,
     images: p.images.join('\n'),
     features: p.features.join(', '),
@@ -125,6 +131,8 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
   const { toast } = useToast()
   const isEdit = Boolean(property)
   const isMaster = session?.role === 'master'
+  // Endereço e proprietário só são exibidos/editáveis por quem cadastrou o imóvel.
+  const canEditPrivate = !property || property.createdByUserId === session?.userId
 
   const { data: options, loading: loadingOptions } = useQuery(
     () =>
@@ -173,6 +181,10 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
       toast.error('Selecione a imobiliária responsável pelo imóvel.')
       return
     }
+    if (canEditPrivate && values.address.trim().length < 3) {
+      toast.error('Informe o endereço do imóvel.')
+      return
+    }
     try {
       const num = (v: string) => parseNumberInput(v) ?? 0
       const saved = await propertyService.save(
@@ -184,6 +196,8 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
           builderId: values.builderId,
           developerId: values.developerId || null,
           companyId: values.companyId,
+          ownerName: values.ownerName.trim(),
+          ownerContact: values.ownerContact.trim(),
           state: values.state,
           city: values.city.trim(),
           neighborhood: values.neighborhood.trim(),
@@ -259,7 +273,18 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
               <Select label="Estado" required className="sm:col-span-1" options={BRAZILIAN_STATES.map((uf) => ({ value: uf, label: uf }))} error={errors.state?.message} {...register('state')} />
               <Input label="Cidade" required className="sm:col-span-2" placeholder="Ex.: Balneário Camboriú" error={errors.city?.message} {...register('city')} />
               <Input label="Bairro" required className="sm:col-span-1" placeholder="Ex.: Barra Sul" error={errors.neighborhood?.message} {...register('neighborhood')} />
-              <Input label="Endereço" required className="sm:col-span-2" placeholder="Rua, número e complemento" error={errors.address?.message} {...register('address')} />
+              {canEditPrivate ? (
+                <>
+                  <Input label="Endereço" required className="sm:col-span-2" placeholder="Rua, número e complemento" hint="Privado: visível apenas para quem cadastrou o imóvel." error={errors.address?.message} {...register('address')} />
+                  <Input label="Nome do proprietário" className="sm:col-span-3" placeholder="Ex.: Maria Silva" hint="Privado: visível apenas para quem cadastrou o imóvel." error={errors.ownerName?.message} {...register('ownerName')} />
+                  <Input label="Contato do proprietário" className="sm:col-span-3" placeholder="Ex.: (47) 99999-0000 ou e-mail" hint="Privado: visível apenas para quem cadastrou o imóvel." error={errors.ownerContact?.message} {...register('ownerContact')} />
+                </>
+              ) : (
+                <p className="sm:col-span-6 flex items-start gap-2 rounded-xl bg-navy-50/70 px-3.5 py-3 text-xs leading-relaxed text-navy-800">
+                  <LockIcon className="mt-0.5 h-4 w-4 shrink-0 text-accent-500" />
+                  O endereço completo, o nome e o contato do proprietário deste imóvel são privados e visíveis apenas para quem o cadastrou. Eles serão preservados ao salvar suas alterações.
+                </p>
+              )}
             </div>
           </section>
 
@@ -276,7 +301,15 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
               {isMaster ? (
                 <Select label="Imobiliária responsável" required options={companyOptions} placeholder="Selecione..." error={errors.companyId?.message} {...register('companyId')} />
               ) : (
-                <Input label="Imobiliária" value={companyOptions.find((c) => c.value === watch('companyId'))?.label ?? 'Sua imobiliária'} disabled readOnly />
+                <Input
+                  label="Imobiliária"
+                  value={
+                    companyOptions.find((c) => c.value === watch('companyId'))?.label ??
+                    (session?.role === 'broker' ? 'Corretor autônomo' : 'Sua imobiliária')
+                  }
+                  disabled
+                  readOnly
+                />
               )}
             </div>
           </section>

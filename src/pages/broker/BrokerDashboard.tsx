@@ -40,7 +40,7 @@ export function BrokerDashboard() {
     const [metrics, favoriteIds, recent] = await Promise.all([
       reportService.getBrokerMetrics(userId),
       propertyService.listFavoriteIds(userId),
-      propertyService.search({ sortBy: 'createdAt', sortDir: 'desc', pageSize: 4 }),
+      propertyService.search({ sortBy: 'createdAt', sortDir: 'desc', pageSize: 4, viewerId: userId }),
     ])
     return { ...metrics, favoriteIds, recentProperties: recent.data }
   }, [userId])

@@ -287,8 +287,11 @@ export function QuickSearch({ open, onClose }: { open: boolean; onClose: () => v
   const term = debounced.trim()
 
   const { data: propertyResults, loading: loadingProperties } = useQuery(
-    () => (open && term.length >= 2 ? propertyService.search({ term, pageSize: 5 }).then((r) => r.data) : Promise.resolve([])),
-    [open, term],
+    () =>
+      open && term.length >= 2
+        ? propertyService.search({ term, pageSize: 5, viewerId: session?.userId }).then((r) => r.data)
+        : Promise.resolve([]),
+    [open, term, session?.userId],
   )
   const { data: developmentResults } = useQuery(
     () => (open && term.length >= 2 ? developmentService.list({ search: term, pageSize: 3 }).then((r) => r.data) : Promise.resolve([])),

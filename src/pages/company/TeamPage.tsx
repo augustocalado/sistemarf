@@ -432,6 +432,7 @@ export function TeamPage() {
               <Input label="E-mail de acesso" required type="email" placeholder="nome@imobiliaria.com.br" error={errors.email?.message} {...register('email')} />
               <Input
                 label="Telefone / WhatsApp"
+                id="phone"
                 required
                 placeholder="(00) 00000-0000"
                 error={errors.phone?.message}

@@ -21,7 +21,7 @@ const FILE_ICON_TONE: Record<string, string> = {
   xml: 'bg-violet-50 text-violet-600',
 }
 
-export function ImportsPage({ scope }: { scope: 'master' | 'company' }) {
+export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' }) {
   const { session } = useAuth()
   const [wizardOpen, setWizardOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -32,11 +32,13 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' }) {
   const [viewing, setViewing] = useState<PropertyImport | null>(null)
 
   const companyId = scope === 'company' ? (session?.companyId ?? '__none__') : undefined
+  const userId = scope === 'broker' ? (session?.userId ?? '__none__') : undefined
 
   const { data: result, loading, reload } = useQuery(
     () =>
       importService.listImports({
         companyId,
+        userId,
         search: debouncedSearch || undefined,
         status: status || undefined,
         page,
@@ -44,10 +46,10 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' }) {
         sortBy: 'createdAt',
         sortDir: 'desc',
       }),
-    [companyId, debouncedSearch, status, page, pageSize],
+    [companyId, userId, debouncedSearch, status, page, pageSize],
   )
 
-  const { data: allImports } = useQuery(() => importService.listImports({ companyId, pageSize: 500 }), [companyId])
+  const { data: allImports } = useQuery(() => importService.listImports({ companyId, userId, pageSize: 500 }), [companyId, userId])
 
   useEffect(() => {
     setPage(1)
@@ -122,15 +124,17 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' }) {
     <div>
       <PageHeader
         eyebrow={scope === 'master' ? 'Catálogo' : 'Gestão'}
-        title={scope === 'master' ? 'Importações de planilhas' : 'Importar planilha'}
+        title={scope === 'master' ? 'Importações de planilhas' : scope === 'broker' ? 'Importar tabelas e planilhas' : 'Importar planilha'}
         subtitle={
           scope === 'master'
-            ? 'Histórico de importações realizadas pelas imobiliárias e pelo administrador. Acompanhe quantos imóveis foram criados, duplicados ou rejeitados.'
-            : 'Cadastre vários imóveis de uma vez enviando uma planilha XLSX, CSV ou XML. O assistente orienta mapeamento, validação e confirmação.'
+            ? 'Histórico de importações realizadas pelas imobiliárias, corretores e pelo administrador. Acompanhe quantos imóveis foram criados, duplicados ou rejeitados.'
+            : scope === 'broker'
+              ? 'Cadastre vários imóveis de uma vez enviando uma tabela XLSX, CSV ou XML. Endereço, proprietário e contato do proprietário ficam visíveis apenas para você.'
+              : 'Cadastre vários imóveis de uma vez enviando uma planilha XLSX, CSV ou XML. O assistente orienta mapeamento, validação e confirmação.'
         }
         actions={
           <Button variant="accent" leftIcon={<Upload className="h-4 w-4" />} onClick={() => setWizardOpen(true)}>
-            Nova importação
+            {scope === 'broker' ? 'Importar tabela' : 'Nova importação'}
           </Button>
         }
       />
@@ -221,7 +225,7 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' }) {
       <ImportWizard
         open={wizardOpen}
         onClose={() => setWizardOpen(false)}
-        fixedCompanyId={scope === 'company' ? (session?.companyId ?? undefined) : undefined}
+        fixedCompanyId={scope === 'master' ? undefined : (session?.companyId ?? null)}
         onImported={() => reload()}
       />
 

@@ -145,6 +145,7 @@ export function ProfilePage() {
                 <Input label="Nome completo" required error={errors.name?.message} placeholder="Seu nome completo" {...register('name')} />
                 <Input
                   label="Telefone / WhatsApp"
+                  id="phone"
                   required
                   error={errors.phone?.message}
                   placeholder="(00) 00000-0000"

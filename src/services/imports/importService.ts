@@ -1,4 +1,5 @@
 import { IMPORT_COLUMNS, PROPERTY_PURPOSE_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
+import { can } from '@/config/permissions'
 import { repositories } from '@/repositories'
 import type { ImportQuery } from '@/repositories'
 import type {
@@ -53,20 +54,21 @@ export interface ImportResult {
 
 const CSV_HEADERS = [
   'codigo', 'titulo', 'tipo', 'finalidade', 'preco', 'cidade', 'bairro', 'estado',
+  'endereco', 'proprietario', 'contato_proprietario',
   'metragem', 'dormitorios', 'suites', 'vagas', 'construtora', 'empreendimento', 'status',
 ]
 
 const CSV_ROWS: string[][] = [
-  ['BC-2001', 'Apartamento Vista Mar 2 suítes', 'apartamento', 'lancamento', '1450000', 'Balneário Camboriú', 'Barra Sul', 'SC', '92', '3', '2', '2', 'Construtora Atlântica', 'Residencial Vista Mar', 'lancamento'],
-  ['BC-2002', 'Cobertura Duplex no Centro', 'cobertura', 'venda', 'R$ 3.850.000,00', 'Balneário Camboriú', 'Centro', 'SC', '210', '4', '3', '4', 'Construtora Atlântica', 'Torre Atlântica Prime', 'disponivel'],
-  ['BC-1001', 'Apartamento Vista Mar com 2 suítes na Barra Sul', 'apartamento', 'lancamento', '1450000', 'Balneário Camboriú', 'Barra Sul', 'SC', '92', '3', '2', '2', 'Construtora Atlântica', 'Residencial Vista Mar', 'lancamento'],
-  ['ITJ-2010', 'Casa em condomínio Aurora', 'casa', 'venda', '1250000', 'Itajaí', 'Cidade Nova', 'SC', '240', '3', '2', '3', 'Engenharia Litoral', '', 'disponivel'],
-  ['ITJ-2011', 'Apartamento Solaris 118 m²', 'apartamento', 'lancamento', '1890000', 'Itajaí', 'Praia Brava', 'SC', '118', '3', '2', '2', 'Construtora Solaris', 'Solaris Residence', 'lancamento'],
-  ['FLN-3100', 'Studio novo no Centro', 'studio', 'venda', '390000', 'Florianópolis', 'Centro', 'SC', '34', '1', '0', '0', 'Grupo Terra Nova', '', 'disponivel'],
-  ['CWB-4100', 'Sala comercial no Batel', 'sala comercial', 'locacao', '5200', 'Curitiba', 'Batel', 'PR', '58', '0', '0', '1', 'Construtora Monte Verde', '', 'disponivel'],
-  ['PBO-2200', 'Terreno em Porto Belo', 'terreno', 'venda', 'sob consulta', 'Porto Belo', 'Perequê', 'SC', '600', '0', '0', '0', 'Engenharia Litoral', '', 'disponivel'],
-  ['BC-2002', 'Cobertura Duplex no Centro (repetida)', 'cobertura', 'venda', '3850000', 'Balneário Camboriú', 'Centro', 'SC', '210', '4', '3', '4', 'Construtora Atlântica', '', 'disponivel'],
-  ['NVT-2300', 'Sobrado em Navegantes', 'sobrado', 'venda', '980000', 'Navegantes', 'Centro', 'SC', '170', '3', '1', '2', 'Engenharia Litoral', '', 'disponivel'],
+  ['BC-2001', 'Apartamento Vista Mar 2 suítes', 'apartamento', 'lancamento', '1450000', 'Balneário Camboriú', 'Barra Sul', 'SC', 'Av. Norma Tedesco, 1200 — Apto 1402', 'Carlos Eduardo Mendes', '(47) 99124-3301', '92', '3', '2', '2', 'Construtora Atlântica', 'Residencial Vista Mar', 'lancamento'],
+  ['BC-2002', 'Cobertura Duplex no Centro', 'cobertura', 'venda', 'R$ 3.850.000,00', 'Balneário Camboriú', 'Centro', 'SC', 'Rua 1500, 480 — Cobertura 3201', 'Marta Regina Silva', '(47) 99832-1140', '210', '4', '3', '4', 'Construtora Atlântica', 'Torre Atlântica Prime', 'disponivel'],
+  ['BC-1001', 'Apartamento Vista Mar com 2 suítes na Barra Sul', 'apartamento', 'lancamento', '1450000', 'Balneário Camboriú', 'Barra Sul', 'SC', 'Av. Norma Tedesco, 1200 — Apto 802', 'Roberto Almeida Filho', '(47) 99210-7755', '92', '3', '2', '2', 'Construtora Atlântica', 'Residencial Vista Mar', 'lancamento'],
+  ['ITJ-2010', 'Casa em condomínio Aurora', 'casa', 'venda', '1250000', 'Itajaí', 'Cidade Nova', 'SC', 'Rua das Palmeiras, 340 — Casa 12', 'Juliana Pereira Costa', '(47) 99418-2090', '240', '3', '2', '3', 'Engenharia Litoral', '', 'disponivel'],
+  ['ITJ-2011', 'Apartamento Solaris 118 m²', 'apartamento', 'lancamento', '1890000', 'Itajaí', 'Praia Brava', 'SC', 'Av. José Medeiros Vieira, 900 — Apto 501', 'Antônio Carlos Becker', '(47) 99633-1478', '118', '3', '2', '2', 'Construtora Solaris', 'Solaris Residence', 'lancamento'],
+  ['FLN-3100', 'Studio novo no Centro', 'studio', 'venda', '390000', 'Florianópolis', 'Centro', 'SC', 'Rua Bocaiúva, 2120 — Studio 408', 'Fernanda Oliveira Ramos', '(48) 99641-8820', '34', '1', '0', '0', 'Grupo Terra Nova', '', 'disponivel'],
+  ['CWB-4100', 'Sala comercial no Batel', 'sala comercial', 'locacao', '5200', 'Curitiba', 'Batel', 'PR', 'Av. do Batel, 1550 — Sala 904', 'Paulo Henrique Machado', '(41) 99755-6632', '58', '0', '0', '1', 'Construtora Monte Verde', '', 'disponivel'],
+  ['PBO-2200', 'Terreno em Porto Belo', 'terreno', 'venda', 'sob consulta', 'Porto Belo', 'Perequê', 'SC', 'Rua Ilha de Porto Belo, Lote 14', 'Luciana Tavares Nunes', '(47) 99562-9084', '600', '0', '0', '0', 'Engenharia Litoral', '', 'disponivel'],
+  ['BC-2002', 'Cobertura Duplex no Centro (repetida)', 'cobertura', 'venda', '3850000', 'Balneário Camboriú', 'Centro', 'SC', 'Rua 1500, 480 — Cobertura 3201', 'Marta Regina Silva', '(47) 99832-1140', '210', '4', '3', '4', 'Construtora Atlântica', '', 'disponivel'],
+  ['NVT-2300', 'Sobrado em Navegantes', 'sobrado', 'venda', '980000', 'Navegantes', 'Centro', 'SC', 'Rua Hercílio Luz, 980 — Sobrado B', 'Sérgio Augusto Klein', '(47) 99187-4312', '170', '3', '1', '2', 'Engenharia Litoral', '', 'disponivel'],
 ]
 
 function buildCsvDataset(): DemoDataset {
@@ -86,23 +88,24 @@ function buildCsvDataset(): DemoDataset {
 
 const XLSX_HEADERS = [
   'Código do Imóvel', 'Título', 'Tipo', 'Finalidade', 'Valor (R$)', 'Cidade', 'Bairro', 'UF',
+  'Endereço', 'Proprietário', 'Contato do Proprietário',
   'Área Privativa (m²)', 'Dormitórios', 'Suítes', 'Vagas', 'Construtora', 'Incorporadora',
   'Empreendimento', 'Status',
 ]
 
 const XLSX_ROWS: string[][] = [
-  ['BC-2101', 'Apartamento Garden com piscina privativa', 'apartamento', 'venda', '1780000', 'Balneário Camboriú', 'Barra Sul', 'SC', '132', '3', '2', '2', 'Construtora Solaris', 'Solaris Empreendimentos', '', 'disponivel'],
-  ['BC-2102', 'Apartamento 3 dormitórios nos Pioneiros', 'apartamento', 'venda', '1090000', 'Balneário Camboriú', 'Pioneiros', 'SC', '96', '3', '1', '2', 'Grupo Terra Nova', '', '', 'disponivel'],
-  ['ITJ-2101', 'Casa com piscina na Praia Brava', 'casa', 'venda', '2650000', 'Itajaí', 'Praia Brava', 'SC', '310', '4', '3', '4', 'Construtora Solaris', 'Solaris Empreendimentos', '', 'disponivel'],
-  ['ITJ-2102', 'Apartamento Village do Sol 102 m²', 'apartamento', 'venda', '950000', 'Itajaí', 'Cidade Nova', 'SC', '102', '3', '1', '2', 'Engenharia Litoral', 'Solaris Empreendimentos', 'Village do Sol', 'disponivel'],
-  ['FLN-3200', 'Cobertura duplex em Jurerê', 'cobertura', 'venda', '3450000', 'Florianópolis', 'Jurerê', 'SC', '190', '4', '3', '3', 'Grupo Terra Nova', 'Terra Nova Desenvolvimento Imobiliário', '', 'disponivel'],
-  ['FLN-3201', 'Apartamento Ilha Bela Club 86 m²', 'apartamento', 'lancamento', '1320000', 'Florianópolis', 'Canasvieiras', 'SC', '86', '2', '2', '1', 'Grupo Terra Nova', 'Terra Nova Desenvolvimento Imobiliário', 'Ilha Bela Club', 'lancamento'],
-  ['FLN-3202', 'Sobrado no Campeche', 'sobrado', 'venda', '1480000', 'Florianópolis', 'Campeche', 'SC', '180', '3', '1', '2', '', '', '', 'disponivel'],
-  ['CWB-4200', 'Apartamento Mirante 360 — 130 m²', 'apartamento', 'lancamento', '1690000', 'Curitiba', 'Batel', 'PR', '130', '3', '3', '2', 'Construtora Monte Verde', 'Monte Verde Incorporadora', 'Mirante 360', 'lancamento'],
-  ['CWB-4201', 'Studio no Ecoville', 'studio', 'venda', '345000', 'Curitiba', 'Ecoville', 'PR', '32', '1', '0', '1', 'Construtora Monte Verde', '', '', 'disponivel'],
-  ['CWB-1001', 'Apartamento Mirante 360 no Batel', 'apartamento', 'lancamento', '1290000', 'Curitiba', 'Batel', 'PR', '98', '3', '2', '2', 'Construtora Monte Verde', '', 'Mirante 360', 'lancamento'],
-  ['JVL-6100', 'Apartamento Horizonte Azul Tower 120 m²', 'apartamento', 'lancamento', '1280000', 'Joinville', 'Centro', 'SC', '120', '3', '2', '2', 'Construtora Horizonte Azul', 'Horizonte Azul Participações', 'Horizonte Azul Tower', 'lancamento'],
-  ['', 'Imóvel sem código', 'apartamento', 'venda', '550000', 'Itajaí', 'Centro', 'SC', '60', '2', '1', '1', '', '', '', 'disponivel'],
+  ['BC-2101', 'Apartamento Garden com piscina privativa', 'apartamento', 'venda', '1780000', 'Balneário Camboriú', 'Barra Sul', 'SC', 'Rua 3700, 210 — Garden 01', 'Carlos Eduardo Mendes', '(47) 99124-3301', '132', '3', '2', '2', 'Construtora Solaris', 'Solaris Empreendimentos', '', 'disponivel'],
+  ['BC-2102', 'Apartamento 3 dormitórios nos Pioneiros', 'apartamento', 'venda', '1090000', 'Balneário Camboriú', 'Pioneiros', 'SC', 'Rua José Francisco Vítor, 620 — Apto 701', 'Marta Regina Silva', '(47) 99832-1140', '96', '3', '1', '2', 'Grupo Terra Nova', '', '', 'disponivel'],
+  ['ITJ-2101', 'Casa com piscina na Praia Brava', 'casa', 'venda', '2650000', 'Itajaí', 'Praia Brava', 'SC', 'Rua Delfim Mário de Pádua Peixoto, 450', 'Roberto Almeida Filho', '(47) 99210-7755', '310', '4', '3', '4', 'Construtora Solaris', 'Solaris Empreendimentos', '', 'disponivel'],
+  ['ITJ-2102', 'Apartamento Village do Sol 102 m²', 'apartamento', 'venda', '950000', 'Itajaí', 'Cidade Nova', 'SC', 'Av. Ministro Luiz Gallotti, 1180 — Apto 304', 'Juliana Pereira Costa', '(47) 99418-2090', '102', '3', '1', '2', 'Engenharia Litoral', 'Solaris Empreendimentos', 'Village do Sol', 'disponivel'],
+  ['FLN-3200', 'Cobertura duplex em Jurerê', 'cobertura', 'venda', '3450000', 'Florianópolis', 'Jurerê', 'SC', 'Av. dos Búzios, 1800 — Cobertura 601', 'Antônio Carlos Becker', '(48) 99904-5521', '190', '4', '3', '3', 'Grupo Terra Nova', 'Terra Nova Desenvolvimento Imobiliário', '', 'disponivel'],
+  ['FLN-3201', 'Apartamento Ilha Bela Club 86 m²', 'apartamento', 'lancamento', '1320000', 'Florianópolis', 'Canasvieiras', 'SC', 'Rua Madre Maria Villac, 920 — Apto 402', 'Fernanda Oliveira Ramos', '(48) 99641-8820', '86', '2', '2', '1', 'Grupo Terra Nova', 'Terra Nova Desenvolvimento Imobiliário', 'Ilha Bela Club', 'lancamento'],
+  ['FLN-3202', 'Sobrado no Campeche', 'sobrado', 'venda', '1480000', 'Florianópolis', 'Campeche', 'SC', 'Servidão das Flores, 145', 'Paulo Henrique Machado', '(48) 99187-4312', '180', '3', '1', '2', '', '', '', 'disponivel'],
+  ['CWB-4200', 'Apartamento Mirante 360 — 130 m²', 'apartamento', 'lancamento', '1690000', 'Curitiba', 'Batel', 'PR', 'Rua Coronel Dulcídio, 820 — Apto 1801', 'Luciana Tavares Nunes', '(41) 99755-6632', '130', '3', '3', '2', 'Construtora Monte Verde', 'Monte Verde Incorporadora', 'Mirante 360', 'lancamento'],
+  ['CWB-4201', 'Studio no Ecoville', 'studio', 'venda', '345000', 'Curitiba', 'Ecoville', 'PR', 'Rua Prof. Pedro Viriato Parigot de Souza, 2900', 'Sérgio Augusto Klein', '(41) 99562-9084', '32', '1', '0', '1', 'Construtora Monte Verde', '', '', 'disponivel'],
+  ['CWB-1001', 'Apartamento Mirante 360 no Batel', 'apartamento', 'lancamento', '1290000', 'Curitiba', 'Batel', 'PR', 'Rua Coronel Dulcídio, 820 — Apto 902', 'Beatriz Helena Cardoso', '(41) 99633-1478', '98', '3', '2', '2', 'Construtora Monte Verde', '', 'Mirante 360', 'lancamento'],
+  ['JVL-6100', 'Apartamento Horizonte Azul Tower 120 m²', 'apartamento', 'lancamento', '1280000', 'Joinville', 'Centro', 'SC', 'Rua Sete de Setembro, 150 — Apto 1202', 'Carlos Eduardo Mendes', '(47) 99124-3301', '120', '3', '2', '2', 'Construtora Horizonte Azul', 'Horizonte Azul Participações', 'Horizonte Azul Tower', 'lancamento'],
+  ['', 'Imóvel sem código', 'apartamento', 'venda', '550000', 'Itajaí', 'Centro', 'SC', 'Rua Hercílio Luz, 200', 'Marta Regina Silva', '(47) 99832-1140', '60', '2', '1', '1', '', '', '', 'disponivel'],
 ]
 
 function buildXlsxDataset(): DemoDataset {
@@ -130,6 +133,9 @@ const XML_SAMPLE = `<?xml version="1.0" encoding="UTF-8"?>
     <cidade>Balneário Camboriú</cidade>
     <bairro>Barra Sul</bairro>
     <uf>SC</uf>
+    <endereco>Av. Atlântica, 4200 — Apto 1901</endereco>
+    <proprietario>Carlos Eduardo Mendes</proprietario>
+    <contato_proprietario>(47) 99124-3301</contato_proprietario>
     <area>128</area>
     <dormitorios>3</dormitorios>
     <suites>3</suites>
@@ -147,6 +153,9 @@ const XML_SAMPLE = `<?xml version="1.0" encoding="UTF-8"?>
     <cidade>Balneário Camboriú</cidade>
     <bairro>Barra Sul</bairro>
     <uf>SC</uf>
+    <endereco>Av. Norma Tedesco, 1200 — Cobertura 2802</endereco>
+    <proprietario>Marta Regina Silva</proprietario>
+    <contato_proprietario>(47) 99832-1140</contato_proprietario>
     <area>165</area>
     <dormitorios>3</dormitorios>
     <suites>3</suites>
@@ -164,6 +173,9 @@ const XML_SAMPLE = `<?xml version="1.0" encoding="UTF-8"?>
     <cidade>Navegantes</cidade>
     <bairro>Centro</bairro>
     <uf>SC</uf>
+    <endereco>Rua João Sacavém, 310</endereco>
+    <proprietario>Roberto Almeida Filho</proprietario>
+    <contato_proprietario>(47) 99210-7755</contato_proprietario>
     <area>120</area>
     <dormitorios>2</dormitorios>
     <suites>1</suites>
@@ -181,6 +193,9 @@ const XML_SAMPLE = `<?xml version="1.0" encoding="UTF-8"?>
     <cidade>Florianópolis</cidade>
     <bairro>Canasvieiras</bairro>
     <uf>SC</uf>
+    <endereco>Rua Madre Maria Villac, 920 — Apto 204</endereco>
+    <proprietario>Fernanda Oliveira Ramos</proprietario>
+    <contato_proprietario>(48) 99641-8820</contato_proprietario>
     <area>74</area>
     <dormitorios>2</dormitorios>
     <suites>1</suites>
@@ -198,6 +213,9 @@ const XML_SAMPLE = `<?xml version="1.0" encoding="UTF-8"?>
     <cidade>Curitiba</cidade>
     <bairro>Água Verde</bairro>
     <uf>PR</uf>
+    <endereco>Av. República Argentina, 1650 — Apto 704</endereco>
+    <proprietario>Paulo Henrique Machado</proprietario>
+    <contato_proprietario>(41) 99755-6632</contato_proprietario>
     <area>68</area>
     <dormitorios>2</dormitorios>
     <suites>1</suites>
@@ -215,6 +233,9 @@ const XML_SAMPLE = `<?xml version="1.0" encoding="UTF-8"?>
     <cidade>Itajaí</cidade>
     <bairro>São Vicente</bairro>
     <uf>SC</uf>
+    <endereco>Rua Estefano José Vanolli, 1400</endereco>
+    <proprietario>Luciana Tavares Nunes</proprietario>
+    <contato_proprietario>(47) 99562-9084</contato_proprietario>
     <area>450</area>
     <dormitorios>0</dormitorios>
     <suites>0</suites>
@@ -225,7 +246,7 @@ const XML_SAMPLE = `<?xml version="1.0" encoding="UTF-8"?>
   </imovel>
 </imoveis>`
 
-const XML_TEXT_FIELDS = ['codigo', 'nome', 'tipo', 'finalidade', 'valor', 'cidade', 'bairro', 'uf', 'area', 'dormitorios', 'suites', 'vagas', 'construtora', 'empreendimento', 'status']
+const XML_TEXT_FIELDS = ['codigo', 'nome', 'tipo', 'finalidade', 'valor', 'cidade', 'bairro', 'uf', 'endereco', 'proprietario', 'contato_proprietario', 'area', 'dormitorios', 'suites', 'vagas', 'construtora', 'empreendimento', 'status']
 
 function parseXmlSample(): DemoDataset {
   const blocks = [...XML_SAMPLE.matchAll(/<imovel>([\s\S]*?)<\/imovel>/g)].map((m) => m[1])
@@ -301,7 +322,9 @@ const SYNONYMS: Record<string, string[]> = {
   state: ['estado', 'uf'],
   city: ['cidade', 'municipio'],
   neighborhood: ['bairro'],
-  address: ['endereco', 'logradouro'],
+  address: ['endereco', 'logradouro', 'rua'],
+  ownerName: ['proprietario', 'dono', 'dono do imovel', 'nome do proprietario', 'proprietario nome'],
+  ownerContact: ['contato do proprietario', 'contato proprietario', 'telefone do proprietario', 'telefone proprietario', 'contato dono', 'contato do dono', 'whatsapp proprietario', 'contato', 'telefone'],
   area: ['area', 'metragem', 'area privativa', 'area util', 'area m2', 'metragem m2'],
   bedrooms: ['dormitorios', 'quartos', 'dorms', 'qtd dormitorios', 'dormitorios qtd'],
   suites: ['suites', 'suite'],
@@ -438,7 +461,7 @@ const FALLBACK_IMAGES: Record<string, string[]> = {
   galpao: ['https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?auto=format&fit=crop&w=1200&q=70'],
 }
 
-async function buildPropertyInputs(rows: ValidatedRow[], companyId: string): Promise<PropertyInput[]> {
+async function buildPropertyInputs(rows: ValidatedRow[], companyId: string | null): Promise<PropertyInput[]> {
   const [builders, developers, developments] = await Promise.all([
     repositories.builders.listAll(),
     repositories.developers.listAll(),
@@ -471,7 +494,9 @@ async function buildPropertyInputs(rows: ValidatedRow[], companyId: string): Pro
       developmentId: development?.id ?? null,
       builderId: builder?.id ?? '',
       developerId: developer?.id ?? development?.developerId ?? null,
-      companyId,
+      companyId: companyId || null,
+      ownerName: m.ownerName ?? '',
+      ownerContact: m.ownerContact ?? '',
       state,
       city,
       neighborhood,
@@ -510,12 +535,22 @@ export const importService = {
     dataset: DemoDataset
     mapping: Record<string, string>
     rows: ValidatedRow[]
-    companyId: string
+    companyId: string | null
     actor: Session
   }): Promise<ImportResult> {
     const { dataset, mapping, rows, companyId, actor } = params
-    if (actor.role === 'broker') throw new Error('Corretores não podem importar imóveis.')
-    if (actor.role === 'company' && actor.companyId !== companyId) throw new Error('Você só pode importar imóveis para a sua imobiliária.')
+    const hasImportPerm = can(actor.role, 'master.imports') || can(actor.role, 'company.imports') || can(actor.role, 'broker.imports')
+    if (!hasImportPerm || !can(actor.role, 'property.create')) {
+      throw new Error('Você não tem permissão para importar tabelas de imóveis.')
+    }
+    const targetCompanyId = actor.role === 'master' ? companyId || null : actor.companyId ?? null
+    if (actor.role === 'master' && !targetCompanyId) {
+      throw new Error('Selecione a imobiliária de destino antes de importar.')
+    }
+    if (actor.role === 'company') {
+      if (!targetCompanyId) throw new Error('Seu usuário não está vinculado a uma imobiliária.')
+      if (companyId && actor.companyId !== companyId) throw new Error('Você só pode importar imóveis para a sua imobiliária.')
+    }
 
     const valid = rows.filter((r) => r.status === 'valid')
     if (valid.length === 0) throw new Error('Nenhum registro válido para importar.')
@@ -526,11 +561,12 @@ export const importService = {
     const fresh = valid.filter((r) => !existingCodes.has(normalizeCode(r.mapped.code).toLowerCase()))
     if (fresh.length === 0) throw new Error('Todos os registros válidos já existem na base.')
 
-    const inputs = await buildPropertyInputs(fresh, companyId)
+    const inputs = await buildPropertyInputs(fresh, targetCompanyId)
     const created: Property[] = []
     for (const input of inputs) {
       try {
-        created.push(await repositories.properties.create(input))
+        // Quem importou o arquivo é o autor dos imóveis criados (único que vê endereço, proprietário e contato).
+        created.push(await repositories.properties.create({ ...input, createdByUserId: actor.userId }))
       } catch {
         // Código duplicado detectado no momento da gravação — ignora o registro
       }
@@ -554,7 +590,7 @@ export const importService = {
       status: 'completed',
       userId: actor.userId,
       userName: actor.name,
-      companyId,
+      companyId: targetCompanyId,
       mapping: activeMapping,
     })
 

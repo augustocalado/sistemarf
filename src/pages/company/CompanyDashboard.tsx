@@ -41,11 +41,11 @@ export function CompanyDashboard() {
     const [metrics, company, recent, team] = await Promise.all([
       reportService.getCompanyMetrics(companyId),
       companyService.getById(companyId),
-      propertyService.search({ companyId, pageSize: 6, sortBy: 'createdAt', sortDir: 'desc' }),
+      propertyService.search({ companyId, pageSize: 6, sortBy: 'createdAt', sortDir: 'desc', viewerId: session?.userId }),
       companyService.getTeam(companyId),
     ])
     return { metrics, company, recent: recent.data, team }
-  }, [companyId])
+  }, [companyId, session?.userId])
 
   if (!companyId) {
     return (

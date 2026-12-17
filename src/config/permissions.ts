@@ -23,6 +23,8 @@ export type Permission =
   // Corretor
   | 'broker.dashboard'
   | 'broker.search'
+  | 'broker.properties'
+  | 'broker.imports'
   | 'broker.favorites'
   | 'broker.history'
   | 'broker.profile'
@@ -68,11 +70,16 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
   broker: [
     'broker.dashboard',
     'broker.search',
+    'broker.properties',
+    'broker.imports',
     'broker.favorites',
     'broker.history',
     'broker.profile',
     'broker.subscription',
     'property.view',
+    'property.create',
+    'property.update',
+    'property.delete',
   ],
   company: [
     'company.dashboard',
@@ -102,17 +109,34 @@ export function can(role: Role | undefined | null, permission: Permission): bool
 
 /**
  * Verifica se o usuário pode editar/excluir um imóvel específico.
+ * - Quem cadastrou o imóvel: sempre
  * - Master: qualquer imóvel
- * - Imobiliária: somente imóveis da própria empresa
- * - Corretor: nunca (somente leitura)
+ * - Imobiliária: imóveis da própria empresa
+ * - Corretor: somente os imóveis que ele mesmo cadastrou
  */
-export function canManageProperty(session: Session | null, propertyCompanyId: string): boolean {
+export function canManageProperty(
+  session: Session | null,
+  property: { companyId: string | null; createdByUserId: string },
+): boolean {
   if (!session) return false
+  if (session.userId === property.createdByUserId) return true
   if (session.role === 'master') return true
   if (session.role === 'company') {
-    return Boolean(session.companyId) && propertyCompanyId === session.companyId
+    return Boolean(session.companyId) && property.companyId === session.companyId
   }
   return false
+}
+
+/**
+ * Endereço completo, nome do proprietário e contato do proprietário são privados:
+ * somente o usuário que cadastrou o imóvel pode visualizá-los.
+ */
+export function canViewPropertyPrivateInfo(
+  session: Session | null,
+  property: { createdByUserId: string },
+): boolean {
+  if (!session) return false
+  return property.createdByUserId === session.userId
 }
 
 export function canManageCompany(session: Session | null, companyId: string): boolean {

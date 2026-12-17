@@ -15,15 +15,18 @@ import {
   Heart,
   House,
   Layers,
+  Lock,
   Mail,
   MapPin,
   Maximize,
   MessageCircle,
   Pencil,
   Phone,
+  Search,
   Tag,
   TrendingDown,
   TrendingUp,
+  UserRound,
 } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -37,21 +40,10 @@ import { canManageProperty } from '@/config/permissions'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
-import { repositories } from '@/repositories'
-import { propertyService, type PropertyView } from '@/services/properties/propertyService'
-import type { Property } from '@/types'
+import { propertyService, toProperty, type PropertyView } from '@/services/properties/propertyService'
 import { cn } from '@/utils/cn'
 import { formatArea, formatCurrency, formatDateTime, formatRelative } from '@/utils/format'
 import { buildPropertyShareText, openWhatsApp } from '@/utils/share'
-
-function toProperty(view: PropertyView): Property {
-  const { builderName: _b, developerName: _d, companyName: _c, developmentName: _dn, ...property } = view
-  void _b
-  void _d
-  void _c
-  void _dn
-  return property
-}
 
 export function PropertyDetailPage() {
   const { id = '' } = useParams<{ id: string }>()
@@ -66,11 +58,8 @@ export function PropertyDetailPage() {
   const { data, loading, error, reload } = useQuery(async () => {
     const detail = await propertyService.getDetail(id, session?.userId)
     if (!detail) return null
-    const [company, favoriteIds] = await Promise.all([
-      repositories.companies.getById(detail.property.companyId),
-      isBroker && session ? propertyService.listFavoriteIds(session.userId) : Promise.resolve<string[]>([]),
-    ])
-    return { ...detail, company, favoriteIds }
+    const favoriteIds = isBroker && session ? await propertyService.listFavoriteIds(session.userId) : []
+    return { ...detail, favoriteIds }
   }, [id, session?.userId, isBroker])
 
   useEffect(() => {
@@ -113,11 +102,11 @@ export function PropertyDetailPage() {
     )
   }
 
-  const { property, development, similar, priceHistory, company, favoriteIds } = data
+  const { property, development, similar, priceHistory, favoriteIds } = data
   const images = property.images.length > 0 ? property.images : ['']
   const currentImage = images[Math.min(imageIndex, images.length - 1)]
   const isFavorite = favoriteIds.includes(property.id)
-  const canEdit = canManageProperty(session, property.companyId)
+  const canEdit = canManageProperty(session, property)
   const shareText = buildPropertyShareText(property)
   const isRent = property.purpose === 'locacao'
 
@@ -165,13 +154,22 @@ export function PropertyDetailPage() {
         </button>
         <div className="flex flex-wrap items-center gap-2">
           {session?.role === 'broker' && (
-            <Link
-              to="/corretor/busca"
-              className="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-white px-3.5 text-[13px] font-semibold text-navy-900 transition hover:border-navy-300 hover:bg-navy-50/60"
-            >
-              <House className="h-4 w-4" />
-              Buscar imóveis
-            </Link>
+            <>
+              <Link
+                to="/corretor/imoveis"
+                className="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-white px-3.5 text-[13px] font-semibold text-navy-900 transition hover:border-navy-300 hover:bg-navy-50/60"
+              >
+                <House className="h-4 w-4" />
+                Meus imóveis
+              </Link>
+              <Link
+                to="/corretor/busca"
+                className="inline-flex h-9 items-center gap-2 rounded-xl border border-line bg-white px-3.5 text-[13px] font-semibold text-navy-900 transition hover:border-navy-300 hover:bg-navy-50/60"
+              >
+                <Search className="h-4 w-4" />
+                Buscar imóveis
+              </Link>
+            </>
           )}
           {session?.role === 'company' && (
             <Link
@@ -261,9 +259,37 @@ export function PropertyDetailPage() {
             <p className="mt-2 flex items-start gap-1.5 text-sm text-slate-600">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-500" />
               <span>
-                {property.address} — {property.neighborhood}, {property.city}/{property.state}
+                {property.canViewPrivate && property.address ? `${property.address} — ` : ''}
+                {property.neighborhood}, {property.city}/{property.state}
               </span>
             </p>
+            {property.canViewPrivate ? (
+              property.ownerName || property.ownerContact ? (
+                <div className="mt-2 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm text-slate-600">
+                  {property.ownerName && (
+                    <p className="flex items-start gap-1.5">
+                      <UserRound className="mt-0.5 h-4 w-4 shrink-0 text-accent-500" />
+                      <span>
+                        Proprietário: <strong className="font-semibold text-navy-900">{property.ownerName}</strong>
+                      </span>
+                    </p>
+                  )}
+                  {property.ownerContact && (
+                    <p className="flex items-start gap-1.5">
+                      <Phone className="mt-0.5 h-4 w-4 shrink-0 text-accent-500" />
+                      <span>
+                        Contato do proprietário: <strong className="font-semibold text-navy-900">{property.ownerContact}</strong>
+                      </span>
+                    </p>
+                  )}
+                </div>
+              ) : null
+            ) : (
+              <p className="mt-2 flex items-start gap-1.5 text-xs text-slate-500">
+                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <span>O endereço completo, o nome e o contato do proprietário são visíveis apenas para quem cadastrou o imóvel.</span>
+              </p>
+            )}
             <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-4 text-xs text-slate-500">
               <span className="inline-flex items-center gap-1.5">
                 <Calendar className="h-3.5 w-3.5" />
@@ -454,47 +480,67 @@ export function PropertyDetailPage() {
             <h3 className="section-title mb-4">Anunciado por</h3>
             <dl className="space-y-3 text-[13px]">
               <div>
-                <dt className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">Imobiliária</dt>
+                <dt className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+                  {property.contactRole === 'broker'
+                    ? 'Corretor responsável'
+                    : property.contactRole === 'company'
+                      ? 'Imobiliária responsável'
+                      : 'Responsável pelo anúncio'}
+                </dt>
                 <dd className="mt-0.5 flex items-center gap-2 font-semibold text-navy-900">
-                  <BuildingComplex className="h-4 w-4 text-navy-600" />
-                  {property.companyName}
+                  {property.contactRole === 'broker' ? (
+                    <UserRound className="h-4 w-4 text-navy-600" />
+                  ) : (
+                    <BuildingComplex className="h-4 w-4 text-navy-600" />
+                  )}
+                  {property.contactName}
                 </dd>
+                {property.contactCreci && (
+                  <dd className="mt-1 flex items-center gap-2 text-xs text-slate-500">
+                    <Tag className="h-3.5 w-3.5 text-slate-400" />
+                    CRECI {property.contactCreci}
+                  </dd>
+                )}
+                {property.contactCompanyName && (
+                  <dd className="mt-1 flex items-center gap-2 text-xs text-slate-500">
+                    <BuildingComplex className="h-3.5 w-3.5 text-slate-400" />
+                    {property.contactCompanyName}
+                  </dd>
+                )}
               </div>
-              <div>
-                <dt className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">Construtora</dt>
-                <dd className="mt-0.5 flex items-center gap-2 font-medium text-navy-800">
-                  <Building className="h-4 w-4 text-slate-400" />
-                  {property.builderName}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">Incorporadora</dt>
-                <dd className="mt-0.5 flex items-center gap-2 font-medium text-navy-800">
-                  <Layers className="h-4 w-4 text-slate-400" />
-                  {property.developerName}
-                </dd>
+              {(property.contactPhone || property.contactEmail) && (
+                <div className="space-y-2 border-t border-line pt-3">
+                  {property.contactPhone && (
+                    <a href={`tel:${property.contactPhone.replace(/[^\d+]/g, '')}`} className="flex items-center gap-2 text-slate-600 transition hover:text-navy-900">
+                      <Phone className="h-4 w-4 text-slate-400" />
+                      {property.contactPhone}
+                    </a>
+                  )}
+                  {property.contactEmail && (
+                    <a href={`mailto:${property.contactEmail}`} className="flex items-center gap-2 break-all text-slate-600 transition hover:text-navy-900">
+                      <Mail className="h-4 w-4 shrink-0 text-slate-400" />
+                      {property.contactEmail}
+                    </a>
+                  )}
+                </div>
+              )}
+              <div className="space-y-2 border-t border-line pt-3">
+                <div>
+                  <dt className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">Construtora</dt>
+                  <dd className="mt-0.5 flex items-center gap-2 font-medium text-navy-800">
+                    <Building className="h-4 w-4 text-slate-400" />
+                    {property.builderName}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">Incorporadora</dt>
+                  <dd className="mt-0.5 flex items-center gap-2 font-medium text-navy-800">
+                    <Layers className="h-4 w-4 text-slate-400" />
+                    {property.developerName}
+                  </dd>
+                </div>
               </div>
             </dl>
-            {company && (company.phone || company.email) && (
-              <div className="mt-4 space-y-2 border-t border-line pt-4 text-[13px]">
-                {company.phone && (
-                  <p className="flex items-center gap-2 text-slate-600">
-                    <Phone className="h-4 w-4 text-slate-400" />
-                    {company.phone}
-                  </p>
-                )}
-                {company.email && (
-                  <p className="flex items-center gap-2 break-all text-slate-600">
-                    <Mail className="h-4 w-4 shrink-0 text-slate-400" />
-                    {company.email}
-                  </p>
-                )}
-                <p className="flex items-center gap-2 text-slate-500">
-                  <MapPin className="h-4 w-4 shrink-0 text-slate-400" />
-                  {company.city}/{company.state}
-                </p>
-              </div>
-            )}
           </section>
         </aside>
       </div>

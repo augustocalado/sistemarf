@@ -156,6 +156,7 @@ export function CompanyProfilePage() {
                 <Input label="Nome da imobiliária" required className="sm:col-span-2" placeholder="Ex.: Litoral Prime Imóveis" error={errors.name?.message} {...register('name')} />
                 <Input
                   label="CNPJ"
+                  id="cnpj"
                   required
                   placeholder="00.000.000/0000-00"
                   error={errors.cnpj?.message}
@@ -166,6 +167,7 @@ export function CompanyProfilePage() {
                 <Input label="Inscrição estadual / municipal" disabled readOnly value="Não se aplica (demonstração)" hint="Campo apenas informativo nesta versão." />
                 <Input
                   label="Telefone comercial"
+                  id="phone"
                   required
                   placeholder="(00) 0000-0000"
                   error={errors.phone?.message}

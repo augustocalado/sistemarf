@@ -106,6 +106,8 @@ export default function App() {
           <Route path="/corretor" element={<RequireRole role="broker" />}>
             <Route index element={<Navigate to="/corretor/dashboard" replace />} />
             <Route path="dashboard" element={<BrokerDashboard />} />
+            <Route path="imoveis" element={<PropertiesManagePage scope="broker" />} />
+            <Route path="importacao" element={<ImportsPage scope="broker" />} />
             <Route path="busca" element={<SearchPage />} />
             <Route path="favoritos" element={<FavoritesPage />} />
             <Route path="historico" element={<HistoryPage />} />

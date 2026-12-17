@@ -53,7 +53,7 @@ export function DevelopmentDetailPage() {
     const dev = await developmentService.getById(id)
     if (!dev) return null
     const [properties, builder, developers, favoriteIds] = await Promise.all([
-      propertyService.search({ developmentId: id, pageSize: 50, sortBy: 'price', sortDir: 'asc' }),
+      propertyService.search({ developmentId: id, pageSize: 50, sortBy: 'price', sortDir: 'asc', viewerId: session?.userId }),
       repositories.builders.getById(dev.builderId),
       dev.developerId ? repositories.developers.listAll() : Promise.resolve([]),
       isBroker && session ? propertyService.listFavoriteIds(session.userId) : Promise.resolve<string[]>([]),

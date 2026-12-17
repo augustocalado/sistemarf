@@ -86,9 +86,12 @@ export function SearchPage() {
   }, [location.key])
 
   const { data: options, loading: optionsLoading } = useQuery(async () => {
-    const [opts, all] = await Promise.all([propertyService.getFilterOptions(), propertyService.search({ pageSize: 500 })])
+    const [opts, all] = await Promise.all([
+      propertyService.getFilterOptions(),
+      propertyService.search({ pageSize: 500, viewerId: session?.userId }),
+    ])
     return { ...opts, properties: all.data }
-  }, [])
+  }, [session?.userId])
 
   const { data: favoriteIds, reload: reloadFavorites } = useQuery(
     () => (session ? propertyService.listFavoriteIds(session.userId) : Promise.resolve([])),
@@ -106,8 +109,8 @@ export function SearchPage() {
     error,
     reload,
   } = useQuery(
-    () => propertyService.search({ ...compactDebounced, page, pageSize, sortBy, sortDir }),
-    [debouncedKey, page, pageSize, sortBy, sortDir],
+    () => propertyService.search({ ...compactDebounced, page, pageSize, sortBy, sortDir, viewerId: session?.userId }),
+    [debouncedKey, page, pageSize, sortBy, sortDir, session?.userId],
   )
 
   const stateOptions = useMemo(() => {
@@ -246,7 +249,7 @@ export function SearchPage() {
       <PageHeader
         eyebrow="Pesquisa avançada"
         title="Buscar imóveis"
-        subtitle="Encontre oportunidades por código, empreendimento, construtora, incorporadora, localização, tipo, finalidade, preço, dormitórios, suítes, vagas e metragem."
+        subtitle="Encontre oportunidades por código, empreendimento, construtora, incorporadora, bairro, tipo, finalidade, preço, dormitórios, suítes, vagas e metragem. Endereço, proprietário e contato do proprietário são privados de quem cadastrou."
         actions={
           <>
             <Button
@@ -304,7 +307,7 @@ export function SearchPage() {
 
             <div className="space-y-4">
               <Input
-                label="Busca por código, título ou endereço"
+                label="Busca por código, título ou bairro"
                 placeholder="Ex.: BC-1001, Barra Sul..."
                 leftIcon={<Search className="h-4 w-4" />}
                 value={filters.term ?? ''}
