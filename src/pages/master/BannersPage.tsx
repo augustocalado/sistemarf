@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Calendar, Clock, ExternalLink, House, ImagePlus, Megaphone, Pencil, Plus, Search, Trash, Wallet } from 'lucide-react'
+import { Calendar, CheckCircle2, Clock, ExternalLink, House, ImagePlus, Megaphone, Pencil, Plus, Search, Trash, Wallet } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button, buttonStyles } from '@/components/ui/Button'
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/Feedback'
@@ -189,6 +189,10 @@ export function BannersPage() {
           endsAt: form.endsAt,
           active: form.active,
           order: parseNumberInput(form.order) ?? 1,
+          requestedByUserId: editing?.requestedByUserId,
+          needsDesign: editing?.needsDesign,
+          designNotes: editing?.designNotes,
+          paymentStatus: form.active ? 'pago' : editing?.paymentStatus,
         },
         session,
         editing?.id,
@@ -220,6 +224,20 @@ export function BannersPage() {
       reload()
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Não foi possível alterar o status do banner.')
+    }
+  }
+
+  const handleApproveAndActivate = async (banner: PromotionalBanner) => {
+    if (!session) return
+    setBusy(true)
+    try {
+      await bannerService.approveAndActivate(banner.id, session)
+      toast.success(`Pagamento confirmado! O banner "${banner.title}" já está ativo no espaço selecionado.`)
+      reload()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível confirmar e ativar o banner.')
+    } finally {
+      setBusy(false)
     }
   }
 
@@ -313,10 +331,22 @@ export function BannersPage() {
               <article key={banner.id} className="card overflow-hidden">
                 <div className="relative aspect-[16/6] overflow-hidden bg-navy-900">
                   <img src={banner.imageUrl} alt={banner.title} className="h-full w-full object-cover" />
-                  <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-2 bg-gradient-to-b from-navy-950/75 to-transparent p-3">
-                    <Badge tone={statusMeta.tone} dot className="bg-white/95 shadow-sm ring-0">
-                      {statusMeta.label}
-                    </Badge>
+                  <div className="absolute inset-x-0 top-0 flex flex-wrap items-center justify-between gap-2 bg-gradient-to-b from-navy-950/75 to-transparent p-3">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Badge tone={statusMeta.tone} dot className="bg-white/95 shadow-sm ring-0">
+                        {statusMeta.label}
+                      </Badge>
+                      {banner.paymentStatus && banner.paymentStatus !== 'pago' && (
+                        <Badge tone={banner.paymentStatus === 'aguardando_confirmacao' ? 'blue' : 'orange'} className="bg-white/95 shadow-sm ring-0">
+                          {banner.paymentStatus === 'aguardando_confirmacao' ? 'Pagamento informado' : 'Aguardando pagamento'}
+                        </Badge>
+                      )}
+                      {banner.needsDesign && (
+                        <Badge tone="purple" className="bg-white/95 shadow-sm ring-0">
+                          Criar arte p/ cliente
+                        </Badge>
+                      )}
+                    </div>
                     <Badge tone="navy" className="bg-navy-950/80 text-white ring-1 ring-white/20">
                       {BANNER_SLOT_LABELS[banner.slot]}
                     </Badge>
@@ -371,7 +401,24 @@ export function BannersPage() {
                     )}
                   </dl>
 
-                  <div className="mt-3 flex items-center justify-end gap-2 border-t border-line pt-3">
+                  {banner.designNotes && (
+                    <p className="mt-2 rounded-xl border border-purple-200 bg-purple-50/70 px-3 py-2 text-xs text-purple-900">
+                      <strong>Observações do cliente para a arte:</strong> {banner.designNotes}
+                    </p>
+                  )}
+
+                  <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-3">
+                    {(!banner.active || (banner.paymentStatus && banner.paymentStatus !== 'pago')) && (
+                      <Button
+                        variant="success"
+                        size="sm"
+                        disabled={busy}
+                        leftIcon={<CheckCircle2 className="h-3.5 w-3.5" />}
+                        onClick={() => void handleApproveAndActivate(banner)}
+                      >
+                        Confirmar pagamento e ativar
+                      </Button>
+                    )}
                     <Button variant="outline" size="sm" leftIcon={<Pencil className="h-3.5 w-3.5" />} onClick={() => openEdit(banner)}>
                       Editar
                     </Button>

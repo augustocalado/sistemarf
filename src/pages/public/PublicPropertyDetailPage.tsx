@@ -54,6 +54,26 @@ export function PublicPropertyDetailPage() {
     return applySeoMeta({
       title: `${p.title} — ${p.neighborhood}, ${p.city} | ${APP_NAME}`,
       description: `${PROPERTY_PURPOSE_LABELS[p.purpose]} · ${PROPERTY_TYPE_LABELS[p.type]} em ${p.neighborhood}, ${p.city}/${p.state}. ${p.bedrooms} dormitório(s), ${formatArea(p.area)}.`,
+      image: p.images[0],
+      jsonLd: {
+        '@context': 'https://schema.org',
+        '@type': 'RealEstateListing',
+        name: p.title,
+        description: p.description,
+        image: p.images[0],
+        offers: {
+          '@type': 'Offer',
+          price: p.price,
+          priceCurrency: 'BRL',
+          availability: p.status === 'disponivel' ? 'https://schema.org/InStock' : 'https://schema.org/LimitedAvailability',
+        },
+        address: {
+          '@type': 'PostalAddress',
+          addressLocality: p.city,
+          addressRegion: p.state,
+          addressCountry: 'BR',
+        },
+      },
     })
   }, [data])
 

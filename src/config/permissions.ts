@@ -31,6 +31,7 @@ export type Permission =
   | 'broker.messages'
   | 'broker.profile'
   | 'broker.subscription'
+  | 'broker.banners'
   // Imobiliária
   | 'company.dashboard'
   | 'company.team'
@@ -40,6 +41,7 @@ export type Permission =
   | 'company.messages'
   | 'company.profile'
   | 'company.subscription'
+  | 'company.banners'
   // Compartilhadas
   | 'property.view'
   | 'property.create'
@@ -81,6 +83,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'broker.messages',
     'broker.profile',
     'broker.subscription',
+    'broker.banners',
     'property.view',
     'property.create',
     'property.update',
@@ -95,6 +98,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'company.messages',
     'company.profile',
     'company.subscription',
+    'company.banners',
     'property.view',
     'property.create',
     'property.update',

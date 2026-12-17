@@ -3,6 +3,13 @@
  * Persistidas em localStorage e isoladas neste serviço para que, na etapa 2,
  * passem a ser lidas/gravadas em uma tabela `platform_settings` no Supabase.
  */
+export interface CoastalRegionItem {
+  id: string
+  region: string
+  states: string
+  cities: string
+}
+
 export interface PlatformSettings {
   platformName: string
   slogan: string
@@ -11,6 +18,14 @@ export interface PlatformSettings {
   logoUrl: string
   pwaIconUrl: string
   pwaThemeColor: string
+  canonicalBaseUrl: string
+  googleSiteVerification: string
+  googleTagId: string
+  metaPixelId: string
+  aboutLead: string
+  aboutCoverageTitle: string
+  aboutCoverageDescription: string
+  coastalRegions: CoastalRegionItem[]
   defaultTrialDays: number
   allowPublicSignup: boolean
   maintenanceMode: boolean
@@ -24,6 +39,34 @@ const STORAGE_KEY = 'portallitoraneo:settings:v1'
 export const DEFAULT_LOGO_URL = '/logo-portal-litoraneo.jpg'
 export const DEFAULT_PWA_ICON_URL = '/pwa-icon.png'
 
+export const DEFAULT_COASTAL_REGIONS: CoastalRegionItem[] = [
+  {
+    id: 'baixada-santista-sp',
+    region: 'Baixada Santista & Litoral de SP',
+    states: 'SP',
+    cities:
+      'Santos, Praia Grande, Cubatão, São Vicente, Guarujá, Bertioga, Mongaguá, Itanhaém, Peruíbe, Ilhabela, Ubatuba, Caraguatatuba e São Sebastião.',
+  },
+  {
+    id: 'litoral-sul',
+    region: 'Litoral Sul',
+    states: 'SC · PR · RS',
+    cities: 'Balneário Camboriú, Itapema, Porto Belo, Itajaí, Florianópolis, Bombinhas, Garopaba, Navegantes, Matinhos, Guaratuba e Torres.',
+  },
+  {
+    id: 'litoral-rj-es',
+    region: 'Litoral do Rio e Espírito Santo',
+    states: 'RJ · ES',
+    cities: 'Rio de Janeiro, Niterói, Búzios, Cabo Frio, Arraial do Cabo, Angra dos Reis, Paraty, Vitória, Vila Velha e Guarapari.',
+  },
+  {
+    id: 'litoral-nordeste-norte',
+    region: 'Litoral Nordeste e Norte',
+    states: 'BA · SE · AL · PE · PB · RN · CE · PI · MA · PA · AP',
+    cities: 'Salvador, Porto Seguro, Aracaju, Maceió, Recife, Porto de Galinhas, João Pessoa, Natal, Fortaleza, Jericoacoara e São Luís.',
+  },
+]
+
 const DEFAULTS: PlatformSettings = {
   platformName: 'Portal Litorâneo',
   slogan: 'Seu novo imóvel, pertinho de você!',
@@ -32,6 +75,16 @@ const DEFAULTS: PlatformSettings = {
   logoUrl: DEFAULT_LOGO_URL,
   pwaIconUrl: DEFAULT_PWA_ICON_URL,
   pwaThemeColor: '#0b1f3c',
+  canonicalBaseUrl: 'https://portallitoraneo.vercel.app',
+  googleSiteVerification: '',
+  googleTagId: '',
+  metaPixelId: '',
+  aboutLead:
+    'Trabalhamos com todas as cidades do litoral brasileiro, conectando compradores, investidores, corretores autônomos, imobiliárias e construtoras do Sul ao Norte do Brasil com privacidade e agilidade comercial.',
+  aboutCoverageTitle: 'Presentes em todas as cidades do litoral brasileiro',
+  aboutCoverageDescription:
+    'Não importa em qual município costeiro você atua ou procura um imóvel: nossa vitrine permite cadastrar empreendimentos, casas, apartamentos e terrenos em toda a faixa litorânea do país, organizando automaticamente cidades e bairros para os buscadores e clientes.',
+  coastalRegions: DEFAULT_COASTAL_REGIONS,
   defaultTrialDays: 14,
   allowPublicSignup: true,
   maintenanceMode: false,
@@ -46,12 +99,17 @@ let manifestBlobUrl: string | null = null
 const listeners = new Set<() => void>()
 
 function loadSettingsFromStorage(): PlatformSettings {
-  if (typeof window === 'undefined') return { ...DEFAULTS }
+  if (typeof window === 'undefined') return { ...DEFAULTS, coastalRegions: structuredClone(DEFAULT_COASTAL_REGIONS) }
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
-    return raw ? { ...DEFAULTS, ...(JSON.parse(raw) as Partial<PlatformSettings>) } : { ...DEFAULTS }
+    if (!raw) return { ...DEFAULTS, coastalRegions: structuredClone(DEFAULT_COASTAL_REGIONS) }
+    const parsed = JSON.parse(raw) as Partial<PlatformSettings>
+    const regions = Array.isArray(parsed.coastalRegions) && parsed.coastalRegions.length > 0
+      ? parsed.coastalRegions
+      : structuredClone(DEFAULT_COASTAL_REGIONS)
+    return { ...DEFAULTS, ...parsed, coastalRegions: regions }
   } catch {
-    return { ...DEFAULTS }
+    return { ...DEFAULTS, coastalRegions: structuredClone(DEFAULT_COASTAL_REGIONS) }
   }
 }
 
@@ -102,6 +160,67 @@ export function applyBrandingToDocument(settings: PlatformSettings): void {
   } catch {
     // Fallback automático para /manifest.webmanifest estático
   }
+
+  // Google Search Console verification tag
+  const verificationToken = settings.googleSiteVerification.trim()
+  let verifyMeta = document.querySelector<HTMLMetaElement>('meta[name="google-site-verification"]')
+  if (verificationToken) {
+    if (!verifyMeta) {
+      verifyMeta = document.createElement('meta')
+      verifyMeta.name = 'google-site-verification'
+      document.head.appendChild(verifyMeta)
+    }
+    verifyMeta.content = verificationToken
+  } else {
+    verifyMeta?.remove()
+  }
+
+  // Google Analytics 4 / Google Ads Remarketing (gtag.js)
+  const gtagId = settings.googleTagId.trim()
+  if (gtagId && !document.getElementById('portallitoraneo-gtag-script')) {
+    const win = window as unknown as { dataLayer?: unknown[]; gtag?: (...args: unknown[]) => void }
+    win.dataLayer = win.dataLayer ?? []
+    win.gtag = function gtag(...args: unknown[]) {
+      win.dataLayer?.push(args)
+    }
+    win.gtag('js', new Date())
+    win.gtag('config', gtagId)
+
+    const gtagScript = document.createElement('script')
+    gtagScript.id = 'portallitoraneo-gtag-script'
+    gtagScript.async = true
+    gtagScript.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(gtagId)}`
+    document.head.appendChild(gtagScript)
+  }
+
+  // Meta Pixel (Facebook / Instagram Remarketing)
+  const pixelId = settings.metaPixelId.trim()
+  if (pixelId && !document.getElementById('portallitoraneo-fbq-script')) {
+    const win = window as unknown as { fbq?: (...args: unknown[]) => void; _fbq?: unknown }
+    if (!win.fbq) {
+      const n = function fbq(...args: unknown[]) {
+        if ((n as unknown as { callMethod?: (...a: unknown[]) => void }).callMethod) {
+          ;(n as unknown as { callMethod: (...a: unknown[]) => void }).callMethod(...args)
+        } else {
+          ;(n as unknown as { queue: unknown[] }).queue.push(args)
+        }
+      } as ((...args: unknown[]) => void) & { queue: unknown[]; push: unknown; loaded: boolean; version: string }
+      n.push = n
+      n.loaded = true
+      n.version = '2.0'
+      n.queue = []
+      win.fbq = n
+      win._fbq = n
+    }
+    win.fbq('init', pixelId)
+    win.fbq('track', 'PageView')
+
+    const fbScript = document.createElement('script')
+    fbScript.id = 'portallitoraneo-fbq-script'
+    fbScript.async = true
+    fbScript.src = 'https://connect.facebook.net/en_US/fbevents.js'
+    document.head.appendChild(fbScript)
+  }
 }
 
 export const settingsService = {
@@ -134,4 +253,14 @@ export const settingsService = {
   },
 
   defaults: DEFAULTS,
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORAGE_KEY) {
+      cachedSettings = loadSettingsFromStorage()
+      applyBrandingToDocument(cachedSettings)
+      listeners.forEach((listener) => listener())
+    }
+  })
 }

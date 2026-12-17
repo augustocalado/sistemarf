@@ -59,7 +59,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
         { to: '/master/imoveis', label: 'Imóveis', icon: House, permission: 'master.properties', keywords: 'imoveis carteira cadastro' },
         { to: '/master/empreendimentos', label: 'Empreendimentos', icon: Layers, permission: 'master.developments', keywords: 'lancamentos predios' },
         { to: '/master/construtoras', label: 'Construtoras', icon: Building, permission: 'master.builders', keywords: 'incorporadoras construtoras' },
-        { to: '/master/banners', label: 'Banners na Home', icon: Megaphone, permission: 'master.banners', keywords: 'banners anuncios publicidade home destaque' },
+        { to: '/master/banners', label: 'Banners', icon: Megaphone, permission: 'master.banners', keywords: 'banners anuncios publicidade home destaque' },
         { to: '/master/importacoes', label: 'Tabelas e PDFs', icon: FileSpreadsheet, permission: 'master.imports', keywords: 'planilhas xlsx csv xml pdf links tabelas' },
       ],
     },
@@ -76,7 +76,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
       items: [
         { to: '/master/relatorios', label: 'Relatórios', icon: ChartColumn, permission: 'master.reports', keywords: 'relatorios indicadores' },
         { to: '/master/logs', label: 'Logs de atividades', icon: ScrollText, permission: 'master.audit', keywords: 'auditoria logs historico' },
-        { to: '/master/configuracoes', label: 'Configurações', icon: Settings, permission: 'master.settings', keywords: 'configuracoes preferencias' },
+        { to: '/master/configuracoes', label: 'Configurações', icon: Settings, permission: 'master.settings', keywords: 'configuracoes preferencias sobre cidades litoral logo pwa' },
       ],
     },
   ],
@@ -97,6 +97,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
         { to: '/corretor/favoritos', label: 'Favoritos', icon: Heart, permission: 'broker.favorites', keywords: 'favoritos salvos' },
         { to: '/corretor/historico', label: 'Histórico de buscas', icon: Clock, permission: 'broker.history', keywords: 'historico pesquisas' },
         { to: '/corretor/perfil', label: 'Perfil profissional', icon: User, permission: 'broker.profile', keywords: 'perfil dados creci' },
+        { to: '/corretor/banners', label: 'Banner', icon: Megaphone, permission: 'broker.banners', keywords: 'banner patrocinio anuncio arte destaque' },
         { to: '/corretor/assinatura', label: 'Minha assinatura', icon: Wallet, permission: 'broker.subscription', keywords: 'assinatura plano pagamentos' },
       ],
     },
@@ -120,6 +121,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
       items: [
         { to: '/imobiliaria/mensagens', label: 'Caixa de mensagens', icon: Mail, permission: 'company.messages', keywords: 'mensagens comunicados avisos caixa' },
         { to: '/imobiliaria/perfil', label: 'Perfil empresarial', icon: BuildingComplex, permission: 'company.profile', keywords: 'perfil empresa cnpj' },
+        { to: '/imobiliaria/banners', label: 'Banner', icon: Megaphone, permission: 'company.banners', keywords: 'banner patrocinio anuncio arte destaque' },
         { to: '/imobiliaria/assinatura', label: 'Assinatura', icon: Wallet, permission: 'company.subscription', keywords: 'assinatura plano pagamentos' },
       ],
     },

@@ -5,6 +5,7 @@ import { Sidebar } from './Sidebar'
 import { UnreadAdminMessagesPopup } from '@/components/ui/UnreadAdminMessagesPopup'
 import { useLocalStorage } from '@/hooks/useLocalStorage'
 import { cn } from '@/utils/cn'
+import { applySeoMeta } from '@/utils/seo'
 
 export function AppLayout() {
   const [collapsed, setCollapsed] = useLocalStorage('sistemafr:sidebar-collapsed', false)
@@ -14,6 +15,14 @@ export function AppLayout() {
   useEffect(() => {
     setMobileOpen(false)
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+  }, [location.pathname])
+
+  useEffect(() => {
+    return applySeoMeta({
+      title: 'Painel de Gestão | Portal Litorâneo',
+      description: 'Área restrita de administração do Portal Litorâneo.',
+      robots: 'noindex, nofollow',
+    })
   }, [location.pathname])
 
   return (

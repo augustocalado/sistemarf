@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!assets/|favicon\\.svg|icons\\.svg).*)",
+      "source": "/((?!assets/|robots\\.txt|sitemap\\.xml|manifest\\.webmanifest|sw\\.js|favicon\\.svg|icons\\.svg|pwa-icon\\.png|apple-touch-icon\\.png|logo-portal-litoraneo\\.jpg).*)",
       "destination": "/index.html"
     }
   ]

@@ -366,12 +366,18 @@ export interface AdminMessage {
 
 export type BannerSlot = 'hero_top' | 'hero_bottom' | 'between_sections' | 'mid_showcase' | 'all_pages'
 
+export type BannerPageKey = 'home' | 'imoveis' | 'anuncio' | 'lancamentos' | 'parceiros' | 'cidades' | 'sobre' | 'contato'
+
+export type BannerPaymentStatus = 'aguardando_pagamento' | 'aguardando_confirmacao' | 'pago'
+
 export interface PromotionalBanner {
   id: string
   title: string
   subtitle?: string
   imageUrl: string
   slot: BannerSlot
+  /** Páginas públicas onde o banner deve aparecer */
+  pages?: BannerPageKey[]
   /** Imóvel do cliente divulgado no banner (opcional) */
   propertyId?: string | null
   /** URL externa alternativa quando o banner não aponta para um imóvel específico */
@@ -383,6 +389,11 @@ export interface PromotionalBanner {
   active: boolean
   order: number
   createdAt: string
+  /** Fluxo de pedido pelo cliente (corretor/imobiliária) */
+  requestedByUserId?: string
+  needsDesign?: boolean
+  designNotes?: string
+  paymentStatus?: BannerPaymentStatus
 }
 
 /* ------------------------------------------------------------------ */

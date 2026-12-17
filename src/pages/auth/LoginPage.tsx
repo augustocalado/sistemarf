@@ -27,6 +27,7 @@ import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
 import { cn } from '@/utils/cn'
+import { applySeoMeta } from '@/utils/seo'
 
 const DEMO_ACCOUNTS = [
   {
@@ -121,6 +122,14 @@ export function LoginPage() {
   })
 
   const signupRole = signupForm.watch('role')
+
+  useEffect(() => {
+    return applySeoMeta({
+      title: 'Acesso Administrativo | Portal Litorâneo',
+      description: 'Login e cadastro de corretores e imobiliárias parceiras no Portal Litorâneo.',
+      robots: 'noindex, nofollow',
+    })
+  }, [])
 
   useEffect(() => {
     if (mode === 'signup') {

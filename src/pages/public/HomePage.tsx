@@ -146,19 +146,32 @@ export function HomePage() {
     return applySeoMeta({
       title: `${APP_NAME} — ${APP_SLOGAN}`,
       description: topCities
-        ? `Imóveis à venda, locação e lançamentos em ${topCities} e região no ${APP_NAME}.`
-        : `${APP_NAME} — ${APP_SLOGAN}`,
-      jsonLd: {
-        '@context': 'https://schema.org',
-        '@type': 'RealEstateAgent',
-        name: APP_NAME,
-        url: origin,
-        areaServed: (catalogMeta?.cities ?? []).map((cityName) => ({
-          '@type': 'City',
-          name: cityName,
-          url: `${origin}/imoveis?cidade=${encodeURIComponent(cityName)}`,
-        })),
-      },
+        ? `Imóveis à venda, locação e lançamentos em todas as cidades do litoral brasileiro, incluindo ${topCities}, Santos, Praia Grande e Cubatão no ${APP_NAME}.`
+        : `${APP_NAME} — ${APP_SLOGAN} Imóveis em todas as cidades do litoral brasileiro.`,
+      jsonLd: [
+        {
+          '@context': 'https://schema.org',
+          '@type': 'RealEstateAgent',
+          name: APP_NAME,
+          url: origin,
+          areaServed: (catalogMeta?.cities ?? []).map((cityName) => ({
+            '@type': 'City',
+            name: cityName,
+            url: `${origin}/imoveis?cidade=${encodeURIComponent(cityName)}`,
+          })),
+        },
+        {
+          '@context': 'https://schema.org',
+          '@type': 'WebSite',
+          name: APP_NAME,
+          url: origin,
+          potentialAction: {
+            '@type': 'SearchAction',
+            target: `${origin}/imoveis?term={search_term_string}`,
+            'query-input': 'required name=search_term_string',
+          },
+        },
+      ],
     })
   }, [catalogMeta?.cities])
 

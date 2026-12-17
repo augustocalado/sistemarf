@@ -34,6 +34,7 @@ import { SearchPage } from '@/pages/broker/SearchPage'
 import { CompanyDashboard } from '@/pages/company/CompanyDashboard'
 import { CompanyProfilePage } from '@/pages/company/CompanyProfilePage'
 import { TeamPage } from '@/pages/company/TeamPage'
+import { ClientBannersPage } from '@/pages/shared/ClientBannersPage'
 import { DevelopmentDetailPage } from '@/pages/shared/DevelopmentDetailPage'
 import { ImportsPage } from '@/pages/shared/ImportsPage'
 import { MessagesPage } from '@/pages/shared/MessagesPage'
@@ -135,6 +136,7 @@ export default function App() {
             <Route path="historico" element={<HistoryPage />} />
             <Route path="mensagens" element={<MessagesPage />} />
             <Route path="perfil" element={<ProfilePage />} />
+            <Route path="banners" element={<ClientBannersPage />} />
             <Route path="assinatura" element={<SubscriptionPage holderType="user" />} />
           </Route>
 
@@ -148,6 +150,7 @@ export default function App() {
             <Route path="relatorios" element={<ReportsPage mode="company" />} />
             <Route path="mensagens" element={<MessagesPage />} />
             <Route path="perfil" element={<CompanyProfilePage />} />
+            <Route path="banners" element={<ClientBannersPage />} />
             <Route path="assinatura" element={<SubscriptionPage holderType="company" />} />
           </Route>
 

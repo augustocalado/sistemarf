@@ -1,61 +1,58 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, CheckCircle2, Compass, FileText, Lock, MapPin, Search, ShieldCheck, Waves } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Compass, FileText, Lock, MapPin, Pencil, Search, ShieldCheck, Waves } from 'lucide-react'
 import { PublicBannerSlot } from '@/components/public/PublicBannerSlot'
 import { APP_NAME, APP_SLOGAN, ROLE_HOME } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
 import { useQuery } from '@/hooks/useQuery'
 import { bannerService } from '@/services/banners/bannerService'
+import { settingsService } from '@/services/settings/settingsService'
 import { applySeoMeta } from '@/utils/seo'
-
-const COASTAL_REGIONS = [
-  {
-    region: 'Litoral Sul',
-    states: 'SC · PR · RS',
-    examples: 'Balneário Camboriú, Itapema, Porto Belo, Itajaí, Florianópolis, Bombinhas, Garopaba, Matinhos, Guaratuba e Torres.',
-  },
-  {
-    region: 'Litoral Sudeste',
-    states: 'SP · RJ · ES',
-    examples: 'Santos, Guarujá, Riviera de São Lourenço, Ilhabela, Ubatuba, Rio de Janeiro, Búzios, Cabo Frio, Angra dos Reis, Vitória e Vila Velha.',
-  },
-  {
-    region: 'Litoral Nordeste e Norte',
-    states: 'BA · SE · AL · PE · PB · RN · CE · PI · MA · PA · AP',
-    examples: 'Salvador, Porto Seguro, Aracaju, Maceió, Recife, Porto de Galinhas, João Pessoa, Natal, Fortaleza, Jericoacoara e São Luís.',
-  },
-]
 
 export function PublicAboutPage() {
   const { session } = useAuth()
   const adminHref = session ? ROLE_HOME[session.role] : '/admin'
   const { data: activeBanners } = useQuery(() => bannerService.listActiveForHome(), [])
+  const [siteSettings, setSiteSettings] = useState(() => settingsService.get())
+
+  useEffect(() => settingsService.subscribe(() => setSiteSettings(settingsService.get())), [])
 
   useEffect(() => {
     return applySeoMeta({
       title: `Sobre | ${APP_NAME}`,
-      description: `${APP_NAME} — ${APP_SLOGAN} Trabalhamos com todas as cidades do litoral brasileiro, conectando imobiliárias, corretores e construtoras.`,
+      description: `${APP_NAME} — ${APP_SLOGAN} ${siteSettings.aboutLead}`,
     })
-  }, [])
+  }, [siteSettings.aboutLead])
 
   return (
     <div>
       <section className="border-b border-line bg-navy-950 py-12 text-white">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <p className="text-[11px] font-bold tracking-[0.14em] text-accent-400 uppercase">Sobre a plataforma</p>
-          <h1 className="mt-1.5 font-display text-3xl font-extrabold sm:text-4xl">
-            {APP_NAME} — {APP_SLOGAN}
-          </h1>
-          <p className="mt-3 max-w-3xl text-sm leading-relaxed text-navy-100/85 sm:text-base">
-            Trabalhamos com <strong>todas as cidades do litoral brasileiro</strong>, conectando compradores, investidores, corretores autônomos, imobiliárias e construtoras do Sul ao Norte do Brasil com privacidade e agilidade comercial.
-          </p>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <p className="text-[11px] font-bold tracking-[0.14em] text-accent-400 uppercase">Sobre a plataforma</p>
+              <h1 className="mt-1.5 font-display text-3xl font-extrabold sm:text-4xl">
+                {APP_NAME} — {APP_SLOGAN}
+              </h1>
+              <p className="mt-3 max-w-3xl text-sm leading-relaxed text-navy-100/85 sm:text-base">{siteSettings.aboutLead}</p>
+            </div>
+            {session?.role === 'master' && (
+              <Link
+                to="/master/configuracoes#sobre-litoral"
+                className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-xs font-bold text-white transition hover:bg-white/20"
+              >
+                <Pencil className="h-3.5 w-3.5 text-accent-400" />
+                Editar cidades no Admin
+              </Link>
+            )}
+          </div>
         </div>
       </section>
 
       <div className="mx-auto max-w-7xl space-y-10 px-4 py-10 sm:px-6 lg:px-8">
         <PublicBannerSlot slot="between_sections" banners={activeBanners ?? []} includeGlobal showAdvertiseFallback className="px-0 py-0" />
 
-        {/* Destaque de cobertura nacional em todo o litoral brasileiro */}
+        {/* Destaque de cobertura nacional em todo o litoral brasileiro (editável no Admin) */}
         <section className="overflow-hidden rounded-3xl border border-line bg-white shadow-card">
           <div className="grid lg:grid-cols-12">
             <div className="bg-gradient-to-br from-navy-900 to-navy-950 p-7 text-white sm:p-9 lg:col-span-5">
@@ -63,12 +60,8 @@ export function PublicAboutPage() {
                 <Waves className="h-3.5 w-3.5" />
                 Cobertura Litorânea Nacional
               </span>
-              <h2 className="mt-4 font-display text-2xl font-extrabold sm:text-3xl">
-                Presentes em todas as cidades do litoral brasileiro
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-navy-100/85">
-                Não importa em qual município costeiro você atua ou procura um imóvel: nossa vitrine permite cadastrar empreendimentos, casas, apartamentos e terrenos em toda a faixa litorânea do país, organizando automaticamente cidades e bairros para os buscadores e clientes.
-              </p>
+              <h2 className="mt-4 font-display text-2xl font-extrabold sm:text-3xl">{siteSettings.aboutCoverageTitle}</h2>
+              <p className="mt-3 text-sm leading-relaxed text-navy-100/85">{siteSettings.aboutCoverageDescription}</p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link
                   to="/cidades"
@@ -88,8 +81,8 @@ export function PublicAboutPage() {
             </div>
 
             <div className="grid gap-4 p-6 sm:p-8 lg:col-span-7">
-              {COASTAL_REGIONS.map((item) => (
-                <div key={item.region} className="rounded-2xl border border-line bg-surface/65 p-4">
+              {siteSettings.coastalRegions.map((item) => (
+                <div key={item.id} className="rounded-2xl border border-line bg-surface/65 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <h3 className="flex items-center gap-2 text-sm font-extrabold text-navy-900">
                       <Compass className="h-4 w-4 text-accent-500" />
@@ -97,7 +90,7 @@ export function PublicAboutPage() {
                     </h3>
                     <span className="rounded-full bg-navy-900 px-2.5 py-0.5 text-[10px] font-bold text-white">{item.states}</span>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{item.examples}</p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{item.cities}</p>
                 </div>
               ))}
             </div>
