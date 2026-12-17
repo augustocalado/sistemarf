@@ -57,6 +57,53 @@ function nextInvoiceNumber(): string {
 }
 
 export const subscriptionService = {
+  /** Retorna o limite de fotos por imóvel conforme o plano ativo do usuário/imobiliária. */
+  async getPhotoLimitForSession(actor: Session): Promise<{ photoLimit: number; planName: string }> {
+    if (actor.role === 'master') {
+      return { photoLimit: 15, planName: 'Administrador Master' }
+    }
+
+    const resolveFromPlanId = async (planId?: string | null) => {
+      if (!planId) return null
+      const plan = await repositories.plans.getById(planId)
+      if (!plan) return null
+      return { photoLimit: Math.max(1, plan.photoLimit || 3), planName: plan.name }
+    }
+
+    if (actor.role === 'company' && actor.companyId) {
+      const sub = await repositories.subscriptions.getByHolder('company', actor.companyId)
+      if (sub && sub.status !== 'canceled') {
+        const res = await resolveFromPlanId(sub.planId)
+        if (res) return res
+      }
+      const company = await repositories.companies.getById(actor.companyId)
+      const res = await resolveFromPlanId(company?.planId)
+      if (res) return res
+    }
+
+    if (actor.role === 'broker') {
+      const sub = await repositories.subscriptions.getByHolder('user', actor.userId)
+      if (sub && sub.status !== 'canceled') {
+        const res = await resolveFromPlanId(sub.planId)
+        if (res) return res
+      }
+      const user = await repositories.users.getById(actor.userId)
+      const userPlanRes = await resolveFromPlanId(user?.planId)
+      if (userPlanRes) return userPlanRes
+
+      if (actor.companyId) {
+        const companySub = await repositories.subscriptions.getByHolder('company', actor.companyId)
+        if (companySub && companySub.status !== 'canceled') {
+          const companyRes = await resolveFromPlanId(companySub.planId)
+          if (companyRes) return companyRes
+        }
+      }
+    }
+
+    const freePlan = await resolveFromPlanId('plan_free')
+    return freePlan ?? { photoLimit: 3, planName: 'Gratuito' }
+  },
+
   /* --------------------------- Assinaturas --------------------------- */
 
   async listSubscriptions(query: SubscriptionQuery = {}): Promise<PaginatedResult<SubscriptionView>> {

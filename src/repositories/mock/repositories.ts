@@ -1,6 +1,7 @@
 import { DEMO_TODAY } from '@/config/app'
 import { daysSince } from '@/utils/format'
 import type {
+  AdminMessage,
   AppNotification,
   AuditLog,
   Builder,
@@ -22,6 +23,7 @@ import type {
 } from '@/types'
 import { uid } from '@/utils/id'
 import type {
+  AdminMessageRepository,
   AuditLogRepository,
   AuditQuery,
   BuilderQuery,
@@ -901,6 +903,64 @@ export class MockNotificationRepository implements NotificationRepository {
           n.readBy.push(userId)
         }
       })
+    })
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Caixa de mensagens da administração                                 */
+/* ------------------------------------------------------------------ */
+
+export class MockAdminMessageRepository implements AdminMessageRepository {
+  async listAll(): Promise<AdminMessage[]> {
+    await delay(60)
+    return [...getDb().adminMessages].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  async listForUser(userId: string): Promise<AdminMessage[]> {
+    await delay(60)
+    return getDb()
+      .adminMessages.filter((m) => m.scope === 'geral' || m.recipientUserIds.includes(userId))
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  async create(entry: Omit<AdminMessage, 'id' | 'createdAt' | 'readBy'>): Promise<AdminMessage> {
+    await delay(120)
+    return mutateDb((db) => {
+      const created: AdminMessage = {
+        ...entry,
+        id: uid('msg'),
+        createdAt: nowIso(),
+        readBy: [],
+      }
+      db.adminMessages.unshift(created)
+      return created
+    })
+  }
+
+  async markRead(messageId: string, userId: string): Promise<void> {
+    mutateDb((db) => {
+      const msg = db.adminMessages.find((m) => m.id === messageId)
+      if (msg && !msg.readBy.includes(userId)) {
+        msg.readBy.push(userId)
+      }
+    })
+  }
+
+  async markAllRead(userId: string): Promise<void> {
+    mutateDb((db) => {
+      db.adminMessages.forEach((msg) => {
+        if ((msg.scope === 'geral' || msg.recipientUserIds.includes(userId)) && !msg.readBy.includes(userId)) {
+          msg.readBy.push(userId)
+        }
+      })
+    })
+  }
+
+  async remove(id: string): Promise<void> {
+    await delay(80)
+    mutateDb((db) => {
+      db.adminMessages = db.adminMessages.filter((m) => m.id !== id)
     })
   }
 }

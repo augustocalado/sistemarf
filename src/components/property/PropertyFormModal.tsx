@@ -14,12 +14,13 @@ import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
 import { isValidHttpUrl, normalizeExternalUrl } from '@/services/imports/pdfTableService'
 import { propertyService } from '@/services/properties/propertyService'
+import { subscriptionService } from '@/services/subscriptions/subscriptionService'
 import type { Property, PropertyPurpose, PropertyStatus, PropertyType } from '@/types'
 import { parseNumberInput } from '@/utils/format'
 import { uid } from '@/utils/id'
 import { compressImageFile, formatFileSize } from '@/utils/images'
 
-const MAX_PHOTOS = 12
+const FALLBACK_MAX_PHOTOS = 3
 
 interface PhotoItem {
   id: string
@@ -153,12 +154,25 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
   const { data: options, loading: loadingOptions } = useQuery(
     () =>
       open
-        ? Promise.all([repositories.builders.listAll(), repositories.developers.listAll(), repositories.developments.listAll(), repositories.companies.listAll()]).then(
-            ([builders, developers, developments, companies]) => ({ builders, developers, developments, companies }),
-          )
+        ? Promise.all([
+            repositories.builders.listAll(),
+            repositories.developers.listAll(),
+            repositories.developments.listAll(),
+            repositories.companies.listAll(),
+            session ? subscriptionService.getPhotoLimitForSession(session) : Promise.resolve({ photoLimit: FALLBACK_MAX_PHOTOS, planName: 'Gratuito' }),
+          ]).then(([builders, developers, developments, companies, photoQuota]) => ({
+            builders,
+            developers,
+            developments,
+            companies,
+            photoQuota,
+          }))
         : Promise.resolve(null),
-    [open],
+    [open, session],
   )
+
+  const maxPhotos = options?.photoQuota.photoLimit ?? FALLBACK_MAX_PHOTOS
+  const activePlanName = options?.photoQuota.planName ?? 'Gratuito'
 
   const {
     register,
@@ -188,14 +202,14 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
 
   const handlePhotoFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return
-    const remaining = MAX_PHOTOS - photos.length
+    const remaining = maxPhotos - photos.length
     if (remaining <= 0) {
-      toast.warning(`Limite máximo de ${MAX_PHOTOS} fotos por imóvel atingido.`)
+      toast.warning(`Seu plano (${activePlanName}) permite até ${maxPhotos} foto(s) por imóvel.`)
       return
     }
     const candidates = Array.from(fileList).slice(0, remaining)
     if (fileList.length > remaining) {
-      toast.warning(`Apenas as primeiras ${remaining} foto(s) foram adicionadas (limite de ${MAX_PHOTOS}).`)
+      toast.warning(`Apenas as primeiras ${remaining} foto(s) foram adicionadas (limite do plano ${activePlanName}: ${maxPhotos}).`)
     }
 
     setCompressingPhotos(true)
@@ -409,9 +423,14 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
                 {...register('pdfUrl')}
               />
               <div>
-                <label className="field-label">
-                  Fotos do imóvel ({photos.length}/{MAX_PHOTOS})
-                </label>
+                <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <label className="field-label mb-0">
+                    Fotos do imóvel ({photos.length}/{maxPhotos})
+                  </label>
+                  <span className="rounded-full bg-navy-50 px-2.5 py-0.5 text-[11px] font-semibold text-navy-700">
+                    Plano {activePlanName}: até {maxPhotos} foto(s) por imóvel
+                  </span>
+                </div>
                 <div
                   onDragOver={(e) => e.preventDefault()}
                   onDrop={(e) => {
@@ -445,7 +464,7 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
                     variant="outline"
                     size="sm"
                     className="mt-3"
-                    disabled={compressingPhotos || photos.length >= MAX_PHOTOS}
+                    disabled={compressingPhotos || photos.length >= maxPhotos}
                     leftIcon={<ImagePlus className="h-4 w-4" />}
                     onClick={() => photoInputRef.current?.click()}
                   >

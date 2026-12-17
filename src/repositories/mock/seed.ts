@@ -1,5 +1,6 @@
 import { DEMO_TODAY } from '@/config/app'
 import type {
+  AdminMessage,
   AppNotification,
   AuditLog,
   Builder,
@@ -66,8 +67,10 @@ export const seedPlans: Plan[] = [
     priceYearly: 0,
     users: 1,
     propertyLimit: 10,
+    photoLimit: 3,
     features: [
       'Até 10 imóveis cadastrados',
+      'Até 3 fotos comprimidas por imóvel',
       'Pesquisa avançada de imóveis',
       'Favoritos e histórico de buscas',
       'Compartilhamento via WhatsApp',
@@ -84,8 +87,10 @@ export const seedPlans: Plan[] = [
     priceYearly: 970,
     users: 1,
     propertyLimit: 150,
+    photoLimit: 6,
     features: [
       'Até 150 imóveis cadastrados',
+      'Até 6 fotos comprimidas por imóvel',
       'Pesquisa avançada com todos os filtros',
       'Importação de planilhas (CSV e XLSX)',
       'Relatórios de desempenho',
@@ -105,9 +110,11 @@ export const seedPlans: Plan[] = [
     priceYearly: 1970,
     users: 10,
     propertyLimit: 500,
+    photoLimit: 10,
     features: [
       'Até 10 corretores vinculados',
       'Até 500 imóveis cadastrados',
+      'Até 10 fotos comprimidas por imóvel',
       'Importação XLSX, CSV e XML',
       'Gestão completa da equipe',
       'Relatórios de utilização',
@@ -126,9 +133,11 @@ export const seedPlans: Plan[] = [
     priceYearly: 4970,
     users: 50,
     propertyLimit: 5000,
+    photoLimit: 15,
     features: [
       'Até 50 corretores vinculados',
       'Até 5.000 imóveis cadastrados',
+      'Até 15 fotos comprimidas por imóvel',
       'Gestão de múltiplas filiais',
       'Relatórios avançados e exportação',
       'Integração via API e portal white-label',
@@ -2066,4 +2075,31 @@ export const seedPriceHistory: PriceHistory[] = [
   { id: 'ph_4', propertyId: 'prp_17', oldPrice: 1230000, newPrice: 1290000, changedAt: iso(-14, 11, 20), userId: 'usr_c3', userName: 'Helena Prado' },
   { id: 'ph_5', propertyId: 'prp_5', oldPrice: 1790000, newPrice: 1890000, changedAt: iso(-5, 9, 45), userId: 'usr_c1', userName: 'Patrícia Nogueira' },
   { id: 'ph_6', propertyId: 'prp_10', oldPrice: 4500000, newPrice: 4200000, changedAt: iso(-2, 14, 15), userId: 'usr_c2', userName: 'Eduardo Campos' },
+]
+
+export const seedAdminMessages: AdminMessage[] = [
+  {
+    id: 'msg_1',
+    title: 'Atualização do sistema: fotos comprimidas, Excel e SEO',
+    body: 'Agora o envio de imagens dos imóveis comprime fotos automaticamente para economizar espaço, o Meu Painel exporta planilhas Excel com fotos anexadas e a Home expõe cidades e bairros para o Google.',
+    category: 'atualizacao_sistema',
+    scope: 'geral',
+    recipientUserIds: [],
+    senderId: 'usr_m1',
+    senderName: 'Administração Sistema FR',
+    createdAt: iso(-1, 11, 0),
+    readBy: [],
+  },
+  {
+    id: 'msg_2',
+    title: 'Dica de carteira: mantenha seus imóveis atualizados',
+    body: 'Imóveis com fotos completas e atualização nos últimos 15 dias aparecem melhor posicionados nas buscas dos corretores e na vitrine pública.',
+    category: 'comunicado',
+    scope: 'geral',
+    recipientUserIds: [],
+    senderId: 'usr_m1',
+    senderName: 'Administração Sistema FR',
+    createdAt: iso(-3, 14, 30),
+    readBy: [],
+  },
 ]

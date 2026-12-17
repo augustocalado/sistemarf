@@ -14,6 +14,7 @@ import type {
   User,
 } from '@/types'
 import { auditService } from '@/services/audit/auditService'
+import { subscriptionService } from '@/services/subscriptions/subscriptionService'
 import { formatCurrency } from '@/utils/format'
 
 export interface PropertyView extends Property {
@@ -221,11 +222,17 @@ export const propertyService = {
    */
   async save(input: PropertyInput, actor: Session, id?: string): Promise<Property> {
     const payload: PropertyInput = { ...input }
+    const { photoLimit, planName } = await subscriptionService.getPhotoLimitForSession(actor)
 
     if (id) {
       const current = await repositories.properties.getById(id)
       if (!current) throw new Error('Imóvel não encontrado.')
       if (!canManageProperty(actor, current)) throw new Error('Você não tem permissão para editar este imóvel.')
+
+      const maxAllowed = actor.role === 'master' ? photoLimit : Math.max(photoLimit, current.images.length)
+      if (payload.images.length > maxAllowed) {
+        throw new Error(`Seu plano (${planName}) permite até ${photoLimit} foto(s) por imóvel.`)
+      }
 
       if (actor.role === 'company') {
         if (!actor.companyId) throw new Error('Seu usuário não está vinculado a uma imobiliária.')
@@ -271,6 +278,10 @@ export const propertyService = {
       payload.companyId = actor.companyId ?? null
     } else if (!payload.companyId) {
       throw new Error('Selecione a imobiliária responsável pelo imóvel.')
+    }
+
+    if (actor.role !== 'master' && payload.images.length > photoLimit) {
+      throw new Error(`Seu plano (${planName}) permite até ${photoLimit} foto(s) por imóvel.`)
     }
 
     const created = await repositories.properties.create({ ...payload, createdByUserId: actor.userId })

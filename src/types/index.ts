@@ -196,6 +196,8 @@ export interface Plan {
   priceYearly: number
   users: number
   propertyLimit: number
+  /** Limite máximo de fotos por imóvel para evitar sobrecarga de armazenamento */
+  photoLimit: number
   features: string[]
   trialDays: number
   status: 'active' | 'inactive'
@@ -340,6 +342,22 @@ export interface AppNotification {
   type: 'info' | 'success' | 'warning'
   createdAt: string
   href?: string
+  readBy: string[]
+}
+
+export type AdminMessageCategory = 'atualizacao_sistema' | 'novidade' | 'manutencao' | 'comunicado' | 'outro'
+export type AdminMessageScope = 'geral' | 'individual'
+
+export interface AdminMessage {
+  id: string
+  title: string
+  body: string
+  category: AdminMessageCategory
+  scope: AdminMessageScope
+  recipientUserIds: string[]
+  senderId: string
+  senderName: string
+  createdAt: string
   readBy: string[]
 }
 

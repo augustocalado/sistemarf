@@ -230,4 +230,13 @@ export interface NotificationRepository {
   markAllRead(role: Role, userId: string): Promise<void>
 }
 
+export interface AdminMessageRepository {
+  listAll(): Promise<import('@/types').AdminMessage[]>
+  listForUser(userId: string): Promise<import('@/types').AdminMessage[]>
+  create(entry: Omit<import('@/types').AdminMessage, 'id' | 'createdAt' | 'readBy'>): Promise<import('@/types').AdminMessage>
+  markRead(messageId: string, userId: string): Promise<void>
+  markAllRead(userId: string): Promise<void>
+  remove(id: string): Promise<void>
+}
+
 export type { PropertyStatus, SearchFilters }

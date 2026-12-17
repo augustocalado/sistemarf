@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Check, CreditCard, Pencil, Plus, Sparkles, Star, Trash, Users, Wallet } from 'lucide-react'
+import { Check, CreditCard, Image, Pencil, Plus, Sparkles, Star, Trash, Users, Wallet } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback'
@@ -37,6 +37,7 @@ const schema = z.object({
   priceYearly: numeric('Valor anual', { min: 0 }),
   users: numeric('Usuários', { min: 1, integer: true }),
   propertyLimit: numeric('Limite de imóveis', { min: 0, integer: true }),
+  photoLimit: numeric('Limite de fotos por imóvel', { min: 1, integer: true }),
   trialDays: numeric('Dias de teste', { min: 0, integer: true }),
   order: numeric('Ordem', { min: 0, integer: true }),
   features: z.string(),
@@ -53,6 +54,7 @@ const emptyValues: FormValues = {
   priceYearly: '',
   users: '1',
   propertyLimit: '50',
+  photoLimit: '6',
   trialDays: '7',
   order: '5',
   features: '',
@@ -68,6 +70,7 @@ function toFormValues(plan: Plan): FormValues {
     priceYearly: String(plan.priceYearly),
     users: String(plan.users),
     propertyLimit: String(plan.propertyLimit),
+    photoLimit: String(plan.photoLimit || 3),
     trialDays: String(plan.trialDays),
     order: String(plan.order),
     features: plan.features.join('\n'),
@@ -128,6 +131,7 @@ export function PlansPage() {
         priceYearly: parseNumberInput(values.priceYearly) ?? 0,
         users: parseNumberInput(values.users) ?? 1,
         propertyLimit: parseNumberInput(values.propertyLimit) ?? 0,
+        photoLimit: parseNumberInput(values.photoLimit) ?? 3,
         trialDays: parseNumberInput(values.trialDays) ?? 0,
         order: parseNumberInput(values.order) ?? 0,
         features: values.features
@@ -280,18 +284,24 @@ export function PlansPage() {
 
                 <p className="mt-3 text-[13px] leading-relaxed text-slate-500">{plan.description}</p>
 
-                <dl className="mt-4 grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded-xl bg-navy-50/70 px-3 py-2.5">
+                <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
+                  <div className="rounded-xl bg-navy-50/70 px-2.5 py-2.5">
                     <dt className="flex items-center gap-1 font-medium text-slate-500">
                       <Users className="h-3.5 w-3.5" /> Usuários
                     </dt>
                     <dd className="mt-0.5 font-bold text-navy-900">{plan.users}</dd>
                   </div>
-                  <div className="rounded-xl bg-navy-50/70 px-3 py-2.5">
+                  <div className="rounded-xl bg-navy-50/70 px-2.5 py-2.5">
                     <dt className="flex items-center gap-1 font-medium text-slate-500">
                       <Wallet className="h-3.5 w-3.5" /> Imóveis
                     </dt>
                     <dd className="mt-0.5 font-bold text-navy-900">{plan.propertyLimit === 0 ? 'Ilimitados' : plan.propertyLimit}</dd>
+                  </div>
+                  <div className="rounded-xl bg-navy-50/70 px-2.5 py-2.5">
+                    <dt className="flex items-center gap-1 font-medium text-slate-500">
+                      <Image className="h-3.5 w-3.5" /> Fotos
+                    </dt>
+                    <dd className="mt-0.5 font-bold text-navy-900">{plan.photoLimit || 3}/imóvel</dd>
                   </div>
                 </dl>
 
@@ -374,9 +384,10 @@ export function PlansPage() {
             <Input label="Valor anual (R$)" required type="number" min={0} step="0.01" placeholder="970" error={errors.priceYearly?.message} {...register('priceYearly')} />
             <Input label="Dias de teste gratuito" required type="number" min={0} step={1} error={errors.trialDays?.message} {...register('trialDays')} />
           </div>
-          <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-4 sm:grid-cols-4">
             <Input label="Limite de usuários" required type="number" min={1} step={1} error={errors.users?.message} {...register('users')} />
             <Input label="Limite de imóveis (0 = ilimitado)" required type="number" min={0} step={1} error={errors.propertyLimit?.message} {...register('propertyLimit')} />
+            <Input label="Fotos por imóvel" required type="number" min={1} step={1} error={errors.photoLimit?.message} {...register('photoLimit')} />
             <Input label="Ordem de exibição" required type="number" min={0} step={1} error={errors.order?.message} {...register('order')} />
           </div>
           <Textarea label="Recursos do plano" placeholder={'Um recurso por linha\nEx.: Pesquisa avançada\nFavoritos ilimitados'} hint="Um recurso por linha." error={errors.features?.message} {...register('features')} />

@@ -5,6 +5,7 @@
  */
 import { env } from '@/config/env'
 import type {
+  AdminMessageRepository,
   AuditLogRepository,
   BuilderRepository,
   CompanyRepository,
@@ -22,6 +23,7 @@ import type {
   UserRepository,
 } from './interfaces'
 import {
+  MockAdminMessageRepository,
   MockAuditLogRepository,
   MockBuilderRepository,
   MockCompanyRepository,
@@ -39,6 +41,7 @@ import {
   MockUserRepository,
 } from './mock/repositories'
 import {
+  SupabaseAdminMessageRepository,
   SupabaseAuditLogRepository,
   SupabaseBuilderRepository,
   SupabaseCompanyRepository,
@@ -72,6 +75,7 @@ export interface Repositories {
   searchHistory: SearchHistoryRepository
   auditLogs: AuditLogRepository
   notifications: NotificationRepository
+  adminMessages: AdminMessageRepository
 }
 
 const useSupabase = env.dataProvider === 'supabase'
@@ -93,6 +97,7 @@ export const repositories: Repositories = useSupabase
       searchHistory: new SupabaseSearchHistoryRepository(),
       auditLogs: new SupabaseAuditLogRepository(),
       notifications: new SupabaseNotificationRepository(),
+      adminMessages: new SupabaseAdminMessageRepository(),
     }
   : {
       users: new MockUserRepository(),
@@ -110,6 +115,7 @@ export const repositories: Repositories = useSupabase
       searchHistory: new MockSearchHistoryRepository(),
       auditLogs: new MockAuditLogRepository(),
       notifications: new MockNotificationRepository(),
+      adminMessages: new MockAdminMessageRepository(),
     }
 
 export * from './interfaces'

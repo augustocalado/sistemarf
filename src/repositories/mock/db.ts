@@ -1,5 +1,6 @@
 import { env } from '@/config/env'
 import type {
+  AdminMessage,
   AppNotification,
   AuditLog,
   Builder,
@@ -19,6 +20,7 @@ import type {
   User,
 } from '@/types'
 import {
+  seedAdminMessages,
   seedAuditLogs,
   seedBuilders,
   seedCompanies,
@@ -60,10 +62,11 @@ export interface Database {
   auditLogs: AuditLog[]
   priceHistory: PriceHistory[]
   notifications: AppNotification[]
+  adminMessages: AdminMessage[]
 }
 
 const STORAGE_KEY = `${env.storagePrefix}:db:v1`
-const SCHEMA_VERSION = 5
+const SCHEMA_VERSION = 6
 
 function createSeedDatabase(): Database {
   return {
@@ -84,6 +87,7 @@ function createSeedDatabase(): Database {
     auditLogs: structuredClone(seedAuditLogs),
     priceHistory: structuredClone(seedPriceHistory),
     notifications: structuredClone(seedNotifications),
+    adminMessages: structuredClone(seedAdminMessages),
   }
 }
 

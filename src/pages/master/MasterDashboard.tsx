@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
@@ -6,14 +7,19 @@ import {
   House,
   ImageOff,
   Layers,
+  Mail,
+  Send,
   Sparkles,
+  Trash2,
   TrendingUp,
   UserPlus,
   UserRound,
+  Users,
   Wallet,
   TriangleExclamationPoint,
 } from 'lucide-react'
 import { GrowthLineChart, PlanPieChart, RevenueBarChart, HorizontalBarChart } from '@/components/charts/Charts'
+import { AdminMessageComposerModal } from '@/components/master/AdminMessageComposerModal'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ErrorState, Skeleton } from '@/components/ui/Feedback'
@@ -21,17 +27,40 @@ import { PageHeader, SmartImage, StatCard } from '@/components/ui/Misc'
 import { PropertyStatusBadge } from '@/components/ui/StatusBadges'
 import { PROPERTY_TYPE_LABELS } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
+import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
 import { reportService } from '@/services/reports/reportService'
+import type { AdminMessageCategory } from '@/types'
 import { formatCurrency, formatRelative } from '@/utils/format'
+
+const MESSAGE_CATEGORY_LABELS: Record<AdminMessageCategory, string> = {
+  atualizacao_sistema: 'Atualização do sistema',
+  novidade: 'Novidade',
+  manutencao: 'Manutenção',
+  comunicado: 'Comunicado',
+  outro: 'Outro',
+}
 
 export function MasterDashboard() {
   const { session } = useAuth()
+  const { toast } = useToast()
   const navigate = useNavigate()
+  const [messageModalOpen, setMessageModalOpen] = useState(false)
 
   const { data: metrics, loading, error, reload } = useQuery(() => reportService.getMasterMetrics(), [])
   const { data: recentLogs } = useQuery(() => repositories.auditLogs.list({ pageSize: 6, sortBy: 'createdAt', sortDir: 'desc' }), [])
+  const { data: sentMessages, reload: reloadMessages } = useQuery(() => repositories.adminMessages.listAll(), [])
+
+  const deleteSentMessage = async (id: string) => {
+    try {
+      await repositories.adminMessages.remove(id)
+      toast.info('Mensagem removida da caixa dos usuários.')
+      reloadMessages()
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível excluir a mensagem.')
+    }
+  }
 
   if (error) return <ErrorState message={error} onRetry={reload} />
 
@@ -43,6 +72,9 @@ export function MasterDashboard() {
         subtitle="Acompanhe os principais indicadores da plataforma em tempo real. Todos os números são simulados a partir dos dados de demonstração."
         actions={
           <>
+            <Button variant="primary" leftIcon={<Send className="h-4 w-4" />} onClick={() => setMessageModalOpen(true)}>
+              Enviar mensagem
+            </Button>
             <Button variant="outline" leftIcon={<TrendingUp className="h-4 w-4" />} onClick={() => navigate('/master/relatorios')}>
               Ver relatórios
             </Button>
@@ -182,6 +214,60 @@ export function MasterDashboard() {
         </button>
       </section>
 
+      {/* Comunicados e mensagens aos usuários */}
+      <section className="card mt-5 overflow-hidden" aria-label="Mensagens enviadas aos usuários">
+        <div className="flex flex-col gap-3 border-b border-line px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-900 text-accent-400">
+              <Mail className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="section-title">Mensagens para caixa dos usuários</h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Envie comunicados sobre atualizações do sistema ou avisos individuais escolhendo destinatários por checkbox.
+              </p>
+            </div>
+          </div>
+          <Button variant="accent" size="sm" leftIcon={<Send className="h-3.5 w-3.5" />} onClick={() => setMessageModalOpen(true)}>
+            Nova mensagem
+          </Button>
+        </div>
+
+        {(sentMessages ?? []).length === 0 ? (
+          <p className="px-5 py-8 text-center text-sm text-slate-500">Nenhuma mensagem enviada ainda.</p>
+        ) : (
+          <ul className="divide-y divide-line/70">
+            {(sentMessages ?? []).slice(0, 5).map((msg) => (
+              <li key={msg.id} className="flex flex-col gap-2 px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Badge tone="blue">{MESSAGE_CATEGORY_LABELS[msg.category]}</Badge>
+                    <Badge tone={msg.scope === 'geral' ? 'navy' : 'purple'}>
+                      <Users className="h-3 w-3" />
+                      {msg.scope === 'geral' ? 'Geral (todos)' : `Individual (${msg.recipientUserIds.length})`}
+                    </Badge>
+                    <span className="text-[11px] text-slate-400">
+                      {formatRelative(msg.createdAt)} · {msg.readBy.length} leitura(s)
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm font-semibold text-navy-900">{msg.title}</p>
+                  <p className="line-clamp-2 text-xs text-slate-500">{msg.body}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void deleteSentMessage(msg.id)}
+                  title="Remover mensagem"
+                  aria-label={`Remover mensagem ${msg.title}`}
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center self-end rounded-lg text-slate-400 transition hover:bg-red-50 hover:text-red-600 sm:self-center"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
       {/* Gráficos */}
       <section className="mt-6 grid gap-5 xl:grid-cols-3">
         <div className="card p-5 xl:col-span-2">
@@ -318,6 +404,12 @@ export function MasterDashboard() {
           )}
         </div>
       </section>
+
+      <AdminMessageComposerModal
+        open={messageModalOpen}
+        onClose={() => setMessageModalOpen(false)}
+        onSent={reloadMessages}
+      />
     </div>
   )
 }

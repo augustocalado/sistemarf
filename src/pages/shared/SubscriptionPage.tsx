@@ -346,6 +346,10 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
                   <dd className="font-bold text-navy-900">{plan ? (plan.propertyLimit === 0 ? 'Ilimitado' : plan.propertyLimit) : '—'}</dd>
                 </div>
                 <div className="flex items-center justify-between border-b border-dashed border-line pb-3">
+                  <dt className="text-slate-500">Limite de fotos por imóvel</dt>
+                  <dd className="font-bold text-navy-900">{plan ? `${plan.photoLimit || 3} foto(s)` : '—'}</dd>
+                </div>
+                <div className="flex items-center justify-between border-b border-dashed border-line pb-3">
                   <dt className="text-slate-500">Início da assinatura</dt>
                   <dd className="font-semibold text-navy-900">{formatDate(subscription.startedAt)}</dd>
                 </div>
@@ -482,14 +486,18 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
                   {cycle === 'yearly' && p.priceMonthly > 0 && (
                     <p className="mt-1.5 text-[11px] font-medium text-emerald-600">Equivale a {formatCurrency(Math.round(p.priceYearly / 12))}/mês</p>
                   )}
-                  <dl className="mt-4 grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-xl bg-navy-50/70 px-3 py-2.5">
+                  <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
+                    <div className="rounded-xl bg-navy-50/70 px-2.5 py-2.5">
                       <dt className="text-slate-500">Usuários</dt>
                       <dd className="mt-0.5 font-bold text-navy-900">{p.users}</dd>
                     </div>
-                    <div className="rounded-xl bg-navy-50/70 px-3 py-2.5">
+                    <div className="rounded-xl bg-navy-50/70 px-2.5 py-2.5">
                       <dt className="text-slate-500">Imóveis</dt>
                       <dd className="mt-0.5 font-bold text-navy-900">{p.propertyLimit === 0 ? 'Ilimitados' : p.propertyLimit}</dd>
+                    </div>
+                    <div className="rounded-xl bg-navy-50/70 px-2.5 py-2.5">
+                      <dt className="text-slate-500">Fotos/imóvel</dt>
+                      <dd className="mt-0.5 font-bold text-navy-900">{p.photoLimit || 3}</dd>
                     </div>
                   </dl>
                   <ul className="mt-4 flex-1 space-y-2">

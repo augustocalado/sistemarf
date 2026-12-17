@@ -20,6 +20,7 @@ import { Button } from '@/components/ui/Button'
 import { Pagination } from '@/components/ui/DataTable'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback'
 import { PageHeader, SmartImage, StatCard } from '@/components/ui/Misc'
+import { AdminMessagesBox } from '@/components/ui/AdminMessagesBox'
 import { PropertyAlertsBanner } from '@/components/ui/PropertyAlertsBanner'
 import { DevelopmentStatusBadge } from '@/components/ui/StatusBadges'
 import { PropertyCard } from '@/components/property/PropertyCard'
@@ -158,6 +159,9 @@ export function BrokerDashboard() {
           </div>
         </div>
       </section>
+
+      {/* Caixa de mensagens da administração */}
+      <AdminMessagesBox />
 
       {/* Indicadores */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

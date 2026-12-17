@@ -17,6 +17,7 @@
  *   }
  */
 import type {
+  AdminMessage,
   AuditLog,
   Builder,
   Company,
@@ -37,6 +38,7 @@ import type {
   AppNotification,
 } from '@/types'
 import type {
+  AdminMessageRepository,
   AuditLogRepository,
   AuditQuery,
   BuilderQuery,
@@ -202,4 +204,13 @@ export class SupabaseNotificationRepository implements NotificationRepository {
   async create(_entry: Omit<AppNotification, 'id' | 'createdAt' | 'readBy'>): Promise<AppNotification> { return notConfigured('NotificationRepository.create') }
   async markRead(_notificationId: string, _userId: string): Promise<void> { return notConfigured('NotificationRepository.markRead') }
   async markAllRead(_role: User['role'], _userId: string): Promise<void> { return notConfigured('NotificationRepository.markAllRead') }
+}
+
+export class SupabaseAdminMessageRepository implements AdminMessageRepository {
+  async listAll(): Promise<AdminMessage[]> { return notConfigured('AdminMessageRepository.listAll') }
+  async listForUser(_userId: string): Promise<AdminMessage[]> { return notConfigured('AdminMessageRepository.listForUser') }
+  async create(_entry: Omit<AdminMessage, 'id' | 'createdAt' | 'readBy'>): Promise<AdminMessage> { return notConfigured('AdminMessageRepository.create') }
+  async markRead(_messageId: string, _userId: string): Promise<void> { return notConfigured('AdminMessageRepository.markRead') }
+  async markAllRead(_userId: string): Promise<void> { return notConfigured('AdminMessageRepository.markAllRead') }
+  async remove(_id: string): Promise<void> { return notConfigured('AdminMessageRepository.remove') }
 }

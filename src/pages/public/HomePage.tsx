@@ -1045,23 +1045,6 @@ export function HomePage() {
               <p className="mt-3 max-w-md text-xs leading-relaxed text-navy-200/80">
                 {APP_SLOGAN} Plataforma completa para divulgação de imóveis, lançamentos, tabelas em PDF e gestão de carteiras para corretores e imobiliárias.
               </p>
-              {(catalogMeta?.locationsByCity?.length ?? 0) > 0 && (
-                <div className="mt-4">
-                  <p className="text-[11px] font-bold tracking-wider text-navy-300 uppercase">Principais cidades</p>
-                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-navy-200/85">
-                    {catalogMeta?.locationsByCity.slice(0, 10).map((loc) => (
-                      <Link
-                        key={`footer-${loc.city}`}
-                        to={buildLocationHref(loc.city)}
-                        onClick={() => scrollToSection('imoveis')}
-                        className="hover:text-accent-400 hover:underline"
-                      >
-                        Imóveis em {loc.city}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
             <div>
               <p className="text-xs font-bold tracking-wider text-white uppercase">Navegação</p>
@@ -1079,11 +1062,6 @@ export function HomePage() {
                 <li>
                   <button type="button" onClick={() => scrollToSection('parceiros')} className="hover:text-accent-400">
                     Parceiros
-                  </button>
-                </li>
-                <li>
-                  <button type="button" onClick={() => scrollToSection('localizacoes')} className="hover:text-accent-400">
-                    Cidades e bairros
                   </button>
                 </li>
                 <li>
