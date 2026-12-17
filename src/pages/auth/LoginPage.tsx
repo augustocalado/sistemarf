@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -102,6 +102,8 @@ export function LoginPage() {
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const wantsSignup = searchParams.get('modo') === 'cadastro' || searchParams.get('cadastro') === '1'
+  const queryRole = searchParams.get('perfil') === 'company' ? 'company' : 'broker'
+  const queryPlanId = searchParams.get('plano') || ''
   const [allowPublicSignup, setAllowPublicSignup] = useState(() => settingsService.get().allowPublicSignup)
   const [mode, setMode] = useState<'login' | 'signup'>(() => (wantsSignup && settingsService.get().allowPublicSignup ? 'signup' : 'login'))
   const [showPassword, setShowPassword] = useState(false)
@@ -137,7 +139,7 @@ export function LoginPage() {
   const signupForm = useForm<SignupValues>({
     resolver: zodResolver(signupSchema),
     defaultValues: {
-      role: 'broker',
+      role: queryRole,
       name: '',
       email: '',
       phone: '',
@@ -146,7 +148,7 @@ export function LoginPage() {
       password: '',
       companyName: '',
       cnpj: '',
-      planId: 'plan_pro',
+      planId: queryPlanId || (queryRole === 'company' ? 'plan_empresa' : 'plan_free'),
     },
   })
 
@@ -163,8 +165,16 @@ export function LoginPage() {
 
   useEffect(() => {
     if (mode === 'signup') {
-      const companyDefault = plans?.some((p) => p.id === 'plan_empresa') ? 'plan_empresa' : 'plan_pro'
-      signupForm.setValue('planId', signupRole === 'company' ? companyDefault : 'plan_free')
+      const eligible = (plans ?? []).filter((p) =>
+        signupRole === 'company' ? p.id !== 'plan_free' : p.id === 'plan_free' || p.id === 'plan_pro',
+      )
+      const currentPlan = signupForm.getValues('planId')
+      const matchesCurrent = eligible.some((p) => p.id === currentPlan)
+      if (!matchesCurrent) {
+        const companyDefault = eligible.some((p) => p.id === 'plan_empresa') ? 'plan_empresa' : (eligible[0]?.id ?? 'plan_pro')
+        const brokerDefault = eligible.some((p) => p.id === 'plan_free') ? 'plan_free' : (eligible[0]?.id ?? 'plan_free')
+        signupForm.setValue('planId', signupRole === 'company' ? companyDefault : brokerDefault)
+      }
       signupForm.clearErrors('planId')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -382,14 +392,23 @@ export function LoginPage() {
                       <p className="mt-1 text-xs leading-relaxed text-slate-600">
                         Cadastre-se agora no Portal Litorâneo, escolha o plano ideal para a sua operação (incluindo plano gratuito para corretores e teste grátis nos planos pagos) e comece a anunciar seus imóveis.
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => switchMode('signup')}
-                        className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-accent-600 transition hover:text-accent-700 hover:underline"
-                      >
-                        Cadastre-se aqui e escolha seu plano
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="mt-3 flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => switchMode('signup')}
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-accent-600 transition hover:text-accent-700 hover:underline"
+                        >
+                          Cadastre-se aqui
+                          <ArrowRight className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="text-slate-300">·</span>
+                        <Link
+                          to="/planos"
+                          className="text-xs font-semibold text-navy-800 transition hover:text-accent-600 hover:underline"
+                        >
+                          Ver planos e valores
+                        </Link>
+                      </div>
                     </div>
                   </div>
                 </div>

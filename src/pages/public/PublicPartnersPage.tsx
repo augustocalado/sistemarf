@@ -50,10 +50,10 @@ export function PublicPartnersPage() {
             </p>
           </div>
           <Link
-            to="/login"
+            to="/planos"
             className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-500 px-4 text-sm font-bold text-white shadow-sm transition hover:bg-accent-600"
           >
-            Quero ser parceiro
+            Ver planos e ser parceiro
             <ArrowRight className="h-4 w-4" />
           </Link>
         </div>

@@ -14,6 +14,7 @@ const PUBLIC_NAV = [
   { to: '/imoveis', label: 'Imóveis' },
   { to: '/lancamentos', label: 'Lançamentos' },
   { to: '/parceiros', label: 'Parceiros' },
+  { to: '/planos', label: 'Planos' },
   { to: '/cidades', label: 'Cidades e bairros' },
   { to: '/sobre', label: 'Sobre' },
   { to: '/contato', label: 'Contato' },
@@ -143,6 +144,11 @@ export function PublicLayout() {
                 <li>
                   <Link to="/parceiros" className="hover:text-accent-400">
                     Parceiros
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/planos" className="hover:text-accent-400">
+                    Planos para corretores e imobiliárias
                   </Link>
                 </li>
                 <li>

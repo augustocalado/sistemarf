@@ -13,6 +13,7 @@ import { PublicCitiesPage } from '@/pages/public/PublicCitiesPage'
 import { PublicContactPage } from '@/pages/public/PublicContactPage'
 import { PublicDevelopmentsPage } from '@/pages/public/PublicDevelopmentsPage'
 import { PublicPartnersPage } from '@/pages/public/PublicPartnersPage'
+import { PublicPlansPage } from '@/pages/public/PublicPlansPage'
 import { PublicPropertiesPage } from '@/pages/public/PublicPropertiesPage'
 import { PublicPropertyDetailPage } from '@/pages/public/PublicPropertyDetailPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -121,6 +122,7 @@ export default function App() {
         <Route path="/anuncio/:id" element={<PublicPropertyDetailPage />} />
         <Route path="/lancamentos" element={<PublicDevelopmentsPage />} />
         <Route path="/parceiros" element={<PublicPartnersPage />} />
+        <Route path="/planos" element={<PublicPlansPage />} />
         <Route path="/cidades" element={<PublicCitiesPage />} />
         <Route path="/sobre" element={<PublicAboutPage />} />
         <Route path="/contato" element={<PublicContactPage />} />
