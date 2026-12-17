@@ -16,6 +16,7 @@ import type {
 import { companyService } from '@/services/companies/companyService'
 import { developmentService } from '@/services/developments/developmentService'
 import { propertyService } from '@/services/properties/propertyService'
+import { daysSince } from '@/utils/format'
 
 const MONTH_LABELS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
 
@@ -93,6 +94,8 @@ export const reportService = {
 
     const recentProperties = await propertyService.search({ sortBy: 'createdAt', sortDir: 'desc', pageSize: 6 })
     const totalProperties = properties.length
+    const propertiesWithoutPhoto = properties.filter((p) => p.images.length === 0).length
+    const stalePropertiesCount = properties.filter((p) => daysSince(p.updatedAt) > 15).length
     const byState = new Map<string, number>()
     properties.forEach((p) => byState.set(p.state, (byState.get(p.state) ?? 0) + 1))
 
@@ -100,6 +103,8 @@ export const reportService = {
       totalBrokers: users.filter((u) => u.role === 'broker').length,
       totalCompanies: companies.length,
       totalProperties,
+      propertiesWithoutPhoto,
+      stalePropertiesCount,
       totalDevelopments: developments.length,
       activeSubscriptions: subs.filter((s) => s.status === 'active').length,
       overdueSubscriptions: subs.filter((s) => s.status === 'past_due').length,

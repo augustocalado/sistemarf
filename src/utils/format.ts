@@ -67,6 +67,15 @@ export function daysUntil(iso: string): number {
   }
 }
 
+/** Dias decorridos desde a data informada até o "hoje" da demonstração */
+export function daysSince(iso: string): number {
+  try {
+    return Math.max(0, differenceInCalendarDays(DEMO_TODAY, parseISO(iso)))
+  } catch {
+    return 0
+  }
+}
+
 export function formatRelative(iso: string | undefined | null): string {
   if (!iso) return '—'
   try {

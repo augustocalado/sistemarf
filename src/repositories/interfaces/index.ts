@@ -50,6 +50,8 @@ export interface PropertyQuery extends PageParams, SearchFilters {
   createdByUserId?: string
   /** Usuário que está consultando — necessário para autorizar busca por dados privados */
   viewerId?: string
+  /** Alertas de qualidade no painel admin */
+  alertFilter?: 'no_photo' | 'stale_15' | 'attention'
 }
 
 export interface CompanyQuery extends PageParams {
@@ -223,6 +225,7 @@ export interface AuditLogRepository {
 
 export interface NotificationRepository {
   listFor(role: Role, userId: string): Promise<import('@/types').AppNotification[]>
+  create(entry: Omit<import('@/types').AppNotification, 'id' | 'createdAt' | 'readBy'>): Promise<import('@/types').AppNotification>
   markRead(notificationId: string, userId: string): Promise<void>
   markAllRead(role: Role, userId: string): Promise<void>
 }

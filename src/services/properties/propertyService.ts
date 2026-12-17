@@ -321,6 +321,41 @@ export const propertyService = {
     await auditService.log(actor, 'property.status', 'properties', `Alterou a disponibilidade do imóvel ${current.code} para ${status}`, id)
   },
 
+  async notifyPropertyCreator(params: {
+    propertyId: string
+    title: string
+    message: string
+    actor: Session
+  }): Promise<void> {
+    const { propertyId, title, message, actor } = params
+    if (actor.role !== 'master') {
+      throw new Error('Somente o administrador master pode enviar avisos de pendência.')
+    }
+    const current = await repositories.properties.getById(propertyId)
+    if (!current) throw new Error('Imóvel não encontrado.')
+    const creator = await repositories.users.getById(current.createdByUserId)
+    const targetRole = creator?.role ?? (current.companyId ? 'company' : 'broker')
+    const manageHref = targetRole === 'company' ? '/imobiliaria/imoveis' : targetRole === 'broker' ? '/corretor/imoveis' : `/imovel/${current.id}`
+
+    await repositories.notifications.create({
+      role: targetRole,
+      targetUserId: current.createdByUserId,
+      propertyId: current.id,
+      title: title.trim(),
+      message: message.trim(),
+      type: 'warning',
+      href: manageHref,
+    })
+
+    await auditService.log(
+      actor,
+      'property.notify',
+      'properties',
+      `Enviou aviso para ${creator?.name ?? 'responsável'} sobre o imóvel ${current.code}: "${message.trim()}"`,
+      current.id,
+    )
+  },
+
   /* ------------------------- Favoritos ------------------------- */
 
   async listFavoriteIds(userId: string): Promise<string[]> {

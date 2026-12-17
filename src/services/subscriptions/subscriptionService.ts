@@ -223,4 +223,94 @@ export const subscriptionService = {
     await auditService.log(actor, 'payment.confirm', 'payments', `Confirmou o pagamento ${payment.invoiceNumber} de ${formatCurrency(payment.amount)}`, paymentId)
     return updated
   },
+
+  /** Registra um pagamento iniciado/aprovado via Checkout Mercado Pago (PIX ou Cartão à vista 1x). */
+  async recordMercadoPagoPayment(params: {
+    subscriptionId: string
+    planId?: string
+    cycle?: BillingCycle
+    method: 'pix' | 'credit_card'
+    amount: number
+    invoiceNumber: string
+    externalId: string
+    status: 'pending' | 'paid'
+    pixCode?: string
+    cardBrand?: string
+    cardLast4?: string
+    actor: Session
+  }): Promise<Payment> {
+    const { subscriptionId, planId, cycle, method, amount, invoiceNumber, externalId, status, pixCode, cardBrand, cardLast4, actor } = params
+    const sub = await repositories.subscriptions.getById(subscriptionId)
+    if (!sub) throw new Error('Assinatura não encontrada.')
+    if (actor.role === 'broker' && sub.holderId !== actor.userId) throw new Error('Sem permissão para esta assinatura.')
+    if (actor.role === 'company' && sub.holderId !== actor.companyId) throw new Error('Sem permissão para esta assinatura.')
+
+    if (planId && cycle && (planId !== sub.planId || cycle !== sub.cycle)) {
+      await subscriptionService.changePlan(subscriptionId, planId, cycle, actor)
+    }
+
+    const updatedSub = (await repositories.subscriptions.getById(subscriptionId)) ?? sub
+    const [view] = await enrichSubscriptions([updatedSub])
+    const methodLabel = method === 'pix' ? 'Mercado Pago PIX' : `Mercado Pago Cartão à vista (1x${cardBrand ? ` · ${cardBrand}` : ''}${cardLast4 ? ` **** ${cardLast4}` : ''})`
+
+    const payment = await repositories.payments.create({
+      subscriptionId,
+      holderId: updatedSub.holderId,
+      holderName: view.holderName,
+      description: `${methodLabel} — plano ${view.planName} (${updatedSub.cycle === 'yearly' ? 'anual' : 'mensal'})`,
+      amount,
+      status,
+      method,
+      dueDate: status === 'paid' ? new Date().toISOString() : addDays(1),
+      paidAt: status === 'paid' ? new Date().toISOString() : undefined,
+      invoiceNumber,
+      gateway: 'mercadopago',
+      externalId,
+      pixCode,
+      cardBrand,
+      cardLast4,
+      installments: 1,
+    })
+
+    if (status === 'paid') {
+      await repositories.subscriptions.update(subscriptionId, {
+        status: 'active',
+        renewsAt: addDays(updatedSub.cycle === 'yearly' ? 365 : 30),
+      })
+    }
+
+    await auditService.log(
+      actor,
+      status === 'paid' ? 'payment.mercadopago_paid' : 'payment.mercadopago_pix',
+      'payments',
+      `${status === 'paid' ? 'Pagou' : 'Gerou PIX'} ${invoiceNumber} (${formatCurrency(amount)}) via Mercado Pago`,
+      payment.id,
+    )
+    return payment
+  },
+
+  /** Confirma um PIX gerado via Mercado Pago para o titular da assinatura. */
+  async confirmMercadoPagoPix(paymentId: string, actor: Session): Promise<Payment> {
+    const payment = await repositories.payments.listAll().then((list) => list.find((p) => p.id === paymentId))
+    if (!payment) throw new Error('Pagamento não encontrado.')
+    const sub = await repositories.subscriptions.getById(payment.subscriptionId)
+    if (!sub) throw new Error('Assinatura não encontrada.')
+    const isOwner =
+      actor.role === 'master' ||
+      (actor.role === 'broker' && sub.holderId === actor.userId) ||
+      (actor.role === 'company' && sub.holderId === actor.companyId)
+    if (!isOwner) throw new Error('Sem permissão para confirmar este pagamento.')
+    if (payment.status === 'paid') return payment
+
+    const updated = await repositories.payments.update(paymentId, {
+      status: 'paid',
+      paidAt: new Date().toISOString(),
+    })
+    await repositories.subscriptions.update(sub.id, {
+      status: 'active',
+      renewsAt: addDays(sub.cycle === 'yearly' ? 365 : 30),
+    })
+    await auditService.log(actor, 'payment.mercadopago_paid', 'payments', `Confirmou PIX Mercado Pago ${payment.invoiceNumber} (${formatCurrency(payment.amount)})`, paymentId)
+    return updated
+  },
 }

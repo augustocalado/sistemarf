@@ -1,4 +1,5 @@
 import { DEMO_TODAY } from '@/config/app'
+import { daysSince } from '@/utils/format'
 import type {
   AppNotification,
   AuditLog,
@@ -294,6 +295,9 @@ export class MockPropertyRepository implements PropertyRepository {
       if (query.builderId && p.builderId !== query.builderId) return false
       if (query.developerId && p.developerId !== query.developerId) return false
       if (query.developmentId && p.developmentId !== query.developmentId) return false
+      if (query.alertFilter === 'no_photo' && p.images.length > 0) return false
+      if (query.alertFilter === 'stale_15' && daysSince(p.updatedAt) <= 15) return false
+      if (query.alertFilter === 'attention' && p.images.length > 0 && daysSince(p.updatedAt) <= 15) return false
       const search = query.term || query.search
       // Endereço, proprietário e contato do proprietário só podem ser usados na busca pelo próprio autor do cadastro.
       const canSearchPrivate = Boolean(query.viewerId && p.createdByUserId === query.viewerId)
@@ -863,11 +867,24 @@ export class MockAuditLogRepository implements AuditLogRepository {
 /* ------------------------------------------------------------------ */
 
 export class MockNotificationRepository implements NotificationRepository {
-  async listFor(role: User['role'], _userId: string): Promise<AppNotification[]> {
+  async listFor(role: User['role'], userId: string): Promise<AppNotification[]> {
     await delay(60)
     return getDb()
-      .notifications.filter((n) => n.role === null || n.role === role)
+      .notifications.filter((n) => (n.targetUserId ? n.targetUserId === userId : n.role === null || n.role === role))
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  }
+
+  async create(entry: Omit<AppNotification, 'id' | 'createdAt' | 'readBy'>): Promise<AppNotification> {
+    return mutateDb((db) => {
+      const created: AppNotification = {
+        ...entry,
+        id: uid('ntf'),
+        createdAt: nowIso(),
+        readBy: [],
+      }
+      db.notifications.unshift(created)
+      return created
+    })
   }
 
   async markRead(notificationId: string, userId: string): Promise<void> {
@@ -880,7 +897,9 @@ export class MockNotificationRepository implements NotificationRepository {
   async markAllRead(role: User['role'], userId: string): Promise<void> {
     mutateDb((db) => {
       db.notifications.forEach((n) => {
-        if ((n.role === null || n.role === role) && !n.readBy.includes(userId)) n.readBy.push(userId)
+        if ((n.targetUserId ? n.targetUserId === userId : n.role === null || n.role === role) && !n.readBy.includes(userId)) {
+          n.readBy.push(userId)
+        }
       })
     })
   }

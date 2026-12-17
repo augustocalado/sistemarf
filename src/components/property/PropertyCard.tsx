@@ -1,11 +1,15 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BedDouble, Bath, Car, FileText, Heart, MapPin, Maximize, MessageCircle } from 'lucide-react'
+import { BedDouble, Bath, Car, Download, FileSpreadsheet, FileText, Heart, MapPin, Maximize, MessageCircle, UserRound } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { SmartImage } from '@/components/ui/Misc'
 import { PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
+import { useAuth } from '@/contexts/AuthContext'
+import { useToast } from '@/contexts/ToastContext'
 import type { PropertyView } from '@/services/properties/propertyService'
 import { cn } from '@/utils/cn'
-import { formatArea, formatCurrency } from '@/utils/format'
+import { downloadBrokerPropertiesExcel, downloadSinglePropertyExcel } from '@/utils/exportPropertiesExcel'
+import { firstName, formatArea, formatCurrency } from '@/utils/format'
 import { buildPropertyShareText, openWhatsApp } from '@/utils/share'
 
 const STATUS_TONES: Record<string, BadgeTone> = {
@@ -26,10 +30,53 @@ interface PropertyCardProps {
   isFavorite?: boolean
   onToggleFavorite?: (property: PropertyView) => void
   showFavorite?: boolean
+  showExcelDownloads?: boolean
 }
 
-export function PropertyCard({ property, isFavorite = false, onToggleFavorite, showFavorite = true }: PropertyCardProps) {
+export function PropertyCard({
+  property,
+  isFavorite = false,
+  onToggleFavorite,
+  showFavorite = true,
+  showExcelDownloads = true,
+}: PropertyCardProps) {
+  const { session } = useAuth()
+  const { toast } = useToast()
+  const [downloadingSingle, setDownloadingSingle] = useState(false)
+  const [downloadingBroker, setDownloadingBroker] = useState(false)
   const shareText = buildPropertyShareText(property)
+
+  const handleDownloadSingle = async () => {
+    setDownloadingSingle(true)
+    try {
+      const { embeddedPhotos } = await downloadSinglePropertyExcel(property)
+      toast.success(
+        `Excel do imóvel ${property.code} baixado${embeddedPhotos > 0 ? ` com ${embeddedPhotos} foto(s) anexada(s)` : ''}.`,
+      )
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível baixar o Excel do imóvel.')
+    } finally {
+      setDownloadingSingle(false)
+    }
+  }
+
+  const handleDownloadBroker = async () => {
+    setDownloadingBroker(true)
+    try {
+      const { count, embeddedPhotos } = await downloadBrokerPropertiesExcel({
+        createdByUserId: property.createdByUserId,
+        contactName: property.contactName,
+        viewerId: session?.userId,
+      })
+      toast.success(
+        `Excel com ${count} imóvel(is) de ${property.contactName} baixado${embeddedPhotos > 0 ? ` (${embeddedPhotos} foto(s) anexada(s))` : ''}.`,
+      )
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível baixar os imóveis deste corretor.')
+    } finally {
+      setDownloadingBroker(false)
+    }
+  }
 
   return (
     <article className="card group flex flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-pop">
@@ -125,7 +172,16 @@ export function PropertyCard({ property, isFavorite = false, onToggleFavorite, s
           </p>
         </div>
 
-        <div className="mt-4 flex items-center gap-2">
+        {showExcelDownloads && (
+          <p className="mt-2.5 flex items-center gap-1.5 truncate text-[11px] text-slate-500" title={`Cadastrado por ${property.contactName}`}>
+            <UserRound className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+            <span className="truncate">
+              Anunciado por <strong className="font-semibold text-navy-800">{property.contactName}</strong>
+            </span>
+          </p>
+        )}
+
+        <div className="mt-3.5 flex items-center gap-2">
           <Link
             to={`/imovel/${property.id}`}
             className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-navy-900 px-4 text-sm font-semibold text-white transition hover:bg-navy-800 active:scale-[0.98]"
@@ -155,6 +211,33 @@ export function PropertyCard({ property, isFavorite = false, onToggleFavorite, s
             <MessageCircle className="h-4.5 w-4.5" />
           </button>
         </div>
+
+        {showExcelDownloads && (
+          <div className="mt-2 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              disabled={downloadingSingle}
+              onClick={() => void handleDownloadSingle()}
+              title="Baixar este imóvel em Excel com fotos anexadas"
+              className="inline-flex h-8.5 items-center justify-center gap-1.5 rounded-lg border border-line bg-slate-50/70 px-2.5 text-[11px] font-semibold text-navy-800 transition hover:border-emerald-400 hover:bg-emerald-50 hover:text-emerald-700 disabled:opacity-50"
+            >
+              <Download className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">{downloadingSingle ? 'Gerando...' : 'Baixar imóvel'}</span>
+            </button>
+            <button
+              type="button"
+              disabled={downloadingBroker}
+              onClick={() => void handleDownloadBroker()}
+              title={`Baixar todos os imóveis de ${property.contactName} em Excel com fotos anexadas`}
+              className="inline-flex h-8.5 items-center justify-center gap-1.5 rounded-lg border border-line bg-slate-50/70 px-2.5 text-[11px] font-semibold text-navy-800 transition hover:border-accent-400 hover:bg-accent-50 hover:text-accent-700 disabled:opacity-50"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">
+                {downloadingBroker ? 'Gerando...' : `De ${firstName(property.contactName)}`}
+              </span>
+            </button>
+          </div>
+        )}
       </div>
     </article>
   )

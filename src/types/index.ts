@@ -234,6 +234,12 @@ export interface Payment {
   dueDate: string
   paidAt?: string
   invoiceNumber: string
+  gateway?: 'mercadopago' | 'manual'
+  externalId?: string
+  pixCode?: string
+  cardBrand?: string
+  cardLast4?: string
+  installments?: number
 }
 
 /* ------------------------------------------------------------------ */
@@ -326,6 +332,9 @@ export interface AppNotification {
   id: string
   /** null = visível para todos os perfis */
   role: Role | null
+  /** Quando definido, apenas este usuário visualiza a notificação */
+  targetUserId?: string
+  propertyId?: string
   title: string
   message: string
   type: 'info' | 'success' | 'warning'
@@ -396,6 +405,8 @@ export interface MasterMetrics {
   totalBrokers: number
   totalCompanies: number
   totalProperties: number
+  propertiesWithoutPhoto: number
+  stalePropertiesCount: number
   totalDevelopments: number
   activeSubscriptions: number
   overdueSubscriptions: number

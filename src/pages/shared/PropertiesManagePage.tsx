@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { Eye, FileSpreadsheet, FileText, House, Link2, Pencil, Plus, Search, Trash } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { BellRing, Clock, Eye, FileSpreadsheet, FileText, House, ImageOff, Link2, Pencil, Plus, Search, Trash } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button, buttonStyles } from '@/components/ui/Button'
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable'
 import { EmptyState } from '@/components/ui/Feedback'
 import { ConfirmDialog } from '@/components/ui/Modal'
 import { PageHeader, SmartImage } from '@/components/ui/Misc'
+import { PropertyAlertsBanner } from '@/components/ui/PropertyAlertsBanner'
 import { PropertyStatusBadge } from '@/components/ui/StatusBadges'
 import { PdfLinkModal } from '@/components/imports/PdfLinkModal'
 import { PropertyFormModal } from '@/components/property/PropertyFormModal'
+import { PropertyNotifyModal } from '@/components/property/PropertyNotifyModal'
 import { PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
 import { canManageProperty } from '@/config/permissions'
 import { useAuth } from '@/contexts/AuthContext'
@@ -18,20 +20,31 @@ import { useDebounce } from '@/hooks/useDebounce'
 import { useQuery } from '@/hooks/useQuery'
 import { propertyService, toProperty, type PropertyView } from '@/services/properties/propertyService'
 import type { Property, PropertyPurpose, PropertyStatus } from '@/types'
-import { formatCurrency, formatDate } from '@/utils/format'
+import { daysSince, formatCurrency, formatDate } from '@/utils/format'
 
 interface PropertiesManagePageProps {
   scope: 'master' | 'company' | 'broker'
 }
 
+type AlertFilter = '' | 'no_photo' | 'stale_15' | 'attention'
+
+function parseAlertParam(raw: string | null): AlertFilter {
+  if (raw === 'no_photo' || raw === 'stale_15' || raw === 'attention') return raw
+  return ''
+}
+
 export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
   const { session } = useAuth()
   const { toast } = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 350)
   const [status, setStatus] = useState<PropertyStatus | ''>('')
   const [purpose, setPurpose] = useState<PropertyPurpose | ''>('')
   const [city, setCity] = useState('')
+  const [alertFilter, setAlertFilter] = useState<AlertFilter>(() =>
+    scope === 'master' ? parseAlertParam(searchParams.get('alert')) : '',
+  )
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(8)
   const [sort, setSort] = useState<{ by: string; dir: 'asc' | 'desc' }>({ by: 'createdAt', dir: 'desc' })
@@ -39,6 +52,7 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
   const [pdfLinkOpen, setPdfLinkOpen] = useState(false)
   const [editing, setEditing] = useState<Property | null>(null)
   const [deleting, setDeleting] = useState<PropertyView | null>(null)
+  const [notifying, setNotifying] = useState<PropertyView | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -58,17 +72,28 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
         status: status || undefined,
         purpose: purpose || undefined,
         city: city || undefined,
+        alertFilter: alertFilter || undefined,
         page,
         pageSize,
         sortBy: sort.by,
         sortDir: sort.dir,
       }),
-    [companyId, createdByUserId, viewerId, debouncedSearch, status, purpose, city, page, pageSize, sort.by, sort.dir],
+    [companyId, createdByUserId, viewerId, debouncedSearch, status, purpose, city, alertFilter, page, pageSize, sort.by, sort.dir],
   )
 
   useEffect(() => {
     setPage(1)
-  }, [debouncedSearch, status, purpose, city])
+  }, [debouncedSearch, status, purpose, city, alertFilter])
+
+  const updateAlertFilter = (next: AlertFilter) => {
+    setAlertFilter(next)
+    if (scope === 'master') {
+      const nextParams = new URLSearchParams(searchParams)
+      if (next) nextParams.set('alert', next)
+      else nextParams.delete('alert')
+      setSearchParams(nextParams, { replace: true })
+    }
+  }
 
   const cities = useMemo(() => filterOptions?.cities ?? [], [filterOptions])
 
@@ -202,21 +227,40 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
     {
       key: 'title',
       header: 'Imóvel',
-      render: (row) => (
-        <div className="flex items-center gap-3">
-          <SmartImage src={row.images[0]} alt={row.title} className="h-12 w-16 shrink-0 rounded-lg object-cover" />
-          <div className="min-w-0">
-            <p className="line-clamp-1 max-w-[260px] font-semibold text-navy-900" title={row.title}>
-              {row.title}
-            </p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
-              <span className="font-bold text-navy-700">{row.code}</span>
-              <span>· {PROPERTY_TYPE_LABELS[row.type]}</span>
-              {scope === 'master' && <span className="truncate">· {row.companyName}</span>}
-            </p>
+      render: (row) => {
+        const noPhoto = row.images.length === 0
+        const staleDays = daysSince(row.updatedAt)
+        const isStale = staleDays > 15
+        return (
+          <div className="flex items-center gap-3">
+            <SmartImage src={row.images[0]} alt={row.title} className="h-12 w-16 shrink-0 rounded-lg object-cover" />
+            <div className="min-w-0">
+              <p className="line-clamp-1 max-w-[260px] font-semibold text-navy-900" title={row.title}>
+                {row.title}
+              </p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+                <span className="font-bold text-navy-700">{row.code}</span>
+                <span>· {PROPERTY_TYPE_LABELS[row.type]}</span>
+                {scope === 'master' && <span className="truncate">· {row.companyName}</span>}
+              </p>
+              {(noPhoto || isStale) && (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {noPhoto && (
+                    <Badge tone="red" className="py-0 text-[10px]">
+                      <ImageOff className="h-2.5 w-2.5" /> Sem foto
+                    </Badge>
+                  )}
+                  {isStale && (
+                    <Badge tone="amber" className="py-0 text-[10px]">
+                      <Clock className="h-2.5 w-2.5" /> {staleDays}d sem atualizar
+                    </Badge>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      ),
+        )
+      },
     },
     {
       key: 'location',
@@ -281,6 +325,22 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
       align: 'right',
       render: (row) => (
         <div className="flex items-center justify-end gap-1">
+          {scope === 'master' && (
+            <button
+              type="button"
+              onClick={() => setNotifying(row)}
+              title="Avisar corretor ou imobiliária no painel e WhatsApp"
+              aria-label={`Avisar responsável pelo imóvel ${row.code}`}
+              className={
+                row.images.length === 0 || daysSince(row.updatedAt) > 15
+                  ? 'inline-flex h-8 items-center gap-1 rounded-lg bg-amber-50 px-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-100'
+                  : 'inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-amber-50 hover:text-amber-700'
+              }
+            >
+              <BellRing className="h-3.5 w-3.5" />
+              {(row.images.length === 0 || daysSince(row.updatedAt) > 15) && <span>Avisar</span>}
+            </button>
+          )}
           {row.pdfUrl && (
             <a
               href={row.pdfUrl}
@@ -324,7 +384,7 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
     },
   ]
 
-  const hasFilters = Boolean(debouncedSearch || status || purpose || city)
+  const hasFilters = Boolean(debouncedSearch || status || purpose || city || alertFilter)
 
   return (
     <div>
@@ -362,6 +422,8 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
         }
       />
 
+      {scope !== 'master' && <PropertyAlertsBanner />}
+
       <div className="card mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-12">
         <div className="relative sm:col-span-2 lg:col-span-4">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -397,6 +459,19 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
             </option>
           ))}
         </select>
+        {scope === 'master' && (
+          <select
+            value={alertFilter}
+            onChange={(e) => updateAlertFilter(e.target.value as AlertFilter)}
+            className="field-input lg:col-span-2"
+            aria-label="Filtrar por alertas do administrador"
+          >
+            <option value="">Todos os alertas</option>
+            <option value="no_photo">Sem foto</option>
+            <option value="stale_15">+15 dias sem atualizar</option>
+            <option value="attention">Sem foto ou +15 dias</option>
+          </select>
+        )}
         {hasFilters && (
           <Button
             variant="ghost"
@@ -407,6 +482,7 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
               setStatus('')
               setPurpose('')
               setCity('')
+              updateAlertFilter('')
             }}
           >
             Limpar filtros
@@ -451,6 +527,7 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
                     setStatus('')
                     setPurpose('')
                     setCity('')
+                    updateAlertFilter('')
                   }}
                 >
                   Limpar filtros
@@ -529,6 +606,12 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
         title="Apagar imóveis selecionados"
         message={`Tem certeza que deseja apagar ${selectedIds.size} imóvel(is) selecionado(s)? Esta ação não pode ser desfeita.`}
         confirmLabel={`Apagar ${selectedIds.size} imóvel(is)`}
+      />
+
+      <PropertyNotifyModal
+        open={Boolean(notifying)}
+        onClose={() => setNotifying(null)}
+        property={notifying}
       />
     </div>
   )

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { Check, CircleCheckBig, CreditCard, Receipt, Sparkles, Star, Wallet, X } from 'lucide-react'
+import { Check, CircleCheckBig, CreditCard, QrCode, Receipt, ShieldCheck, Sparkles, Star, Wallet, X } from 'lucide-react'
+import { MercadoPagoCheckoutModal } from '@/components/subscription/MercadoPagoCheckoutModal'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type Column } from '@/components/ui/DataTable'
@@ -36,6 +37,14 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
   const [invoiceOpen, setInvoiceOpen] = useState(false)
   const [invoiceMethod, setInvoiceMethod] = useState<PaymentMethod>('pix')
   const [invoiceBusy, setInvoiceBusy] = useState(false)
+  const [mpCheckoutOpen, setMpCheckoutOpen] = useState(false)
+  const [mpTarget, setMpTarget] = useState<{
+    planId: string
+    planName: string
+    cycle: BillingCycle
+    amount: number
+    existingPixPayment?: Payment | null
+  } | null>(null)
 
   const { data, loading, error, reload } = useQuery(
     () => (holderId ? subscriptionService.getHolderSubscription(holderType, holderId) : Promise.resolve(null)),
@@ -84,6 +93,30 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
   const isCanceled = subscription.status === 'canceled'
   const paidTotal = payments.filter((p) => p.status === 'paid').reduce((sum, p) => sum + p.amount, 0)
   const pendingPayments = payments.filter((p) => p.status === 'pending' || p.status === 'failed')
+
+  const openMercadoPagoForCurrent = (existingPixPayment?: Payment | null) => {
+    setMpTarget({
+      planId: subscription.planId,
+      planName: subscription.planName,
+      cycle: subscription.cycle,
+      amount: existingPixPayment ? existingPixPayment.amount : subscription.amount,
+      existingPixPayment: existingPixPayment ?? null,
+    })
+    setMpCheckoutOpen(true)
+  }
+
+  const openMercadoPagoForPlan = (targetPlan: Plan) => {
+    const targetAmount = cycle === 'yearly' ? targetPlan.priceYearly : targetPlan.priceMonthly
+    setConfirmPlan(null)
+    setMpTarget({
+      planId: targetPlan.id,
+      planName: targetPlan.name,
+      cycle,
+      amount: targetAmount,
+      existingPixPayment: null,
+    })
+    setMpCheckoutOpen(true)
+  }
 
   const handleChangePlan = async () => {
     if (!session || !confirmPlan) return
@@ -157,6 +190,21 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
       ),
     },
     { key: 'status', header: 'Status', render: (row) => <PaymentStatusBadge status={row.status} /> },
+    {
+      key: 'actions',
+      header: 'Checkout',
+      align: 'right',
+      render: (row) =>
+        row.status === 'pending' && row.method === 'pix' ? (
+          <Button variant="outline" size="sm" leftIcon={<QrCode className="h-3.5 w-3.5 text-[#009ee3]" />} onClick={() => openMercadoPagoForCurrent(row)}>
+            Pagar PIX
+          </Button>
+        ) : row.gateway === 'mercadopago' ? (
+          <span className="text-[11px] font-semibold text-[#007eb5]">Mercado Pago</span>
+        ) : (
+          <span className="text-xs text-slate-400">—</span>
+        ),
+    },
   ]
 
   return (
@@ -171,6 +219,16 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
         }
         actions={
           <>
+            {subscription.amount > 0 && !isCanceled && (
+              <Button
+                variant="primary"
+                className="bg-[#009ee3] hover:bg-[#0089c7]"
+                leftIcon={<ShieldCheck className="h-4 w-4" />}
+                onClick={() => openMercadoPagoForCurrent()}
+              >
+                Pagar com Mercado Pago
+              </Button>
+            )}
             <Button variant="outline" leftIcon={<Receipt className="h-4 w-4" />} onClick={() => setInvoiceOpen(true)} disabled={isCanceled}>
               Gerar cobrança
             </Button>
@@ -255,6 +313,17 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
                 </div>
               ) : (
                 <div className="relative mt-5 flex flex-wrap items-center gap-2 border-t border-line pt-4">
+                  {subscription.amount > 0 && (
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      className="bg-[#009ee3] hover:bg-[#0089c7]"
+                      onClick={() => openMercadoPagoForCurrent()}
+                      leftIcon={<ShieldCheck className="h-4 w-4" />}
+                    >
+                      Pagar com Mercado Pago (PIX / Cartão 1x)
+                    </Button>
+                  )}
                   <Button variant="outline" size="sm" onClick={() => setTab('plans')} leftIcon={<CreditCard className="h-4 w-4" />}>
                     Fazer upgrade ou downgrade
                   </Button>
@@ -285,8 +354,8 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
                   <dd className="font-bold text-navy-900">{formatCurrency(paidTotal, true)}</dd>
                 </div>
               </dl>
-              <div className="mt-4 rounded-xl bg-navy-50/70 px-3.5 py-3 text-xs leading-relaxed text-navy-800">
-                <strong>Sem gateway conectado:</strong> nesta demonstração, as cobranças são simuladas e confirmadas pelo administrador master.
+              <div className="mt-4 rounded-xl bg-sky-50/80 px-3.5 py-3 text-xs leading-relaxed text-sky-900">
+                <strong>Checkout Mercado Pago:</strong> pague sua assinatura com <strong>PIX</strong> ou <strong>Cartão de crédito à vista (1x)</strong> diretamente no painel.
               </div>
             </section>
           </div>
@@ -450,10 +519,23 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
       {tab === 'payments' && (
         <div>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-slate-500">Histórico de faturas da sua assinatura. Cobranças pendentes são confirmadas pelo administrador master.</p>
-            <Button variant="accent" size="sm" leftIcon={<Receipt className="h-4 w-4" />} onClick={() => setInvoiceOpen(true)} disabled={isCanceled}>
-              Gerar nova cobrança
-            </Button>
+            <p className="text-sm text-slate-500">Histórico de faturas da sua assinatura. Pagamentos via Mercado Pago são liberados automaticamente após confirmação.</p>
+            <div className="flex flex-wrap gap-2">
+              {subscription.amount > 0 && !isCanceled && (
+                <Button
+                  variant="primary"
+                  size="sm"
+                  className="bg-[#009ee3] hover:bg-[#0089c7]"
+                  leftIcon={<ShieldCheck className="h-4 w-4" />}
+                  onClick={() => openMercadoPagoForCurrent()}
+                >
+                  Pagar com Mercado Pago
+                </Button>
+              )}
+              <Button variant="outline" size="sm" leftIcon={<Receipt className="h-4 w-4" />} onClick={() => setInvoiceOpen(true)} disabled={isCanceled}>
+                Gerar nova cobrança
+              </Button>
+            </div>
           </div>
           <DataTable
             columns={paymentColumns}
@@ -486,9 +568,20 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
             <Button variant="outline" onClick={() => setConfirmPlan(null)} disabled={busyPlanId !== null}>
               Cancelar
             </Button>
-            <Button variant="accent" loading={busyPlanId !== null} onClick={() => void handleChangePlan()}>
-              Confirmar alteração
-            </Button>
+            {confirmPlan && (cycle === 'yearly' ? confirmPlan.priceYearly : confirmPlan.priceMonthly) > 0 ? (
+              <Button
+                variant="primary"
+                className="bg-[#009ee3] hover:bg-[#0089c7]"
+                leftIcon={<ShieldCheck className="h-4 w-4" />}
+                onClick={() => openMercadoPagoForPlan(confirmPlan)}
+              >
+                Pagar com Mercado Pago
+              </Button>
+            ) : (
+              <Button variant="accent" loading={busyPlanId !== null} onClick={() => void handleChangePlan()}>
+                Confirmar alteração
+              </Button>
+            )}
           </>
         }
       >
@@ -517,7 +610,11 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
                 Ao confirmar, sua assinatura cancelada será reativada com os mesmos recursos do plano {confirmPlan.name}.
               </p>
             )}
-            <p className="text-xs leading-relaxed text-slate-500">Nenhum pagamento é processado agora. A próxima cobrança será gerada com o novo valor.</p>
+            <p className="text-xs leading-relaxed text-slate-500">
+              {(cycle === 'yearly' ? confirmPlan.priceYearly : confirmPlan.priceMonthly) > 0
+                ? 'Na próxima tela você escolherá entre PIX ou Cartão de crédito à vista (1x) no checkout do Mercado Pago.'
+                : 'Plano gratuito: a alteração será aplicada imediatamente sem cobrança.'}
+            </p>
           </div>
         )}
       </Modal>
@@ -566,6 +663,24 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
           </div>
         </div>
       </Modal>
+
+      <MercadoPagoCheckoutModal
+        open={mpCheckoutOpen}
+        onClose={() => {
+          setMpCheckoutOpen(false)
+          setMpTarget(null)
+        }}
+        subscriptionId={subscription.id}
+        planId={mpTarget?.planId ?? subscription.planId}
+        planName={mpTarget?.planName ?? subscription.planName}
+        cycle={mpTarget?.cycle ?? subscription.cycle}
+        amount={mpTarget?.amount ?? subscription.amount}
+        defaultPayerName={holderType === 'company' && company ? company.name : (session?.name ?? '')}
+        defaultPayerEmail={holderType === 'company' && company ? company.email : (session?.email ?? '')}
+        defaultPayerDocument={holderType === 'company' && company ? company.cnpj : ''}
+        existingPixPayment={mpTarget?.existingPixPayment ?? null}
+        onPaid={() => reload()}
+      />
 
       <ConfirmDialog
         open={cancelOpen}

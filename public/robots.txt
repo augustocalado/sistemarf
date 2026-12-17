@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /master
+Disallow: /imobiliaria
+Disallow: /corretor
+
+Sitemap: /sitemap.xml

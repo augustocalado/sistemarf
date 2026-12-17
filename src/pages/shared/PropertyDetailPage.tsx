@@ -12,7 +12,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  Download,
   ExternalLink,
+  FileSpreadsheet,
   FileText,
   Heart,
   House,
@@ -45,6 +47,7 @@ import { useQuery } from '@/hooks/useQuery'
 import { propertyService, toProperty, type PropertyView } from '@/services/properties/propertyService'
 import { cn } from '@/utils/cn'
 import { formatArea, formatCurrency, formatDateTime, formatRelative } from '@/utils/format'
+import { downloadBrokerPropertiesExcel, downloadSinglePropertyExcel } from '@/utils/exportPropertiesExcel'
 import { buildPropertyShareText, openWhatsApp } from '@/utils/share'
 
 export function PropertyDetailPage() {
@@ -56,6 +59,8 @@ export function PropertyDetailPage() {
   const [imageIndex, setImageIndex] = useState(0)
   const [editOpen, setEditOpen] = useState(false)
   const [favBusy, setFavBusy] = useState(false)
+  const [downloadingSingle, setDownloadingSingle] = useState(false)
+  const [downloadingBroker, setDownloadingBroker] = useState(false)
 
   const { data, loading, error, reload } = useQuery(async () => {
     const detail = await propertyService.getDetail(id, session?.userId)
@@ -435,6 +440,48 @@ export function PropertyDetailPage() {
                 onClick={() => openWhatsApp(shareText)}
               >
                 Compartilhar no WhatsApp
+              </Button>
+              <Button
+                className="w-full"
+                variant="outline"
+                loading={downloadingSingle}
+                leftIcon={<Download className="h-4.5 w-4.5" />}
+                onClick={async () => {
+                  setDownloadingSingle(true)
+                  try {
+                    const { embeddedPhotos } = await downloadSinglePropertyExcel(property)
+                    toast.success(`Excel do imóvel ${property.code} baixado${embeddedPhotos > 0 ? ` com ${embeddedPhotos} foto(s) anexada(s)` : ''}.`)
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : 'Não foi possível baixar o Excel.')
+                  } finally {
+                    setDownloadingSingle(false)
+                  }
+                }}
+              >
+                Baixar imóvel (Excel + fotos)
+              </Button>
+              <Button
+                className="w-full"
+                variant="outline"
+                loading={downloadingBroker}
+                leftIcon={<FileSpreadsheet className="h-4.5 w-4.5" />}
+                onClick={async () => {
+                  setDownloadingBroker(true)
+                  try {
+                    const { count, embeddedPhotos } = await downloadBrokerPropertiesExcel({
+                      createdByUserId: property.createdByUserId,
+                      contactName: property.contactName,
+                      viewerId: session?.userId,
+                    })
+                    toast.success(`Excel com ${count} imóvel(is) de ${property.contactName} baixado${embeddedPhotos > 0 ? ` (${embeddedPhotos} foto(s) anexada(s))` : ''}.`)
+                  } catch (err) {
+                    toast.error(err instanceof Error ? err.message : 'Não foi possível baixar os imóveis deste corretor.')
+                  } finally {
+                    setDownloadingBroker(false)
+                  }
+                }}
+              >
+                Baixar imóveis de {property.contactName}
               </Button>
               {property.pdfUrl && (
                 <a

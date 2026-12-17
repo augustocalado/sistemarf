@@ -4,6 +4,7 @@ import {
   BuildingComplex,
   Clock,
   House,
+  ImageOff,
   Layers,
   Sparkles,
   TrendingUp,
@@ -132,6 +133,53 @@ export function MasterDashboard() {
           loading={loading && !metrics}
           onClick={() => navigate('/master/empreendimentos')}
         />
+      </section>
+
+      {/* Alertas de qualidade da carteira */}
+      <section className="mt-4 grid gap-4 md:grid-cols-2" aria-label="Alertas de imóveis">
+        <button
+          type="button"
+          onClick={() => navigate('/master/imoveis?alert=no_photo')}
+          className="card flex items-center justify-between gap-4 border-red-200/80 bg-red-50/40 p-5 text-left transition hover:-translate-y-0.5 hover:border-red-300 hover:shadow-pop"
+        >
+          <div className="flex items-start gap-3.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-red-100 text-red-600">
+              <ImageOff className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-xs font-bold tracking-wide text-red-700 uppercase">Alerta de mídia</p>
+              <p className="mt-0.5 font-display text-lg font-extrabold text-navy-900">
+                {metrics ? `${metrics.propertiesWithoutPhoto} imóvel(is) sem foto` : 'Carregando...'}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Clique para listar apenas os imóveis cadastrados sem nenhuma foto anexada.
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="h-5 w-5 shrink-0 text-red-500" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() => navigate('/master/imoveis?alert=stale_15')}
+          className="card flex items-center justify-between gap-4 border-amber-200/80 bg-amber-50/45 p-5 text-left transition hover:-translate-y-0.5 hover:border-amber-300 hover:shadow-pop"
+        >
+          <div className="flex items-start gap-3.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+              <Clock className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-xs font-bold tracking-wide text-amber-700 uppercase">Alerta de atualização</p>
+              <p className="mt-0.5 font-display text-lg font-extrabold text-navy-900">
+                {metrics ? `${metrics.stalePropertiesCount} imóvel(is) há +15 dias sem atualizar` : 'Carregando...'}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600">
+                Clique para filtrar imóveis cuja última atualização passou de 15 dias.
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="h-5 w-5 shrink-0 text-amber-600" />
+        </button>
       </section>
 
       {/* Gráficos */}

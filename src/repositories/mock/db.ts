@@ -63,7 +63,7 @@ export interface Database {
 }
 
 const STORAGE_KEY = `${env.storagePrefix}:db:v1`
-const SCHEMA_VERSION = 4
+const SCHEMA_VERSION = 5
 
 function createSeedDatabase(): Database {
   return {

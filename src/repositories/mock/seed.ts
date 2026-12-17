@@ -1613,7 +1613,7 @@ export const seedProperties: Property[] = [
     suites: 0,
     bathrooms: 0,
     parking: 0,
-    images: [IMG.houseGarden],
+    images: [],
     features: ['Documentação regular', 'Rua asfaltada', 'Água e luz na rua', 'A 600m do mar'],
     description:
       'Terreno plano de 600 m² em Perequê, Porto Belo, com documentação regular e frente para rua asfaltada. Excelente para construção de casa de praia ou investimento.',

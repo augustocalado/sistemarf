@@ -20,6 +20,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button, buttonStyles } from '@/components/ui/Button'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback'
 import { PageHeader, StatCard } from '@/components/ui/Misc'
+import { PropertyAlertsBanner } from '@/components/ui/PropertyAlertsBanner'
 import { EntityStatusBadge, SubscriptionStatusBadge } from '@/components/ui/StatusBadges'
 import { PropertyCard } from '@/components/property/PropertyCard'
 import { PropertyFormModal } from '@/components/property/PropertyFormModal'
@@ -86,6 +87,8 @@ export function CompanyDashboard() {
 
   return (
     <div className="space-y-6">
+      <PropertyAlertsBanner />
+
       {/* Boas-vindas */}
       <section className="relative overflow-hidden rounded-2xl bg-navy-900 px-6 py-7 text-white shadow-card sm:px-8 sm:py-8">
         <div className="pointer-events-none absolute -top-24 -right-16 h-72 w-72 rounded-full bg-accent-500/25 blur-3xl" />

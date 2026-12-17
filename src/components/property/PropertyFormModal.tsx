@@ -1,8 +1,8 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Link2, Lock as LockIcon, Save } from 'lucide-react'
+import { ImagePlus, Link2, Lock as LockIcon, Save, Star, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input, Select, Textarea } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
@@ -16,6 +16,16 @@ import { isValidHttpUrl, normalizeExternalUrl } from '@/services/imports/pdfTabl
 import { propertyService } from '@/services/properties/propertyService'
 import type { Property, PropertyPurpose, PropertyStatus, PropertyType } from '@/types'
 import { parseNumberInput } from '@/utils/format'
+import { uid } from '@/utils/id'
+import { compressImageFile, formatFileSize } from '@/utils/images'
+
+const MAX_PHOTOS = 12
+
+interface PhotoItem {
+  id: string
+  url: string
+  compressedBytes?: number
+}
 
 const optionalNumber = z.string().refine((v) => v.trim() === '' || (parseNumberInput(v) !== undefined && (parseNumberInput(v) ?? -1) >= 0), 'Número inválido')
 
@@ -56,7 +66,6 @@ const schema = z.object({
   pdfUrl: z
     .string()
     .refine((v) => v.trim() === '' || isValidHttpUrl(v), 'Informe um link válido (ex.: https://...)'),
-  images: z.string(),
   features: z.string(),
 })
 
@@ -88,7 +97,6 @@ function emptyValues(companyId: string): FormValues {
     ownerContact: '',
     description: '',
     pdfUrl: '',
-    images: '',
     features: '',
   }
 }
@@ -119,7 +127,6 @@ function toFormValues(p: Property): FormValues {
     ownerContact: p.ownerContact ?? '',
     description: p.description,
     pdfUrl: p.pdfUrl ?? '',
-    images: p.images.join('\n'),
     features: p.features.join(', '),
   }
 }
@@ -139,6 +146,9 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
   const isMaster = session?.role === 'master'
   // Endereço e proprietário só são exibidos/editáveis por quem cadastrou o imóvel.
   const canEditPrivate = !property || property.createdByUserId === session?.userId
+  const photoInputRef = useRef<HTMLInputElement | null>(null)
+  const [photos, setPhotos] = useState<PhotoItem[]>([])
+  const [compressingPhotos, setCompressingPhotos] = useState(false)
 
   const { data: options, loading: loadingOptions } = useQuery(
     () =>
@@ -166,9 +176,67 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
 
   useEffect(() => {
     if (!open) return
-    if (property) reset(toFormValues(property))
-    else reset(emptyValues(defaultCompanyId ?? (isMaster ? '' : (session?.companyId ?? ''))))
+    if (property) {
+      reset(toFormValues(property))
+      setPhotos(property.images.map((url) => ({ id: uid('img'), url })))
+    } else {
+      reset(emptyValues(defaultCompanyId ?? (isMaster ? '' : (session?.companyId ?? ''))))
+      setPhotos([])
+    }
+    setCompressingPhotos(false)
   }, [open, property, defaultCompanyId, isMaster, session?.companyId, reset])
+
+  const handlePhotoFiles = async (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return
+    const remaining = MAX_PHOTOS - photos.length
+    if (remaining <= 0) {
+      toast.warning(`Limite máximo de ${MAX_PHOTOS} fotos por imóvel atingido.`)
+      return
+    }
+    const candidates = Array.from(fileList).slice(0, remaining)
+    if (fileList.length > remaining) {
+      toast.warning(`Apenas as primeiras ${remaining} foto(s) foram adicionadas (limite de ${MAX_PHOTOS}).`)
+    }
+
+    setCompressingPhotos(true)
+    try {
+      const added: PhotoItem[] = []
+      let totalOriginal = 0
+      let totalCompressed = 0
+      for (const file of candidates) {
+        try {
+          const res = await compressImageFile(file)
+          totalOriginal += res.originalBytes
+          totalCompressed += res.compressedBytes
+          added.push({ id: uid('img'), url: res.dataUrl, compressedBytes: res.compressedBytes })
+        } catch (err) {
+          toast.error(err instanceof Error ? err.message : `Não foi possível processar "${file.name}".`)
+        }
+      }
+      if (added.length > 0) {
+        setPhotos((prev) => [...prev, ...added])
+        toast.success(
+          `${added.length} foto(s) comprimida(s): ${formatFileSize(totalOriginal)} → ${formatFileSize(totalCompressed)}.`,
+          'Upload otimizado',
+        )
+      }
+    } finally {
+      setCompressingPhotos(false)
+    }
+  }
+
+  const makePrimaryPhoto = (id: string) => {
+    setPhotos((prev) => {
+      const idx = prev.findIndex((p) => p.id === id)
+      if (idx <= 0) return prev
+      const target = prev[idx]
+      return [target, ...prev.slice(0, idx), ...prev.slice(idx + 1)]
+    })
+  }
+
+  const removePhoto = (id: string) => {
+    setPhotos((prev) => prev.filter((p) => p.id !== id))
+  }
 
   const companyOptions = useMemo(() => (options?.companies ?? []).map((c) => ({ value: c.id, label: c.name })), [options])
   const builderOptions = useMemo(() => (options?.builders ?? []).map((b) => ({ value: b.id, label: b.name })), [options])
@@ -219,10 +287,7 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
           parking: num(values.parking),
           status: values.status as PropertyStatus,
           pdfUrl: values.pdfUrl.trim() ? normalizeExternalUrl(values.pdfUrl) : undefined,
-          images: values.images
-            .split(/\n+/)
-            .map((s) => s.trim())
-            .filter(Boolean),
+          images: photos.map((p) => p.url),
           features: values.features
             .split(',')
             .map((s) => s.trim())
@@ -251,7 +316,7 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
           <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
             Cancelar
           </Button>
-          <Button type="submit" form="property-form" variant="accent" loading={isSubmitting} leftIcon={<Save className="h-4 w-4" />}>
+          <Button type="submit" form="property-form" variant="accent" loading={isSubmitting} disabled={compressingPhotos} leftIcon={<Save className="h-4 w-4" />}>
             {isEdit ? 'Salvar alterações' : 'Cadastrar imóvel'}
           </Button>
         </>
@@ -343,7 +408,93 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
                 error={errors.pdfUrl?.message}
                 {...register('pdfUrl')}
               />
-              <Textarea label="Fotos (URLs)" placeholder={'https://.../foto1.jpg\nhttps://.../foto2.jpg'} hint="Uma URL por linha. A primeira imagem será a foto principal do card." error={errors.images?.message} {...register('images')} />
+              <div>
+                <label className="field-label">
+                  Fotos do imóvel ({photos.length}/{MAX_PHOTOS})
+                </label>
+                <div
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    void handlePhotoFiles(e.dataTransfer.files)
+                  }}
+                  className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-navy-200 bg-navy-50/35 px-4 py-6 text-center transition hover:border-accent-400 hover:bg-accent-50/25"
+                >
+                  <span className="mb-2.5 flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-accent-500 shadow-card">
+                    {compressingPhotos ? <Spinner /> : <ImagePlus className="h-5 w-5" />}
+                  </span>
+                  <p className="text-sm font-semibold text-navy-900">
+                    {compressingPhotos ? 'Comprimindo fotos para economizar espaço...' : 'Arraste as fotos aqui ou envie do seu dispositivo'}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    As imagens são redimensionadas e comprimidas automaticamente (WebP/JPEG leve) antes de salvar.
+                  </p>
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    className="hidden"
+                    onChange={(e) => {
+                      void handlePhotoFiles(e.target.files)
+                      e.target.value = ''
+                    }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="mt-3"
+                    disabled={compressingPhotos || photos.length >= MAX_PHOTOS}
+                    leftIcon={<ImagePlus className="h-4 w-4" />}
+                    onClick={() => photoInputRef.current?.click()}
+                  >
+                    Selecionar fotos
+                  </Button>
+                </div>
+
+                {photos.length > 0 && (
+                  <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {photos.map((photo, index) => (
+                      <div key={photo.id} className="group relative overflow-hidden rounded-xl border border-line bg-slate-100">
+                        <img src={photo.url} alt={`Foto ${index + 1}`} className="aspect-[4/3] w-full object-cover" />
+                        <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-1 bg-gradient-to-b from-navy-950/70 to-transparent p-1.5">
+                          {index === 0 ? (
+                            <span className="rounded-md bg-accent-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                              Principal
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => makePrimaryPhoto(photo.id)}
+                              title="Definir como foto principal"
+                              aria-label="Definir como foto principal"
+                              className="inline-flex h-6 items-center gap-1 rounded-md bg-white/90 px-1.5 text-[10px] font-semibold text-navy-900 transition hover:bg-white"
+                            >
+                              <Star className="h-3 w-3 text-accent-500" />
+                              Principal
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => removePhoto(photo.id)}
+                            title="Remover foto"
+                            aria-label="Remover foto"
+                            className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-white/90 text-red-600 transition hover:bg-red-600 hover:text-white"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                        {photo.compressedBytes !== undefined && (
+                          <span className="absolute right-1.5 bottom-1.5 rounded bg-navy-950/75 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                            {formatFileSize(photo.compressedBytes)}
+                          </span>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
               <Input label="Diferenciais" placeholder="Varanda gourmet, Piscina, Portaria 24h" hint="Separe os itens por vírgula." error={errors.features?.message} {...register('features')} />
             </div>
           </section>

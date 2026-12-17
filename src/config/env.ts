@@ -12,10 +12,16 @@ export const env = {
   dataProvider: (rawProvider === 'supabase' ? 'supabase' : 'mock') as DataProvider,
   supabaseUrl: (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? '',
   supabaseAnonKey: (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ?? '',
+  mercadoPagoPublicKey: (import.meta.env.VITE_MERCADOPAGO_PUBLIC_KEY as string | undefined) ?? '',
+  mercadoPagoCheckoutEndpoint: (import.meta.env.VITE_MERCADOPAGO_CHECKOUT_ENDPOINT as string | undefined) ?? '',
   isDemo: true,
   storagePrefix: 'sistemafr',
 } as const
 
 export function isSupabaseConfigured(): boolean {
   return Boolean(env.supabaseUrl && env.supabaseAnonKey)
+}
+
+export function isMercadoPagoConfigured(): boolean {
+  return Boolean(env.mercadoPagoPublicKey && env.mercadoPagoCheckoutEndpoint)
 }

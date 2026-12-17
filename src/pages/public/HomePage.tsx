@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight,
   Bath,
@@ -62,16 +62,33 @@ const HERO_IMAGE =
   'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1800&q=75'
 const CURRENT_YEAR = new Date().getFullYear()
 
+interface CityNeighborhoodSummary {
+  city: string
+  state: string
+  total: number
+  neighborhoods: { name: string; count: number }[]
+}
+
+function buildLocationHref(cityName: string, neighborhoodName?: string): string {
+  const params = new URLSearchParams()
+  if (cityName) params.set('cidade', cityName)
+  if (neighborhoodName) params.set('bairro', neighborhoodName)
+  const qs = params.toString()
+  return qs ? `/?${qs}#imoveis` : '/#imoveis'
+}
+
 export function HomePage() {
   const { session } = useAuth()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
-  // Filtros da busca pública
+  // Filtros da busca pública (cidade e bairro sincronizados na URL para indexação no Google)
   const [term, setTerm] = useState('')
   const debouncedTerm = useDebounce(term, 250)
   const [purpose, setPurpose] = useState<PropertyPurpose | ''>('')
   const [type, setType] = useState<PropertyType | ''>('')
-  const [city, setCity] = useState('')
+  const city = searchParams.get('cidade') ?? ''
+  const neighborhood = searchParams.get('bairro') ?? ''
   const [limit, setLimit] = useState(9)
 
   // Modal de detalhes públicos do imóvel
@@ -80,15 +97,48 @@ export function HomePage() {
   const adminHref = session ? ROLE_HOME[session.role] : '/admin'
 
   const { data: catalogMeta } = useQuery(async () => {
-    const [filterOptions, companies, builders, developers, developments] = await Promise.all([
+    const [filterOptions, allProps, companies, builders, developers, developments] = await Promise.all([
       propertyService.getFilterOptions(),
+      propertyService.search({ pageSize: 500 }),
       repositories.companies.listAll(),
       repositories.builders.listAll(),
       repositories.developers.listAll(),
       developmentService.list({ pageSize: 6, sortBy: 'createdAt', sortDir: 'desc' }),
     ])
+
+    const cityMap = new Map<string, { state: string; total: number; neighborhoods: Map<string, number> }>()
+    for (const item of allProps.data) {
+      const c = item.city.trim()
+      if (!c) continue
+      const existing = cityMap.get(c) ?? {
+        state: item.state.trim(),
+        total: 0,
+        neighborhoods: new Map<string, number>(),
+      }
+      existing.total += 1
+      if (!existing.state && item.state.trim()) existing.state = item.state.trim()
+      const nb = item.neighborhood.trim()
+      if (nb) {
+        existing.neighborhoods.set(nb, (existing.neighborhoods.get(nb) ?? 0) + 1)
+      }
+      cityMap.set(c, existing)
+    }
+
+    const locationsByCity: CityNeighborhoodSummary[] = Array.from(cityMap.entries())
+      .map(([cityName, info]) => ({
+        city: cityName,
+        state: info.state,
+        total: info.total,
+        neighborhoods: Array.from(info.neighborhoods.entries())
+          .map(([name, count]) => ({ name, count }))
+          .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+      }))
+      .sort((a, b) => a.city.localeCompare(b.city, 'pt-BR'))
+
     return {
       cities: filterOptions.cities,
+      neighborhoods: filterOptions.neighborhoods,
+      locationsByCity,
       companies: companies.filter((c) => c.status === 'active'),
       builders: builders.filter((b) => b.status === 'active'),
       developers,
@@ -104,12 +154,13 @@ export function HomePage() {
         purpose: purpose || undefined,
         type: type || undefined,
         city: city || undefined,
+        neighborhood: neighborhood || undefined,
         page: 1,
         pageSize: limit,
         sortBy: 'createdAt',
         sortDir: 'desc',
       }),
-    [debouncedTerm, purpose, type, city, limit],
+    [debouncedTerm, purpose, type, city, neighborhood, limit],
   )
 
   const properties = propertiesResult?.data ?? []
@@ -121,6 +172,25 @@ export function HomePage() {
     [catalogMeta],
   )
 
+  const availableNeighborhoods = useMemo(() => {
+    if (!catalogMeta) return []
+    if (city) {
+      const match = catalogMeta.locationsByCity.find((l) => l.city === city)
+      return match ? match.neighborhoods.map((n) => n.name) : []
+    }
+    return catalogMeta.neighborhoods
+  }, [catalogMeta, city])
+
+  const updateLocationFilter = (nextCity: string, nextNeighborhood = '') => {
+    const next = new URLSearchParams(searchParams)
+    if (nextCity) next.set('cidade', nextCity)
+    else next.delete('cidade')
+    if (nextNeighborhood) next.set('bairro', nextNeighborhood)
+    else next.delete('bairro')
+    setSearchParams(next)
+    setLimit(9)
+  }
+
   const scrollToSection = (id: string) => {
     setMobileMenuOpen(false)
     document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
@@ -130,11 +200,96 @@ export function HomePage() {
     setTerm('')
     setPurpose('')
     setType('')
-    setCity('')
-    setLimit(9)
+    updateLocationFilter('', '')
   }
 
-  const hasActiveFilters = Boolean(term || purpose || type || city)
+  const hasActiveFilters = Boolean(term || purpose || type || city || neighborhood)
+
+  // Atualiza título, meta description e JSON-LD estruturado para indexação de cidades e bairros no Google
+  useEffect(() => {
+    const locations = catalogMeta?.locationsByCity ?? []
+    const topCitiesText = locations
+      .slice(0, 8)
+      .map((l) => (l.state ? `${l.city}/${l.state}` : l.city))
+      .join(', ')
+
+    const pageTitle =
+      neighborhood && city
+        ? `Imóveis em ${neighborhood}, ${city} | Sistema FR`
+        : city
+          ? `Imóveis em ${city} | Sistema FR`
+          : 'Sistema FR — Imóveis à venda e locação por cidade e bairro'
+
+    document.title = pageTitle
+
+    const descriptionText =
+      neighborhood && city
+        ? `Encontre imóveis em ${neighborhood}, ${city} no Sistema FR. Apartamentos, casas e lançamentos com contato direto com corretores e imobiliárias.`
+        : city
+          ? `Explore imóveis disponíveis em ${city} no Sistema FR, filtrando por bairro, tipo e finalidade.`
+          : topCitiesText
+            ? `Imóveis à venda, locação e lançamentos em ${topCitiesText} e principais bairros no Sistema FR.`
+            : 'Sistema FR — plataforma imobiliária para corretores, imobiliárias e construtoras.'
+
+    let metaDesc = document.querySelector('meta[name="description"]')
+    if (!metaDesc) {
+      metaDesc = document.createElement('meta')
+      metaDesc.setAttribute('name', 'description')
+      document.head.appendChild(metaDesc)
+    }
+    metaDesc.setAttribute('content', descriptionText)
+
+    const scriptId = 'sistemafr-seo-jsonld'
+    let ldScript = document.getElementById(scriptId) as HTMLScriptElement | null
+    if (!ldScript) {
+      ldScript = document.createElement('script')
+      ldScript.id = scriptId
+      ldScript.type = 'application/ld+json'
+      document.head.appendChild(ldScript)
+    }
+
+    const origin = window.location.origin
+    const jsonLd = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'RealEstateAgent',
+          name: 'Sistema FR',
+          url: origin,
+          description: descriptionText,
+          areaServed: locations.flatMap((loc) => [
+            {
+              '@type': 'City',
+              name: loc.state ? `${loc.city}, ${loc.state}` : loc.city,
+              url: `${origin}${buildLocationHref(loc.city)}`,
+            },
+            ...loc.neighborhoods.map((nb) => ({
+              '@type': 'Place',
+              name: `${nb.name}, ${loc.city}${loc.state ? ` - ${loc.state}` : ''}`,
+              url: `${origin}${buildLocationHref(loc.city, nb.name)}`,
+            })),
+          ]),
+        },
+        {
+          '@type': 'ItemList',
+          name: 'Cidades e bairros atendidos pelo Sistema FR',
+          numberOfItems: locations.length,
+          itemListElement: locations.map((loc, idx) => ({
+            '@type': 'ListItem',
+            position: idx + 1,
+            name: loc.state ? `${loc.city} - ${loc.state}` : loc.city,
+            url: `${origin}${buildLocationHref(loc.city)}`,
+          })),
+        },
+      ],
+    }
+
+    ldScript.text = JSON.stringify(jsonLd)
+
+    return () => {
+      document.getElementById(scriptId)?.remove()
+    }
+  }, [catalogMeta, city, neighborhood])
 
   return (
     <div className="min-h-screen bg-surface text-navy-900">
@@ -154,6 +309,9 @@ export function HomePage() {
             </button>
             <button type="button" onClick={() => scrollToSection('parceiros')} className="transition hover:text-accent-600">
               Parceiros
+            </button>
+            <button type="button" onClick={() => scrollToSection('localizacoes')} className="transition hover:text-accent-600">
+              Cidades e bairros
             </button>
             <button type="button" onClick={() => scrollToSection('diferenciais')} className="transition hover:text-accent-600">
               Sobre
@@ -192,6 +350,9 @@ export function HomePage() {
               </button>
               <button type="button" onClick={() => scrollToSection('parceiros')} className="rounded-xl px-3 py-2 text-left hover:bg-navy-50">
                 Parceiros
+              </button>
+              <button type="button" onClick={() => scrollToSection('localizacoes')} className="rounded-xl px-3 py-2 text-left hover:bg-navy-50">
+                Cidades e bairros
               </button>
               <button type="button" onClick={() => scrollToSection('diferenciais')} className="rounded-xl px-3 py-2 text-left hover:bg-navy-50">
                 Sobre
@@ -317,7 +478,11 @@ export function HomePage() {
           <div>
             <p className="text-[11px] font-bold tracking-[0.14em] text-accent-600 uppercase">Vitrine de imóveis</p>
             <h2 className="mt-1 font-display text-2xl font-extrabold text-navy-900 sm:text-3xl">
-              Imóveis cadastrados no sistema
+              {neighborhood && city
+                ? `Imóveis em ${neighborhood}, ${city}`
+                : city
+                  ? `Imóveis em ${city}`
+                  : 'Imóveis cadastrados no sistema'}
             </h2>
             <p className="mt-1.5 text-sm text-slate-500">
               {totalProperties} oportunidade{totalProperties === 1 ? '' : 's'} disponíve{totalProperties === 1 ? 'l' : 'is'} para consulta e contato com o anunciante.
@@ -350,7 +515,7 @@ export function HomePage() {
 
             <select
               value={city}
-              onChange={(e) => setCity(e.target.value)}
+              onChange={(e) => updateLocationFilter(e.target.value, '')}
               aria-label="Filtrar por cidade"
               className="h-9 rounded-full border border-line bg-white px-3.5 text-xs font-semibold text-navy-800 outline-none focus:border-navy-500"
             >
@@ -358,6 +523,20 @@ export function HomePage() {
               {(catalogMeta?.cities ?? []).map((c) => (
                 <option key={c} value={c}>
                   {c}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={neighborhood}
+              onChange={(e) => updateLocationFilter(city, e.target.value)}
+              aria-label="Filtrar por bairro"
+              className="h-9 rounded-full border border-line bg-white px-3.5 text-xs font-semibold text-navy-800 outline-none focus:border-navy-500"
+            >
+              <option value="">Todos os bairros</option>
+              {availableNeighborhoods.map((nb) => (
+                <option key={nb} value={nb}>
+                  {nb}
                 </option>
               ))}
             </select>
@@ -699,6 +878,104 @@ export function HomePage() {
       </section>
 
       {/* ============================================================ */}
+      {/* CIDADES E BAIRROS (SEO / INDEXAÇÃO GOOGLE)                    */}
+      {/* ============================================================ */}
+      <section id="localizacoes" aria-labelledby="seo-cidades-bairros" className="border-t border-line bg-surface/70 py-14">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-[11px] font-bold tracking-[0.14em] text-accent-600 uppercase">
+                Regiões atendidas
+              </p>
+              <h2 id="seo-cidades-bairros" className="mt-1 font-display text-2xl font-extrabold text-navy-900 sm:text-3xl">
+                Cidades e bairros com imóveis disponíveis
+              </h2>
+              <p className="mt-1.5 max-w-2xl text-sm text-slate-600">
+                Navegue diretamente pelos municípios e bairros cadastrados no Sistema FR para encontrar apartamentos, casas, terrenos e lançamentos na sua região.
+              </p>
+            </div>
+            {(city || neighborhood) && (
+              <Link
+                to="/#imoveis"
+                onClick={() => scrollToSection('imoveis')}
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-accent-600 hover:text-accent-700"
+              >
+                Ver todas as cidades
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
+          </div>
+
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {(catalogMeta?.locationsByCity ?? []).map((loc) => {
+              const isCitySelected = city === loc.city
+              return (
+                <article
+                  key={loc.city}
+                  className={cn(
+                    'rounded-2xl border bg-white p-5 transition',
+                    isCitySelected ? 'border-accent-500 ring-2 ring-accent-500/15' : 'border-line hover:border-navy-300',
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="font-display text-base font-extrabold text-navy-900">
+                      <Link
+                        to={buildLocationHref(loc.city)}
+                        onClick={() => {
+                          setLimit(9)
+                          scrollToSection('imoveis')
+                        }}
+                        className="inline-flex items-center gap-1.5 transition hover:text-accent-600"
+                      >
+                        <MapPin className="h-4 w-4 text-accent-500" />
+                        <span>
+                          Imóveis em {loc.city}
+                          {loc.state ? ` — ${loc.state}` : ''}
+                        </span>
+                      </Link>
+                    </h3>
+                    <span className="shrink-0 rounded-full bg-navy-50 px-2.5 py-0.5 text-[11px] font-bold text-navy-700">
+                      {loc.total} {loc.total === 1 ? 'imóvel' : 'imóveis'}
+                    </span>
+                  </div>
+
+                  {loc.neighborhoods.length > 0 && (
+                    <ul className="mt-3.5 flex flex-wrap gap-1.5" aria-label={`Bairros de ${loc.city}`}>
+                      {loc.neighborhoods.map((nb) => {
+                        const active = isCitySelected && neighborhood === nb.name
+                        return (
+                          <li key={`${loc.city}-${nb.name}`}>
+                            <Link
+                              to={buildLocationHref(loc.city, nb.name)}
+                              onClick={() => {
+                                setLimit(9)
+                                scrollToSection('imoveis')
+                              }}
+                              className={cn(
+                                'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-medium transition',
+                                active
+                                  ? 'border-navy-900 bg-navy-900 text-white'
+                                  : 'border-line bg-surface/70 text-navy-800 hover:border-accent-400 hover:bg-accent-50 hover:text-accent-700',
+                              )}
+                            >
+                              <span>{nb.name}</span>
+                              <span className={cn('text-[10px]', active ? 'text-navy-200' : 'text-slate-400')}>
+                                ({nb.count})
+                              </span>
+                            </Link>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  )}
+                </article>
+              )
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* ============================================================ */}
       {/* DIFERENCIAIS + CTA ADMIN                                      */}
       {/* ============================================================ */}
       <section id="diferenciais" className="border-t border-line bg-white py-14">
@@ -768,6 +1045,23 @@ export function HomePage() {
               <p className="mt-3 max-w-md text-xs leading-relaxed text-navy-200/80">
                 {APP_SLOGAN} Plataforma completa para divulgação de imóveis, lançamentos, tabelas em PDF e gestão de carteiras para corretores e imobiliárias.
               </p>
+              {(catalogMeta?.locationsByCity?.length ?? 0) > 0 && (
+                <div className="mt-4">
+                  <p className="text-[11px] font-bold tracking-wider text-navy-300 uppercase">Principais cidades</p>
+                  <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-navy-200/85">
+                    {catalogMeta?.locationsByCity.slice(0, 10).map((loc) => (
+                      <Link
+                        key={`footer-${loc.city}`}
+                        to={buildLocationHref(loc.city)}
+                        onClick={() => scrollToSection('imoveis')}
+                        className="hover:text-accent-400 hover:underline"
+                      >
+                        Imóveis em {loc.city}
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
             <div>
               <p className="text-xs font-bold tracking-wider text-white uppercase">Navegação</p>
@@ -785,6 +1079,11 @@ export function HomePage() {
                 <li>
                   <button type="button" onClick={() => scrollToSection('parceiros')} className="hover:text-accent-400">
                     Parceiros
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => scrollToSection('localizacoes')} className="hover:text-accent-400">
+                    Cidades e bairros
                   </button>
                 </li>
                 <li>

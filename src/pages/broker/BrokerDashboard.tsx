@@ -1,8 +1,10 @@
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   Calendar,
   Clock,
+  FileSpreadsheet,
   Heart,
   House,
   Layers,
@@ -15,18 +17,22 @@ import {
   Wallet,
 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
+import { Pagination } from '@/components/ui/DataTable'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback'
 import { PageHeader, SmartImage, StatCard } from '@/components/ui/Misc'
+import { PropertyAlertsBanner } from '@/components/ui/PropertyAlertsBanner'
 import { DevelopmentStatusBadge } from '@/components/ui/StatusBadges'
 import { PropertyCard } from '@/components/property/PropertyCard'
 import { DEVELOPMENT_STATUS_LABELS } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
+import { useDebounce } from '@/hooks/useDebounce'
 import { useQuery } from '@/hooks/useQuery'
 import { reportService } from '@/services/reports/reportService'
 import { propertyService, type PropertyView } from '@/services/properties/propertyService'
 import type { SearchHistory } from '@/types'
 import { cn } from '@/utils/cn'
+import { downloadBrokerPropertiesExcel } from '@/utils/exportPropertiesExcel'
 import { firstName, formatCurrency, formatRelative } from '@/utils/format'
 
 export function BrokerDashboard() {
@@ -35,15 +41,70 @@ export function BrokerDashboard() {
   const navigate = useNavigate()
   const userId = session?.userId ?? ''
 
+  const [catalogSearch, setCatalogSearch] = useState('')
+  const debouncedCatalogSearch = useDebounce(catalogSearch, 300)
+  const [selectedCreatorId, setSelectedCreatorId] = useState('')
+  const [catalogPage, setCatalogPage] = useState(1)
+  const [catalogPageSize, setCatalogPageSize] = useState(6)
+  const [downloadingCreator, setDownloadingCreator] = useState(false)
+
   const { data, loading, error, reload } = useQuery(async () => {
     if (!userId) return null
-    const [metrics, favoriteIds, recent] = await Promise.all([
+    const [metrics, favoriteIds, allPropertiesPage] = await Promise.all([
       reportService.getBrokerMetrics(userId),
       propertyService.listFavoriteIds(userId),
-      propertyService.search({ sortBy: 'createdAt', sortDir: 'desc', pageSize: 4, viewerId: userId }),
+      propertyService.search({ sortBy: 'createdAt', sortDir: 'desc', pageSize: 500, viewerId: userId }),
     ])
-    return { ...metrics, favoriteIds, recentProperties: recent.data }
+    return { ...metrics, favoriteIds, allProperties: allPropertiesPage.data }
   }, [userId])
+
+  const { data: catalogResult, loading: loadingCatalog } = useQuery(
+    () =>
+      userId
+        ? propertyService.search({
+            term: debouncedCatalogSearch.trim() || undefined,
+            createdByUserId: selectedCreatorId || undefined,
+            sortBy: 'createdAt',
+            sortDir: 'desc',
+            page: catalogPage,
+            pageSize: catalogPageSize,
+            viewerId: userId,
+          })
+        : Promise.resolve(null),
+    [userId, debouncedCatalogSearch, selectedCreatorId, catalogPage, catalogPageSize],
+  )
+
+  const creatorOptions = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const p of data?.allProperties ?? []) {
+      if (p.createdByUserId && !map.has(p.createdByUserId)) {
+        map.set(p.createdByUserId, p.contactName)
+      }
+    }
+    return [...map.entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+  }, [data?.allProperties])
+
+  const handleDownloadSelectedCreator = async () => {
+    if (!selectedCreatorId) return
+    const creatorName = creatorOptions.find((c) => c.id === selectedCreatorId)?.name ?? 'corretor'
+    setDownloadingCreator(true)
+    try {
+      const { count, embeddedPhotos } = await downloadBrokerPropertiesExcel({
+        createdByUserId: selectedCreatorId,
+        contactName: creatorName,
+        viewerId: userId,
+      })
+      toast.success(
+        `Excel com ${count} imóvel(is) de ${creatorName} baixado${embeddedPhotos > 0 ? ` (${embeddedPhotos} foto(s) anexada(s))` : ''}.`,
+      )
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível baixar os imóveis deste corretor.')
+    } finally {
+      setDownloadingCreator(false)
+    }
+  }
 
   if (error) return <ErrorState message={error} onRetry={reload} />
 
@@ -64,6 +125,8 @@ export function BrokerDashboard() {
 
   return (
     <div className="space-y-6">
+      <PropertyAlertsBanner />
+
       {/* Boas-vindas */}
       <section className="relative overflow-hidden rounded-2xl bg-navy-900 px-6 py-7 text-white shadow-card sm:px-8 sm:py-8">
         <div className="pointer-events-none absolute -top-24 -right-16 h-72 w-72 rounded-full bg-accent-500/25 blur-3xl" />
@@ -216,42 +279,104 @@ export function BrokerDashboard() {
         )}
       </section>
 
-      {/* Imóveis recentes + buscas */}
+      {/* Todos os imóveis cadastrados + buscas */}
       <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
         <section>
           <PageHeader
-            title="Imóveis adicionados recentemente"
-            subtitle="As últimas oportunidades cadastradas pelas imobiliárias."
+            title="Imóveis cadastrados no sistema"
+            subtitle="Explore todos os imóveis da plataforma e baixe em Excel (.xlsx) com os dados e fotos anexadas."
             actions={
               <Button variant="outline" size="sm" rightIcon={<ArrowRight className="h-4 w-4" />} onClick={() => openSearchWith()}>
-                Ver todos
+                Busca avançada
               </Button>
             }
           />
-          {loading && !data ? (
+
+          <div className="card mb-4 flex flex-col gap-3 p-3.5 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                value={catalogSearch}
+                onChange={(e) => {
+                  setCatalogSearch(e.target.value)
+                  setCatalogPage(1)
+                }}
+                placeholder="Buscar por código, título, bairro ou cidade..."
+                className="field-input pl-9"
+                aria-label="Filtrar imóveis no painel"
+              />
+            </div>
+            <select
+              value={selectedCreatorId}
+              onChange={(e) => {
+                setSelectedCreatorId(e.target.value)
+                setCatalogPage(1)
+              }}
+              aria-label="Filtrar por corretor ou anunciante"
+              className="field-input sm:w-56"
+            >
+              <option value="">Todos os corretores</option>
+              {creatorOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            {selectedCreatorId && (
+              <Button
+                variant="accent"
+                size="sm"
+                loading={downloadingCreator}
+                leftIcon={<FileSpreadsheet className="h-4 w-4" />}
+                onClick={() => void handleDownloadSelectedCreator()}
+              >
+                Baixar imóveis deste corretor
+              </Button>
+            )}
+          </div>
+
+          {(loading || loadingCatalog) && !catalogResult ? (
             <div className="grid gap-5 sm:grid-cols-2">
               {[0, 1, 2, 3].map((i) => (
                 <Skeleton key={i} className="h-80 w-full rounded-2xl" />
               ))}
             </div>
-          ) : (data?.recentProperties.length ?? 0) === 0 ? (
+          ) : (catalogResult?.data.length ?? 0) === 0 ? (
             <div className="card">
               <EmptyState
                 icon={<House className="h-7 w-7" />}
-                title="Nenhum imóvel cadastrado"
-                description="Assim que novos imóveis forem cadastrados, eles aparecerão aqui."
+                title="Nenhum imóvel encontrado"
+                description="Ajuste a busca ou o filtro de corretor para visualizar outros imóveis cadastrados."
               />
             </div>
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2">
-              {data?.recentProperties.map((property) => (
-                <PropertyCard
-                  key={property.id}
-                  property={property}
-                  isFavorite={data.favoriteIds.includes(property.id)}
-                  onToggleFavorite={(p) => void toggleFavorite(p)}
-                />
-              ))}
+            <div className="space-y-4">
+              <div className="grid gap-5 sm:grid-cols-2">
+                {catalogResult?.data.map((property) => (
+                  <PropertyCard
+                    key={property.id}
+                    property={property}
+                    isFavorite={data?.favoriteIds.includes(property.id) ?? false}
+                    onToggleFavorite={(p) => void toggleFavorite(p)}
+                  />
+                ))}
+              </div>
+              {catalogResult && catalogResult.total > 0 && (
+                <div className="overflow-hidden rounded-2xl border border-line bg-white shadow-card">
+                  <Pagination
+                    page={catalogResult.page}
+                    totalPages={catalogResult.totalPages}
+                    total={catalogResult.total}
+                    pageSize={catalogResult.pageSize}
+                    onPageChange={setCatalogPage}
+                    onPageSizeChange={(size) => {
+                      setCatalogPageSize(size)
+                      setCatalogPage(1)
+                    }}
+                    itemLabel="imóveis"
+                  />
+                </div>
+              )}
             </div>
           )}
         </section>

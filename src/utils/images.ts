@@ -25,3 +25,106 @@ export const FALLBACK_PROPERTY_IMAGE = `data:image/svg+xml;utf8,${encodeURICompo
 export const FALLBACK_AVATAR_IMAGE = `data:image/svg+xml;utf8,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#142b4f"/><circle cx="100" cy="78" r="34" fill="#5e86bb"/><path d="M36 180c8-38 34-56 64-56s56 18 64 56" fill="#5e86bb"/></svg>`,
 )}`
+
+export interface CompressedImageResult {
+  dataUrl: string
+  originalBytes: number
+  compressedBytes: number
+  width: number
+  height: number
+}
+
+const DEFAULT_MAX_DIMENSION = 1080
+const TARGET_MAX_BYTES = 130 * 1024
+
+function estimateDataUrlBytes(dataUrl: string): number {
+  const commaIdx = dataUrl.indexOf(',')
+  if (commaIdx < 0) return dataUrl.length
+  const base64 = dataUrl.slice(commaIdx + 1)
+  return Math.round((base64.length * 3) / 4)
+}
+
+function encodeCanvas(canvas: HTMLCanvasElement, quality: number): string {
+  const webp = canvas.toDataURL('image/webp', quality)
+  if (webp.startsWith('data:image/webp')) return webp
+  return canvas.toDataURL('image/jpeg', quality)
+}
+
+function loadHtmlImage(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image()
+    img.onload = () => resolve(img)
+    img.onerror = () => reject(new Error('Não foi possível ler o arquivo de imagem.'))
+    img.src = src
+  })
+}
+
+/**
+ * Redimensiona e comprime uma imagem no navegador (WebP com fallback JPEG)
+ * para reduzir drasticamente o tamanho antes de gravar no servidor/banco.
+ */
+export async function compressImageFile(
+  file: File,
+  options: { maxDimension?: number; maxBytes?: number } = {},
+): Promise<CompressedImageResult> {
+  if (!file.type.startsWith('image/')) {
+    throw new Error(`O arquivo "${file.name}" não é uma imagem válida.`)
+  }
+
+  const maxDimension = options.maxDimension ?? DEFAULT_MAX_DIMENSION
+  const maxBytes = options.maxBytes ?? TARGET_MAX_BYTES
+  const objectUrl = URL.createObjectURL(file)
+
+  try {
+    const img = await loadHtmlImage(objectUrl)
+    const naturalW = img.naturalWidth || img.width
+    const naturalH = img.naturalHeight || img.height
+    if (!naturalW || !naturalH) {
+      throw new Error(`Dimensões inválidas para a imagem "${file.name}".`)
+    }
+
+    const renderAtScale = (limitDim: number, quality: number): { dataUrl: string; width: number; height: number } => {
+      const ratio = Math.min(1, limitDim / Math.max(naturalW, naturalH))
+      const width = Math.max(1, Math.round(naturalW * ratio))
+      const height = Math.max(1, Math.round(naturalH * ratio))
+      const canvas = document.createElement('canvas')
+      canvas.width = width
+      canvas.height = height
+      const ctx = canvas.getContext('2d')
+      if (!ctx) throw new Error('Contexto gráfico indisponível para comprimir a imagem.')
+      ctx.fillStyle = '#ffffff'
+      ctx.fillRect(0, 0, width, height)
+      ctx.drawImage(img, 0, 0, width, height)
+      return { dataUrl: encodeCanvas(canvas, quality), width, height }
+    }
+
+    let attempt = renderAtScale(maxDimension, 0.76)
+    let bytes = estimateDataUrlBytes(attempt.dataUrl)
+
+    if (bytes > maxBytes) {
+      attempt = renderAtScale(Math.min(maxDimension, 920), 0.64)
+      bytes = estimateDataUrlBytes(attempt.dataUrl)
+    }
+    if (bytes > maxBytes) {
+      attempt = renderAtScale(Math.min(maxDimension, 800), 0.54)
+      bytes = estimateDataUrlBytes(attempt.dataUrl)
+    }
+
+    return {
+      dataUrl: attempt.dataUrl,
+      originalBytes: file.size,
+      compressedBytes: bytes,
+      width: attempt.width,
+      height: attempt.height,
+    }
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
+}
+
+export function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  const kb = bytes / 1024
+  if (kb < 1024) return `${Math.round(kb)} KB`
+  return `${(kb / 1024).toFixed(1).replace('.', ',')} MB`
+}

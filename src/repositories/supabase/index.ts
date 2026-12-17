@@ -199,6 +199,7 @@ export class SupabaseAuditLogRepository implements AuditLogRepository {
 
 export class SupabaseNotificationRepository implements NotificationRepository {
   async listFor(_role: User['role'], _userId: string): Promise<AppNotification[]> { return notConfigured('NotificationRepository.listFor') }
+  async create(_entry: Omit<AppNotification, 'id' | 'createdAt' | 'readBy'>): Promise<AppNotification> { return notConfigured('NotificationRepository.create') }
   async markRead(_notificationId: string, _userId: string): Promise<void> { return notConfigured('NotificationRepository.markRead') }
   async markAllRead(_role: User['role'], _userId: string): Promise<void> { return notConfigured('NotificationRepository.markAllRead') }
 }
