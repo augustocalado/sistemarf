@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Building, Layers, MapPin, Search, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowRight, Building, Layers, MapPin, RefreshCw, Search, ShieldCheck, Sparkles } from 'lucide-react'
 import { PublicBannerSlot } from '@/components/public/PublicBannerSlot'
 import { PublicPropertyCard } from '@/components/public/PublicPropertyCard'
 import { Button, buttonStyles } from '@/components/ui/Button'
@@ -9,7 +9,6 @@ import { SmartImage } from '@/components/ui/Misc'
 import { DevelopmentStatusBadge } from '@/components/ui/StatusBadges'
 import { APP_NAME, APP_SLOGAN, PROPERTY_PURPOSE_LABELS, PROPERTY_TYPE_LABELS, ROLE_HOME } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
-import { useDebounce } from '@/hooks/useDebounce'
 import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
 import { bannerService } from '@/services/banners/bannerService'
@@ -22,25 +21,39 @@ import { applySeoMeta } from '@/utils/seo'
 const HERO_IMAGE =
   'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1800&q=75'
 
+/** Embaralhamento leve em memória (Fisher-Yates com semente local) — sem consultas extras ao banco. */
+function shuffleInMemory<T>(items: T[], seed: number): T[] {
+  const arr = [...items]
+  let s = (seed || 1) >>> 0
+  for (let i = arr.length - 1; i > 0; i -= 1) {
+    s = (Math.imul(1664525, s) + 1013904223) >>> 0
+    const j = s % (i + 1)
+    const tmp = arr[i]
+    arr[i] = arr[j]
+    arr[j] = tmp
+  }
+  return arr
+}
+
 export function HomePage() {
   const { session } = useAuth()
   const navigate = useNavigate()
 
   // Estado da busca específica ao lado do texto do Hero
   const [term, setTerm] = useState('')
-  const debouncedTerm = useDebounce(term, 200)
   const [purpose, setPurpose] = useState<PropertyPurpose | ''>('')
   const [type, setType] = useState<PropertyType | ''>('')
   const [city, setCity] = useState('')
   const [neighborhood, setNeighborhood] = useState('')
   const [bedrooms, setBedrooms] = useState('')
   const [priceMax, setPriceMax] = useState('')
+  const [shuffleSeed, setShuffleSeed] = useState(() => Math.floor(Math.random() * 2147483647))
 
   const adminHref = session ? ROLE_HOME[session.role] : '/admin'
 
   const { data: activeBanners } = useQuery(() => bannerService.listActiveForHome(), [])
 
-  const { data: catalogMeta } = useQuery(async () => {
+  const { data: catalogMeta, loading: loadingCatalog } = useQuery(async () => {
     const [filterOptions, allProps, companies, builders, developments] = await Promise.all([
       propertyService.getFilterOptions(),
       propertyService.search({ pageSize: 500 }),
@@ -56,6 +69,7 @@ export function HomePage() {
       nbByCity.set(p.city, set)
     }
     return {
+      allProperties: allProps.data,
       cities: filterOptions.cities,
       neighborhoods: filterOptions.neighborhoods,
       nbByCity,
@@ -72,27 +86,35 @@ export function HomePage() {
     return catalogMeta.neighborhoods
   }, [catalogMeta, city])
 
-  // Prévia dos imóveis filtrados para mostrar contagem real no botão de busca + vitrine da Home
-  const { data: featuredResult, loading: loadingFeatured } = useQuery(
-    () =>
-      propertyService.search({
-        term: debouncedTerm.trim() || undefined,
-        purpose: purpose || undefined,
-        type: type || undefined,
-        city: city || undefined,
-        neighborhood: neighborhood || undefined,
-        bedrooms: bedrooms ? Number(bedrooms) : undefined,
-        priceMax: priceMax ? Number(priceMax) : undefined,
-        page: 1,
-        pageSize: 6,
-        sortBy: 'createdAt',
-        sortDir: 'desc',
-      }),
-    [debouncedTerm, purpose, type, city, neighborhood, bedrooms, priceMax],
+  // Filtra e sorteia os imóveis exclusivamente em memória a partir da carga única inicial
+  const filteredProperties = useMemo(() => {
+    const all = catalogMeta?.allProperties ?? []
+    const q = term.trim().toLowerCase()
+    const minBedrooms = bedrooms ? Number(bedrooms) : 0
+    const maxPrice = priceMax ? Number(priceMax) : 0
+
+    return all.filter((p) => {
+      if (purpose && p.purpose !== purpose) return false
+      if (type && p.type !== type) return false
+      if (city && p.city !== city) return false
+      if (neighborhood && p.neighborhood !== neighborhood) return false
+      if (minBedrooms && p.bedrooms < minBedrooms) return false
+      if (maxPrice && p.price > maxPrice) return false
+      if (q) {
+        const hay = `${p.code} ${p.title} ${p.description} ${p.city} ${p.neighborhood} ${p.builderName} ${p.companyName}`.toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
+  }, [catalogMeta, term, purpose, type, city, neighborhood, bedrooms, priceMax])
+
+  const showcaseProperties = useMemo(
+    () => shuffleInMemory(filteredProperties, shuffleSeed).slice(0, 6),
+    [filteredProperties, shuffleSeed],
   )
 
   const hasActiveFilters = Boolean(term || purpose || type || city || neighborhood || bedrooms || priceMax)
-  const totalMatches = featuredResult?.total ?? 0
+  const totalMatches = filteredProperties.length
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -358,20 +380,33 @@ export function HomePage() {
         showAdvertiseFallback
       />
 
-      {/* Prévia rápida de Imóveis recentes */}
+      {/* Prévia rápida aleatória em memória (sem consultas extras ao banco) */}
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-[11px] font-bold tracking-[0.14em] text-accent-600 uppercase">Destaques do catálogo</p>
-            <h2 className="mt-1 font-display text-2xl font-extrabold text-navy-900 sm:text-3xl">Oportunidades recentes</h2>
+            <p className="text-[11px] font-bold tracking-[0.14em] text-accent-600 uppercase">Vitrine rotativa</p>
+            <h2 className="mt-1 font-display text-2xl font-extrabold text-navy-900 sm:text-3xl">Oportunidades em destaque</h2>
           </div>
-          <Link to="/imoveis" className={buttonStyles({ variant: 'outline', size: 'sm' })}>
-            Ver todos os imóveis
-            <ArrowRight className="h-4 w-4" />
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {filteredProperties.length > 6 && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                leftIcon={<RefreshCw className="h-3.5 w-3.5" />}
+                onClick={() => setShuffleSeed(Math.floor(Math.random() * 2147483647))}
+              >
+                Sortear outros
+              </Button>
+            )}
+            <Link to="/imoveis" className={buttonStyles({ variant: 'outline', size: 'sm' })}>
+              Ver todos os imóveis
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
         </div>
 
-        {loadingFeatured && !featuredResult ? (
+        {loadingCatalog && !catalogMeta ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {[0, 1, 2].map((idx) => (
               <CardSkeleton key={idx} />
@@ -379,7 +414,7 @@ export function HomePage() {
           </div>
         ) : (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {(featuredResult?.data ?? []).map((property) => (
+            {showcaseProperties.map((property) => (
               <PublicPropertyCard key={property.id} property={property} />
             ))}
           </div>
