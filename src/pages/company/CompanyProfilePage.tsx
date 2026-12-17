@@ -16,7 +16,8 @@ import { useQuery } from '@/hooks/useQuery'
 import { companyService } from '@/services/companies/companyService'
 import { userService } from '@/services/users/userService'
 import { formatDate, maskCnpj, maskPhone } from '@/utils/format'
-import { compressImageFile, formatFileSize } from '@/utils/images'
+import { storageService } from '@/services/storage/storageService'
+import { formatFileSize } from '@/utils/images'
 
 const schema = z.object({
   name: z.string().trim().min(3, 'Informe o nome da imobiliária'),
@@ -129,9 +130,18 @@ export function CompanyProfilePage() {
     if (!file || !session) return
     setUploadingLogo(true)
     try {
-      const res = await compressImageFile(file, { maxDimension: 512, maxBytes: 85_000 })
-      await companyService.update(company.id, { logoUrl: res.dataUrl }, session)
-      await userService.updateProfile(session.userId, { avatarUrl: res.dataUrl }, session)
+      const previousLogo = company.logoUrl
+      const res = await storageService.uploadImage(file, {
+        folder: 'companies',
+        maxDimension: 512,
+        maxBytes: 85_000,
+        ownerId: session.userId,
+      })
+      await companyService.update(company.id, { logoUrl: res.url }, session)
+      await userService.updateProfile(session.userId, { avatarUrl: res.url }, session)
+      if (previousLogo && previousLogo !== res.url) {
+        void storageService.deleteFile(previousLogo)
+      }
       await refreshUser()
       reload()
       toast.success(`Foto / logotipo da imobiliária atualizado (${formatFileSize(res.compressedBytes)}).`)
@@ -146,8 +156,10 @@ export function CompanyProfilePage() {
     if (!session) return
     setUploadingLogo(true)
     try {
+      const previousLogo = company.logoUrl
       await companyService.update(company.id, { logoUrl: '' }, session)
       await userService.updateProfile(session.userId, { avatarUrl: '' }, session)
+      if (previousLogo) void storageService.deleteFile(previousLogo)
       await refreshUser()
       reload()
       toast.info('Foto / logotipo da imobiliária removido.')

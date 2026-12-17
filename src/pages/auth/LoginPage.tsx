@@ -22,6 +22,7 @@ import { Logo, LogoMark } from '@/components/brand/Logo'
 import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Field'
 import { ROLE_HOME, ROLE_LABELS, BRAZILIAN_STATES } from '@/config/app'
+import { env } from '@/config/env'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
@@ -241,7 +242,7 @@ export function LoginPage() {
           {[
             { value: '3', label: 'Perfis de acesso' },
             { value: '4', label: 'Planos comerciais' },
-            { value: '100%', label: 'Dados de demonstração' },
+            { value: '100%', label: env.isDemo ? 'Dados de demonstração' : 'Plataforma em nuvem' },
           ].map((s) => (
             <div key={s.label}>
               <p className="font-display text-2xl font-extrabold text-white">{s.value}</p>
@@ -257,10 +258,12 @@ export function LoginPage() {
           <div className="lg:hidden">
             <Logo size="sm" to="/login" />
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-50 px-3 py-1.5 text-[11px] font-bold text-accent-700 ring-1 ring-accent-200 ring-inset">
-            <Sparkles className="h-3.5 w-3.5" />
-            Ambiente de demonstração
-          </span>
+          {env.isDemo && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-50 px-3 py-1.5 text-[11px] font-bold text-accent-700 ring-1 ring-accent-200 ring-inset">
+              <Sparkles className="h-3.5 w-3.5" />
+              Ambiente de demonstração
+            </span>
+          )}
         </div>
 
         <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center px-5 pb-10 sm:px-8">
@@ -284,7 +287,11 @@ export function LoginPage() {
             <>
               <div className="mb-6">
                 <h2 className="font-display text-[26px] font-extrabold text-navy-900">Acesse sua conta</h2>
-                <p className="mt-1.5 text-sm text-slate-500">Entre com suas credenciais ou use uma conta de demonstração.</p>
+                <p className="mt-1.5 text-sm text-slate-500">
+                  {env.isDemo
+                    ? 'Entre com suas credenciais ou use uma conta de demonstração.'
+                    : 'Entre com seu e-mail e senha cadastrados.'}
+                </p>
               </div>
 
               <form onSubmit={onLogin} className="space-y-4" noValidate>
@@ -317,38 +324,44 @@ export function LoginPage() {
                 <Button type="submit" variant="accent" size="lg" className="w-full" loading={loginForm.formState.isSubmitting} rightIcon={<ArrowRight className="h-4 w-4" />}>
                   Entrar na plataforma
                 </Button>
-                <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400">
-                  <KeyRound className="h-3.5 w-3.5" />
-                  Senha das contas de demonstração: <strong className="font-semibold text-slate-600">demo1234</strong>
-                </p>
+                {env.isDemo && (
+                  <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400">
+                    <KeyRound className="h-3.5 w-3.5" />
+                    Senha das contas de demonstração: <strong className="font-semibold text-slate-600">demo1234</strong>
+                  </p>
+                )}
               </form>
 
-              <div className="my-6 flex items-center gap-3">
-                <span className="h-px flex-1 bg-line" />
-                <span className="text-[11px] font-bold tracking-[0.12em] text-slate-400 uppercase">Acesso rápido de demonstração</span>
-                <span className="h-px flex-1 bg-line" />
-              </div>
-
-              <div className="space-y-2.5">
-                {DEMO_ACCOUNTS.map((acc) => (
-                  <div key={acc.id} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-3 transition hover:border-navy-200 hover:shadow-card">
-                    <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', acc.tone)}>
-                      <acc.icon className="h-5 w-5" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="flex items-center gap-1.5 text-sm font-bold text-navy-900">
-                        {ROLE_LABELS[acc.role]}
-                      </p>
-                      <p className="truncate text-xs text-slate-500">
-                        {acc.name} · {acc.description}
-                      </p>
-                    </div>
-                    <Button variant="outline" size="sm" loading={pendingDemo === acc.id} onClick={() => void onDemo(acc.id)}>
-                      Entrar
-                    </Button>
+              {env.isDemo && (
+                <>
+                  <div className="my-6 flex items-center gap-3">
+                    <span className="h-px flex-1 bg-line" />
+                    <span className="text-[11px] font-bold tracking-[0.12em] text-slate-400 uppercase">Acesso rápido de demonstração</span>
+                    <span className="h-px flex-1 bg-line" />
                   </div>
-                ))}
-              </div>
+
+                  <div className="space-y-2.5">
+                    {DEMO_ACCOUNTS.map((acc) => (
+                      <div key={acc.id} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-3 transition hover:border-navy-200 hover:shadow-card">
+                        <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', acc.tone)}>
+                          <acc.icon className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="flex items-center gap-1.5 text-sm font-bold text-navy-900">
+                            {ROLE_LABELS[acc.role]}
+                          </p>
+                          <p className="truncate text-xs text-slate-500">
+                            {acc.name} · {acc.description}
+                          </p>
+                        </div>
+                        <Button variant="outline" size="sm" loading={pendingDemo === acc.id} onClick={() => void onDemo(acc.id)}>
+                          Entrar
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              )}
             </>
           ) : (
             <>
@@ -414,7 +427,9 @@ export function LoginPage() {
                   Criar minha conta
                 </Button>
                 <p className="text-center text-[11px] leading-relaxed text-slate-400">
-                  Ao criar a conta você concorda com os termos de uso. Nenhum pagamento é processado no modo demonstração.
+                  {env.isDemo
+                    ? 'Ao criar a conta você concorda com os termos de uso. Nenhum pagamento é processado no modo demonstração.'
+                    : 'Ao criar a conta você concorda com os termos de uso da plataforma.'}
                 </p>
               </form>
             </>

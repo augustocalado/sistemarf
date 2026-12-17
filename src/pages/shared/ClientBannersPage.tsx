@@ -29,7 +29,8 @@ import { propertyService } from '@/services/properties/propertyService'
 import { settingsService } from '@/services/settings/settingsService'
 import type { BannerPaymentStatus, BannerSlot, PromotionalBanner } from '@/types'
 import { formatCurrency, formatDate } from '@/utils/format'
-import { compressImageFile, formatFileSize } from '@/utils/images'
+import { storageService } from '@/services/storage/storageService'
+import { formatFileSize } from '@/utils/images'
 import { openWhatsApp } from '@/utils/share'
 
 const PAYMENT_STATUS_META: Record<BannerPaymentStatus, { label: string; tone: BadgeTone }> = {
@@ -101,10 +102,17 @@ export function ClientBannersPage() {
     if (!file) return
     setUploading(true)
     try {
-      const res = await compressImageFile(file, { maxDimension: 1280, maxBytes: 110_000 })
-      setImageUrl(res.dataUrl)
+      const res = await storageService.uploadImage(file, {
+        folder: 'banners',
+        maxDimension: 1280,
+        maxBytes: storageService.isCloudflareEnabled() ? 300_000 : 110_000,
+        ownerId: session?.userId,
+      })
+      setImageUrl(res.url)
       setNeedsDesign(false)
-      toast.success(`Arte carregada (${formatFileSize(res.compressedBytes)}).`)
+      toast.success(
+        `Arte ${res.provider === 'cloudflare_r2' ? 'enviada ao Cloudflare R2' : 'carregada'} (${formatFileSize(res.compressedBytes)}).`,
+      )
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Não foi possível carregar a imagem.')
     } finally {

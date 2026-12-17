@@ -15,7 +15,8 @@ import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
 import { userService } from '@/services/users/userService'
 import { formatDate, maskPhone } from '@/utils/format'
-import { compressImageFile, formatFileSize } from '@/utils/images'
+import { storageService } from '@/services/storage/storageService'
+import { formatFileSize } from '@/utils/images'
 
 const schema = z.object({
   name: z.string().trim().min(3, 'Informe seu nome completo'),
@@ -114,8 +115,17 @@ export function ProfilePage() {
     if (!file || !session) return
     setUploadingPhoto(true)
     try {
-      const res = await compressImageFile(file, { maxDimension: 512, maxBytes: 75_000 })
-      await userService.updateProfile(session.userId, { avatarUrl: res.dataUrl }, session)
+      const previousAvatar = user.avatarUrl
+      const res = await storageService.uploadImage(file, {
+        folder: 'avatars',
+        maxDimension: 512,
+        maxBytes: 75_000,
+        ownerId: session.userId,
+      })
+      await userService.updateProfile(session.userId, { avatarUrl: res.url }, session)
+      if (previousAvatar && previousAvatar !== res.url) {
+        void storageService.deleteFile(previousAvatar)
+      }
       await refreshUser()
       reload()
       toast.success(`Foto de perfil atualizada (${formatFileSize(res.compressedBytes)}).`)
@@ -130,7 +140,9 @@ export function ProfilePage() {
     if (!session) return
     setUploadingPhoto(true)
     try {
+      const previousAvatar = user.avatarUrl
       await userService.updateProfile(session.userId, { avatarUrl: '' }, session)
+      if (previousAvatar) void storageService.deleteFile(previousAvatar)
       await refreshUser()
       reload()
       toast.info('Foto de perfil removida.')

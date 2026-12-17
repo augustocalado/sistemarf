@@ -33,19 +33,25 @@ Scripts disponíveis:
 | `npm run preview` | Pré-visualiza o build de produção |
 | `npm run lint` | Executa o Oxlint |
 
-## Variáveis de ambiente
+## Variáveis de ambiente (Supabase + Cloudflare R2)
 
-Copie `.env.example` para `.env.local` apenas quando for necessário configurar
-algo diferente do padrão:
+O modo demonstração (`VITE_DATA_PROVIDER=mock` e `VITE_STORAGE_PROVIDER=local`) funciona sem nenhuma variável definida.
+
+Para rodar com **Supabase** (banco de dados + autenticação) e **Cloudflare R2** (fotos, logos, banners e PDFs), copie `.env.example` para `.env.local` e preencha:
 
 ```env
-VITE_SUPABASE_URL=
-VITE_SUPABASE_ANON_KEY=
-VITE_DATA_PROVIDER=mock
+VITE_DATA_PROVIDER=supabase
+VITE_SUPABASE_URL=https://xxxxxxxxxxxx.supabase.co
+VITE_SUPABASE_ANON_KEY=...
+
+VITE_STORAGE_PROVIDER=cloudflare_r2
+VITE_R2_UPLOAD_ENDPOINT=https://sistemafr-r2-media.sua-conta.workers.dev
+VITE_R2_PUBLIC_URL=https://cdn.seudominio.com.br
 ```
 
-Nenhuma credencial real deve ser versionada. O modo demonstração funciona sem
-nenhuma variável definida.
+Consulte o guia completo passo a passo em [`docs/INFRAESTRUTURA_SUPABASE_CLOUDFLARE.md`](docs/INFRAESTRUTURA_SUPABASE_CLOUDFLARE.md).
+
+Nenhuma credencial secreta deve ser versionada.
 
 ## Deploy na Vercel
 
@@ -82,9 +88,12 @@ modo demonstração:
 
 | Variável | Valor |
 | --- | --- |
-| `VITE_DATA_PROVIDER` | `mock` |
+| `VITE_DATA_PROVIDER` | `supabase` (ou `mock` para demo) |
 | `VITE_SUPABASE_URL` | URL do projeto Supabase |
-| `VITE_SUPABASE_ANON_KEY` | Chave pública (anon) do Supabase |
+| `VITE_SUPABASE_ANON_KEY` | Chave pública (`anon`) do Supabase |
+| `VITE_STORAGE_PROVIDER` | `cloudflare_r2` (ou `local` para demo) |
+| `VITE_R2_UPLOAD_ENDPOINT` | URL do Worker Cloudflare R2 (`cloudflare/r2-worker`) |
+| `VITE_R2_PUBLIC_URL` | URL pública/CDN do bucket R2 (opcional) |
 
 ## Estrutura do projeto
 

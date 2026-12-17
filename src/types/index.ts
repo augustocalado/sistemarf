@@ -431,7 +431,7 @@ export interface Session {
   role: Role
   companyId?: string | null
   loggedAt: string
-  provider: 'demo'
+  provider: 'demo' | 'supabase'
 }
 
 export interface AuthCredentials {

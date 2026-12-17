@@ -1,8 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { ExternalLink, Link2, Save } from 'lucide-react'
+import { ExternalLink, FileUp, Link2, Save } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input, Select, Textarea } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
@@ -10,7 +10,9 @@ import { BRAZILIAN_STATES } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { isValidHttpUrl, pdfTableService } from '@/services/imports/pdfTableService'
+import { storageService } from '@/services/storage/storageService'
 import type { PdfTableLink } from '@/types'
+import { formatFileSize } from '@/utils/images'
 
 const schema = z.object({
   title: z.string().trim().min(3, 'Informe o título da tabela ou PDF'),
@@ -49,12 +51,16 @@ export function PdfLinkModal({ open, onClose, item, onSaved }: PdfLinkModalProps
   const { session } = useAuth()
   const { toast } = useToast()
   const isEdit = Boolean(item)
+  const pdfInputRef = useRef<HTMLInputElement | null>(null)
+  const [uploadingPdf, setUploadingPdf] = useState(false)
+  const r2Enabled = storageService.isCloudflareEnabled()
 
   const {
     register,
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -80,6 +86,20 @@ export function PdfLinkModal({ open, onClose, item, onSaved }: PdfLinkModalProps
 
   const previewUrl = watch('pdfUrl')
 
+  const handleUploadPdf = async (file: File | undefined) => {
+    if (!file) return
+    setUploadingPdf(true)
+    try {
+      const uploaded = await storageService.uploadPdf(file, { ownerId: session?.userId })
+      setValue('pdfUrl', uploaded.url, { shouldDirty: true, shouldValidate: true })
+      toast.success(`PDF enviado ao Cloudflare R2 (${formatFileSize(uploaded.bytes)}).`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível enviar o PDF.')
+    } finally {
+      setUploadingPdf(false)
+    }
+  }
+
   const onSubmit = handleSubmit(async (values) => {
     if (!session) return
     try {
@@ -98,7 +118,11 @@ export function PdfLinkModal({ open, onClose, item, onSaved }: PdfLinkModalProps
       onClose={onClose}
       size="lg"
       title={isEdit ? 'Editar link de PDF' : 'Cadastrar link de tabela / PDF'}
-      description="Cadastre o link externo do PDF (Google Drive, site da construtora, etc.) para abrir diretamente sem carregar arquivos no servidor."
+      description={
+        r2Enabled
+          ? 'Informe um link externo ou envie o arquivo PDF diretamente para o Cloudflare R2.'
+          : 'Cadastre o link externo do PDF (Google Drive, site da construtora, etc.) para abrir diretamente.'
+      }
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
@@ -129,6 +153,30 @@ export function PdfLinkModal({ open, onClose, item, onSaved }: PdfLinkModalProps
             error={errors.pdfUrl?.message}
             {...register('pdfUrl')}
           />
+          {r2Enabled && (
+            <div className="mt-2 flex flex-wrap items-center gap-2">
+              <input
+                ref={pdfInputRef}
+                type="file"
+                accept="application/pdf,.pdf"
+                className="hidden"
+                onChange={(e) => {
+                  void handleUploadPdf(e.target.files?.[0])
+                  e.target.value = ''
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                loading={uploadingPdf}
+                leftIcon={<FileUp className="h-4 w-4" />}
+                onClick={() => pdfInputRef.current?.click()}
+              >
+                Enviar PDF para Cloudflare R2
+              </Button>
+            </div>
+          )}
           {previewUrl && isValidHttpUrl(previewUrl) && (
             <a
               href={previewUrl.startsWith('http') ? previewUrl : `https://${previewUrl}`}

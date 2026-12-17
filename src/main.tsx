@@ -8,6 +8,7 @@ import { ToastProvider } from '@/contexts/ToastContext'
 import { settingsService } from '@/services/settings/settingsService'
 
 settingsService.applyBrandingToDocument()
+void settingsService.hydrateFromRemote()
 
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {

@@ -1,4 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { isSupabaseActive } from '@/config/env'
+import { tryGetSupabaseClient } from '@/lib/supabase'
 import { authService } from '@/services/auth/authService'
 import { repositories } from '@/repositories'
 import type { AuthCredentials, Session, SignUpPayload, User } from '@/types'
@@ -35,27 +37,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let active = true
     const restore = async () => {
-      const stored = authService.getSession()
-      if (stored) {
-        try {
-          const found = await repositories.users.getById(stored.userId)
-          // Efeito cancelado (ex.: dupla execução do StrictMode): não encerra a sessão da execução vigente.
-          if (!active) return
-          if (found && found.status !== 'suspended') {
-            setSession(stored)
-            setUser(found)
-          } else {
-            await authService.logout()
-          }
-        } catch {
-          if (active) await authService.logout()
+      try {
+        const restored = await authService.restoreSession()
+        if (!active) return
+        if (restored) {
+          setSession(restored.session)
+          setUser(restored.user)
+        } else {
+          setSession(null)
+          setUser(null)
         }
+      } catch {
+        if (active) {
+          await authService.logout()
+          setSession(null)
+          setUser(null)
+        }
+      } finally {
+        if (active) setInitializing(false)
       }
-      if (active) setInitializing(false)
     }
     void restore()
+
+    const sb = isSupabaseActive() ? tryGetSupabaseClient() : null
+    const subscription = sb?.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT' && active) {
+        setSession(null)
+        setUser(null)
+      }
+    }).data.subscription
+
     return () => {
       active = false
+      subscription?.unsubscribe()
     }
   }, [])
 

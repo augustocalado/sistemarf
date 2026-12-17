@@ -1,8 +1,10 @@
 /**
  * Configurações gerais da plataforma (incluindo identidade visual e PWA).
- * Persistidas em localStorage e isoladas neste serviço para que, na etapa 2,
- * passem a ser lidas/gravadas em uma tabela `platform_settings` no Supabase.
+ * Em modo demonstração ficam no localStorage; com Supabase ativo sincronizam
+ * automaticamente com a tabela `platform_settings` (id = 'default').
  */
+import { isSupabaseActive } from '@/config/env'
+import { tryGetSupabaseClient } from '@/lib/supabase'
 export interface CoastalRegionItem {
   id: string
   region: string
@@ -85,7 +87,7 @@ const DEFAULTS: PlatformSettings = {
   pwaIconUrl: DEFAULT_PWA_ICON_URL,
   pwaThemeColor: '#0b1f3c',
   canonicalBaseUrl: 'https://portallitoraneo.vercel.app',
-  googleSiteVerification: '',
+  googleSiteVerification: '6i0TbYiG0JjsWnjB-1elu1qaIXCOx3crKOnpc0rZr_k',
   googleTagId: '',
   metaPixelId: '',
   aboutLead:
@@ -195,7 +197,7 @@ export function applyBrandingToDocument(settings: PlatformSettings): void {
     // Fallback automático para /manifest.webmanifest estático
   }
 
-  // Google Search Console verification tag
+  // Google Search Console verification tag (preserva a meta tag estática do index.html se o campo estiver vazio)
   const verificationToken = settings.googleSiteVerification.trim()
   let verifyMeta = document.querySelector<HTMLMetaElement>('meta[name="google-site-verification"]')
   if (verificationToken) {
@@ -205,8 +207,6 @@ export function applyBrandingToDocument(settings: PlatformSettings): void {
       document.head.appendChild(verifyMeta)
     }
     verifyMeta.content = verificationToken
-  } else {
-    verifyMeta?.remove()
   }
 
   // Google Analytics 4 / Google Ads Remarketing (gtag.js)
@@ -265,12 +265,50 @@ export const settingsService = {
     return cachedSettings
   },
 
+  async hydrateFromRemote(): Promise<PlatformSettings> {
+    const current = settingsService.get()
+    if (!isSupabaseActive()) return current
+    const sb = tryGetSupabaseClient()
+    if (!sb) return current
+
+    try {
+      const { data, error } = await sb.from('platform_settings').select('data').eq('id', 'default').maybeSingle()
+      if (error || !data?.data || typeof data.data !== 'object') return current
+      const parsed = data.data as Partial<PlatformSettings>
+      const regions =
+        Array.isArray(parsed.coastalRegions) && parsed.coastalRegions.length > 0
+          ? parsed.coastalRegions
+          : current.coastalRegions
+      const bannerPackages =
+        Array.isArray(parsed.bannerPackages) && parsed.bannerPackages.length > 0
+          ? parsed.bannerPackages
+          : current.bannerPackages
+      cachedSettings = { ...DEFAULTS, ...current, ...parsed, coastalRegions: regions, bannerPackages }
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cachedSettings))
+      } catch {
+        // Ignora erro de quota local
+      }
+      applyBrandingToDocument(cachedSettings)
+      listeners.forEach((listener) => listener())
+      return cachedSettings
+    } catch {
+      return current
+    }
+  },
+
   save(settings: PlatformSettings): PlatformSettings {
     cachedSettings = { ...DEFAULTS, ...settings }
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cachedSettings))
     } catch {
       // Armazenamento indisponível — alterações válidas apenas em memória.
+    }
+    if (isSupabaseActive()) {
+      const sb = tryGetSupabaseClient()
+      if (sb) {
+        void sb.from('platform_settings').upsert({ id: 'default', data: cachedSettings }, { onConflict: 'id' })
+      }
     }
     applyBrandingToDocument(cachedSettings)
     listeners.forEach((listener) => listener())

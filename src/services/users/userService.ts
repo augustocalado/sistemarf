@@ -1,5 +1,7 @@
-import { DEMO_TODAY } from '@/config/app'
+import { getReferenceDate } from '@/config/app'
+import { isSupabaseActive } from '@/config/env'
 import { can } from '@/config/permissions'
+import { getSupabaseClient } from '@/lib/supabase'
 import { repositories } from '@/repositories'
 import type { UserQuery } from '@/repositories'
 import type { EntityStatus, PaginatedResult, Session, User } from '@/types'
@@ -34,7 +36,7 @@ async function enrichUsers(users: User[]): Promise<UserView[]> {
 }
 
 function addDaysDate(days: number): string {
-  const d = new Date(DEMO_TODAY)
+  const d = getReferenceDate()
   d.setDate(d.getDate() + days)
   return d.toISOString()
 }
@@ -169,6 +171,20 @@ export const userService = {
     }
     const target = await repositories.users.getById(id)
     if (!target) throw new Error('Usuário não encontrado.')
+    if (isSupabaseActive()) {
+      const { error } = await getSupabaseClient().auth.resetPasswordForEmail(target.email)
+      if (error) {
+        throw new Error(`Não foi possível disparar o e-mail de redefinição via Supabase Auth: ${error.message}`)
+      }
+      await auditService.log(
+        actor,
+        'user.password_reset',
+        'users',
+        `Enviou link de redefinição de senha para ${target.name} (${target.email})`,
+        id,
+      )
+      return
+    }
     await repositories.users.update(id, { password: sanitizedPassword })
     await auditService.log(
       actor,

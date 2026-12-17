@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
 import { cn } from '@/utils/cn'
 import { initials } from '@/utils/format'
+import { resolveMediaUrl } from '@/services/storage/storageService'
 import { FALLBACK_PROPERTY_IMAGE } from '@/utils/images'
 import { Skeleton } from './Feedback'
 
@@ -109,7 +110,7 @@ export function Avatar({
   if (src) {
     return (
       <img
-        src={src}
+        src={resolveMediaUrl(src)}
         alt={name}
         className={cn('inline-block shrink-0 rounded-full object-cover ring-2 ring-white', sizeClass, className)}
       />
@@ -188,7 +189,8 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
 
 export function SmartImage({ src, alt, className }: { src: string | undefined; alt: string; className?: string }) {
   const [failed, setFailed] = useState(false)
-  const finalSrc = !src || failed ? FALLBACK_PROPERTY_IMAGE : src
+  const resolved = src ? resolveMediaUrl(src) : ''
+  const finalSrc = !resolved || failed ? FALLBACK_PROPERTY_IMAGE : resolved
   return (
     <img
       src={finalSrc}

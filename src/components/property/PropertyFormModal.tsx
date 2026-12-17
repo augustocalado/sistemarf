@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { ImagePlus, Link2, Lock as LockIcon, Save, Star, Trash2 } from 'lucide-react'
+import { FileUp, ImagePlus, Link2, Lock as LockIcon, Save, Star, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input, Select, Textarea } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
@@ -18,7 +18,8 @@ import { subscriptionService } from '@/services/subscriptions/subscriptionServic
 import type { Property, PropertyPurpose, PropertyStatus, PropertyType } from '@/types'
 import { parseNumberInput } from '@/utils/format'
 import { uid } from '@/utils/id'
-import { compressImageFile, formatFileSize } from '@/utils/images'
+import { storageService } from '@/services/storage/storageService'
+import { formatFileSize } from '@/utils/images'
 
 const FALLBACK_MAX_PHOTOS = 3
 
@@ -148,8 +149,11 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
   // Endereço e proprietário só são exibidos/editáveis por quem cadastrou o imóvel.
   const canEditPrivate = !property || property.createdByUserId === session?.userId
   const photoInputRef = useRef<HTMLInputElement | null>(null)
+  const pdfInputRef = useRef<HTMLInputElement | null>(null)
   const [photos, setPhotos] = useState<PhotoItem[]>([])
   const [compressingPhotos, setCompressingPhotos] = useState(false)
+  const [uploadingPdf, setUploadingPdf] = useState(false)
+  const r2Enabled = storageService.isCloudflareEnabled()
 
   const { data: options, loading: loadingOptions } = useQuery(
     () =>
@@ -179,6 +183,7 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
     handleSubmit,
     reset,
     watch,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -219,10 +224,13 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
       let totalCompressed = 0
       for (const file of candidates) {
         try {
-          const res = await compressImageFile(file)
+          const res = await storageService.uploadImage(file, {
+            folder: 'properties',
+            ownerId: session?.userId,
+          })
           totalOriginal += res.originalBytes
           totalCompressed += res.compressedBytes
-          added.push({ id: uid('img'), url: res.dataUrl, compressedBytes: res.compressedBytes })
+          added.push({ id: uid('img'), url: res.url, compressedBytes: res.compressedBytes })
         } catch (err) {
           toast.error(err instanceof Error ? err.message : `Não foi possível processar "${file.name}".`)
         }
@@ -230,7 +238,7 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
       if (added.length > 0) {
         setPhotos((prev) => [...prev, ...added])
         toast.success(
-          `${added.length} foto(s) comprimida(s): ${formatFileSize(totalOriginal)} → ${formatFileSize(totalCompressed)}.`,
+          `${added.length} foto(s) ${r2Enabled ? 'enviada(s) ao Cloudflare R2' : 'comprimida(s)'}: ${formatFileSize(totalOriginal)} → ${formatFileSize(totalCompressed)}.`,
           'Upload otimizado',
         )
       }
@@ -248,8 +256,26 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
     })
   }
 
+  const handlePdfUpload = async (file: File | undefined) => {
+    if (!file) return
+    setUploadingPdf(true)
+    try {
+      const uploaded = await storageService.uploadPdf(file, { ownerId: session?.userId })
+      setValue('pdfUrl', uploaded.url, { shouldDirty: true, shouldValidate: true })
+      toast.success(`PDF enviado ao Cloudflare R2 (${formatFileSize(uploaded.bytes)}).`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível enviar o PDF.')
+    } finally {
+      setUploadingPdf(false)
+    }
+  }
+
   const removePhoto = (id: string) => {
-    setPhotos((prev) => prev.filter((p) => p.id !== id))
+    setPhotos((prev) => {
+      const target = prev.find((p) => p.id === id)
+      if (target) void storageService.deleteFile(target.url)
+      return prev.filter((p) => p.id !== id)
+    })
   }
 
   const companyOptions = useMemo(() => (options?.companies ?? []).map((c) => ({ value: c.id, label: c.name })), [options])
@@ -417,15 +443,45 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
             <h4 className="section-title mb-3">Descrição e mídia</h4>
             <div className="grid gap-4">
               <Textarea label="Descrição do imóvel" required placeholder="Destaque os principais diferenciais do imóvel, localização e condições." error={errors.description?.message} {...register('description')} />
-              <Input
-                label="Link do PDF / Tabela (URL)"
-                type="url"
-                leftIcon={<Link2 className="h-4 w-4" />}
-                placeholder="https://drive.google.com/... ou https://construtora.com.br/tabela.pdf"
-                hint="Opcional: cadastre o link do PDF para abrir externamente sem carregar arquivos no servidor."
-                error={errors.pdfUrl?.message}
-                {...register('pdfUrl')}
-              />
+              <div>
+                <Input
+                  label="Link do PDF / Tabela (URL)"
+                  type="url"
+                  leftIcon={<Link2 className="h-4 w-4" />}
+                  placeholder="https://drive.google.com/... ou https://construtora.com.br/tabela.pdf"
+                  hint={
+                    r2Enabled
+                      ? 'Informe um link externo ou envie o PDF diretamente para o Cloudflare R2 abaixo.'
+                      : 'Opcional: cadastre o link externo do PDF (ou ative o Cloudflare R2 para enviar arquivos).'
+                  }
+                  error={errors.pdfUrl?.message}
+                  {...register('pdfUrl')}
+                />
+                {r2Enabled && (
+                  <div className="mt-2 flex items-center gap-2">
+                    <input
+                      ref={pdfInputRef}
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        void handlePdfUpload(e.target.files?.[0])
+                        e.target.value = ''
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      loading={uploadingPdf}
+                      leftIcon={<FileUp className="h-4 w-4" />}
+                      onClick={() => pdfInputRef.current?.click()}
+                    >
+                      Enviar PDF para Cloudflare R2
+                    </Button>
+                  </div>
+                )}
+              </div>
               <div>
                 <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                   <label className="field-label mb-0">

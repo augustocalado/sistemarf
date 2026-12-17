@@ -5,6 +5,8 @@ import { PublicBannerSlot } from '@/components/public/PublicBannerSlot'
 import { Button } from '@/components/ui/Button'
 import { Input, Select, Textarea } from '@/components/ui/Field'
 import { APP_NAME, APP_SLOGAN } from '@/config/app'
+import { isSupabaseActive } from '@/config/env'
+import { tryGetSupabaseClient } from '@/lib/supabase'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
 import { bannerService } from '@/services/banners/bannerService'
@@ -63,7 +65,7 @@ export function PublicContactPage() {
 
   const subjectLabel = SUBJECT_OPTIONS.find((o) => o.value === subject)?.label ?? subject
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (name.trim().length < 2) {
       toast.warning('Informe seu nome completo.')
@@ -94,12 +96,30 @@ export function PublicContactPage() {
         message: message.trim(),
         createdAt: new Date().toISOString(),
       }
-      try {
-        const raw = window.localStorage.getItem(CONTACTS_STORAGE_KEY)
-        const existing = raw ? (JSON.parse(raw) as SubmittedContact[]) : []
-        window.localStorage.setItem(CONTACTS_STORAGE_KEY, JSON.stringify([entry, ...existing].slice(0, 50)))
-      } catch {
-        // Ignora erro de quota caso localStorage esteja indisponível
+      if (isSupabaseActive()) {
+        const sb = tryGetSupabaseClient()
+        if (sb) {
+          const { error } = await sb.from('contact_messages').insert({
+            protocol: entry.protocol,
+            name: entry.name,
+            email: entry.email,
+            phone: entry.phone,
+            city_state: entry.cityState,
+            subject: entry.subject,
+            message: entry.message,
+          })
+          if (error) {
+            throw new Error(error.message || 'Não foi possível enviar a mensagem.')
+          }
+        }
+      } else {
+        try {
+          const raw = window.localStorage.getItem(CONTACTS_STORAGE_KEY)
+          const existing = raw ? (JSON.parse(raw) as SubmittedContact[]) : []
+          window.localStorage.setItem(CONTACTS_STORAGE_KEY, JSON.stringify([entry, ...existing].slice(0, 50)))
+        } catch {
+          // Ignora erro de quota caso localStorage esteja indisponível
+        }
       }
       setSubmitted(entry)
       toast.success('Mensagem enviada com sucesso! Nossa equipe responderá em breve.')
@@ -108,6 +128,8 @@ export function PublicContactPage() {
       setPhone('')
       setCityState('')
       setMessage('')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível enviar a mensagem.')
     } finally {
       setSubmitting(false)
     }

@@ -1,3 +1,4 @@
+import { env } from '@/config/env'
 import type { Role } from '@/types'
 
 export const APP_NAME = 'Portal Litorâneo'
@@ -82,8 +83,12 @@ export const BILLING_CYCLE_LABELS: Record<string, string> = {
   yearly: 'Anual',
 }
 
-/** Período de demonstração. Em produção deve ser calculado a partir de new Date(). */
+/** Período de demonstração. Em produção usa a data atual via `getReferenceDate()`. */
 export const DEMO_TODAY = new Date('2026-12-16T12:00:00')
+
+export function getReferenceDate(): Date {
+  return env.isDemo ? new Date(DEMO_TODAY) : new Date()
+}
 
 export interface ImportColumnDef {
   key: string

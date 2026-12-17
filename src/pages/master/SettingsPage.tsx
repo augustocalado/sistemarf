@@ -18,7 +18,8 @@ import {
   type PlatformSettings,
 } from '@/services/settings/settingsService'
 import { parseNumberInput } from '@/utils/format'
-import { compressImageFile, formatFileSize } from '@/utils/images'
+import { storageService } from '@/services/storage/storageService'
+import { formatFileSize } from '@/utils/images'
 
 const schema = z.object({
   platformName: z.string().trim().min(2, 'Informe o nome da plataforma'),
@@ -103,17 +104,19 @@ export function SettingsPage() {
     else setUploadingPwa(true)
 
     try {
-      const compressed = await compressImageFile(file, {
+      const uploaded = await storageService.uploadImage(file, {
+        folder: 'branding',
         maxDimension: kind === 'logo' ? 1200 : 512,
-        maxBytes: kind === 'logo' ? 120_000 : 90_000,
+        maxBytes: kind === 'logo' ? (storageService.isCloudflareEnabled() ? 250_000 : 120_000) : 90_000,
+        ownerId: session?.userId,
       })
       if (kind === 'logo') {
-        setValue('logoUrl', compressed.dataUrl, { shouldDirty: true })
+        setValue('logoUrl', uploaded.url, { shouldDirty: true })
       } else {
-        setValue('pwaIconUrl', compressed.dataUrl, { shouldDirty: true })
+        setValue('pwaIconUrl', uploaded.url, { shouldDirty: true })
       }
       toast.success(
-        `${kind === 'logo' ? 'Logotipo' : 'Ícone do PWA'} carregado e otimizado (${formatFileSize(compressed.compressedBytes)}). Clique em "Salvar configurações" para aplicar.`,
+        `${kind === 'logo' ? 'Logotipo' : 'Ícone do PWA'} ${uploaded.provider === 'cloudflare_r2' ? 'enviado ao Cloudflare R2' : 'carregado e otimizado'} (${formatFileSize(uploaded.compressedBytes)}). Clique em "Salvar configurações" para aplicar.`,
       )
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Não foi possível processar a imagem.')

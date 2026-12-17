@@ -28,6 +28,9 @@ export const FALLBACK_AVATAR_IMAGE = `data:image/svg+xml;utf8,${encodeURICompone
 
 export interface CompressedImageResult {
   dataUrl: string
+  blob: Blob
+  mimeType: 'image/webp' | 'image/jpeg'
+  extension: 'webp' | 'jpg'
   originalBytes: number
   compressedBytes: number
   width: number
@@ -36,6 +39,18 @@ export interface CompressedImageResult {
 
 const DEFAULT_MAX_DIMENSION = 1080
 const TARGET_MAX_BYTES = 130 * 1024
+
+function dataUrlToBlob(dataUrl: string): Blob {
+  const [header, base64 = ''] = dataUrl.split(',')
+  const mimeMatch = /data:([^;]+);base64/.exec(header ?? '')
+  const mime = mimeMatch?.[1] ?? 'image/jpeg'
+  const binary = atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return new Blob([bytes], { type: mime })
+}
 
 function estimateDataUrlBytes(dataUrl: string): number {
   const commaIdx = dataUrl.indexOf(',')
@@ -110,10 +125,16 @@ export async function compressImageFile(
       bytes = estimateDataUrlBytes(attempt.dataUrl)
     }
 
+    const blob = dataUrlToBlob(attempt.dataUrl)
+    const isWebp = attempt.dataUrl.startsWith('data:image/webp')
+
     return {
       dataUrl: attempt.dataUrl,
+      blob,
+      mimeType: isWebp ? 'image/webp' : 'image/jpeg',
+      extension: isWebp ? 'webp' : 'jpg',
       originalBytes: file.size,
-      compressedBytes: bytes,
+      compressedBytes: blob.size || bytes,
       width: attempt.width,
       height: attempt.height,
     }

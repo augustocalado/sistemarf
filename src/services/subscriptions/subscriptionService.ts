@@ -1,4 +1,4 @@
-import { DEMO_TODAY } from '@/config/app'
+import { getReferenceDate } from '@/config/app'
 import { can } from '@/config/permissions'
 import { repositories } from '@/repositories'
 import type { PaymentQuery, PlanQuery, SubscriptionQuery } from '@/repositories'
@@ -66,7 +66,7 @@ async function enrichSubscriptions(subs: Subscription[]): Promise<SubscriptionVi
 }
 
 function addDays(days: number): string {
-  const d = new Date(DEMO_TODAY)
+  const d = getReferenceDate()
   d.setDate(d.getDate() + days)
   return d.toISOString()
 }

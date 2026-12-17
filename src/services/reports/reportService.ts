@@ -1,6 +1,6 @@
 import { addDays, format, isAfter, isBefore, isEqual, subDays } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { DEMO_TODAY } from '@/config/app'
+import { getReferenceDate } from '@/config/app'
 import { repositories } from '@/repositories'
 import type {
   BrokerMetrics,
@@ -26,7 +26,7 @@ function inRange(iso: string, from: Date, to: Date): boolean {
 }
 
 function daysAgo(days: number): Date {
-  return subDays(DEMO_TODAY, days)
+  return subDays(getReferenceDate(), days)
 }
 
 function startOfDay(date: Date): Date {
@@ -79,10 +79,11 @@ export const reportService = {
     const users = usersPage.data
     const monthStart = startOfDay(daysAgo(30))
 
+    const today = getReferenceDate()
     const revenueByMonth: MasterMetrics['revenueByMonth'] = []
     const metas = [1200, 1300, 1400, 1500, 2100, 2400]
     for (let i = 5; i >= 0; i--) {
-      const ref = new Date(DEMO_TODAY.getFullYear(), DEMO_TODAY.getMonth() - i, 1)
+      const ref = new Date(today.getFullYear(), today.getMonth() - i, 1)
       const from = startOfDay(new Date(ref.getFullYear(), ref.getMonth(), 1))
       const to = endOfDay(new Date(ref.getFullYear(), ref.getMonth() + 1, 0))
       revenueByMonth.push({
@@ -109,7 +110,7 @@ export const reportService = {
       activeSubscriptions: subs.filter((s) => s.status === 'active').length,
       overdueSubscriptions: subs.filter((s) => s.status === 'past_due').length,
       monthlyRevenue: Math.round(mrrOf(subs)),
-      newUsersLast30Days: users.filter((u) => inRange(u.createdAt, monthStart, DEMO_TODAY)).length,
+      newUsersLast30Days: users.filter((u) => inRange(u.createdAt, monthStart, today)).length,
       recentProperties: recentProperties.data,
       revenueByMonth,
       brokerageGrowth: [
@@ -173,7 +174,7 @@ export const reportService = {
   async getReportSummary(period: ReportPeriod): Promise<ReportSummary> {
     const days = period === '30d' ? 30 : period === '90d' ? 90 : 365
     const from = startOfDay(daysAgo(days))
-    const to = endOfDay(DEMO_TODAY)
+    const to = endOfDay(getReferenceDate())
     const [usersPage, properties, subs, payments, companies] = await Promise.all([
       repositories.users.list({ pageSize: 1000 }),
       repositories.properties.listAll(),

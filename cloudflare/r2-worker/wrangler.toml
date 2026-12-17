@@ -1,0 +1,28 @@
+name = "sistemafr-r2-media"
+main = "src/index.ts"
+compatibility_date = "2026-04-01"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+
+# Binding do bucket R2 (crie com: npx wrangler r2 bucket create sistemafr-media)
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "sistemafr-media"
+
+[vars]
+# Domínios autorizados no CORS (separados por vírgula). Em produção inclua seu domínio Vercel/customizado.
+ALLOWED_ORIGINS = "http://localhost:5173,https://portallitoraneo.vercel.app"
+
+# Opcional: URL pública do bucket R2 ou domínio CDN (ex.: https://cdn.portallitoraneo.com.br)
+# Se ficar vazio, o próprio Worker serve os arquivos em GET /files/<key>.
+PUBLIC_BASE_URL = ""
+
+# URL do seu projeto Supabase (ex.: https://xxxxxxxxxxxx.supabase.co)
+SUPABASE_URL = "https://fnvuogpmeibmajvdbgdw.supabase.co"
+
+# Configure a chave anon do Supabase como secret no Wrangler:
+#   npx wrangler secret put SUPABASE_ANON_KEY

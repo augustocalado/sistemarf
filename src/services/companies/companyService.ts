@@ -1,4 +1,4 @@
-import { DEMO_TODAY } from '@/config/app'
+import { getReferenceDate } from '@/config/app'
 import { can, canManageCompany } from '@/config/permissions'
 import { repositories } from '@/repositories'
 import type { CompanyQuery } from '@/repositories'
@@ -62,7 +62,7 @@ async function enrichCompanies(companies: Company[]): Promise<CompanyView[]> {
 }
 
 function addDaysDate(days: number): string {
-  const d = new Date(DEMO_TODAY)
+  const d = getReferenceDate()
   d.setDate(d.getDate() + days)
   return d.toISOString()
 }

@@ -22,7 +22,8 @@ import {
 import { settingsService, type BannerPackageSetting } from '@/services/settings/settingsService'
 import type { BannerSlot, PromotionalBanner } from '@/types'
 import { formatCurrency, formatDate, parseNumberInput } from '@/utils/format'
-import { compressImageFile, formatFileSize } from '@/utils/images'
+import { storageService } from '@/services/storage/storageService'
+import { formatFileSize } from '@/utils/images'
 
 const STATUS_BADGE: Record<BannerRuntimeStatus, { label: string; tone: BadgeTone }> = {
   no_ar: { label: 'No ar', tone: 'green' },
@@ -172,9 +173,16 @@ export function BannersPage() {
     if (!file) return
     setUploadingImage(true)
     try {
-      const res = await compressImageFile(file, { maxDimension: 1280, maxBytes: 110_000 })
-      setForm((prev) => ({ ...prev, imageUrl: res.dataUrl }))
-      toast.success(`Banner carregado e comprimido (${formatFileSize(res.compressedBytes)}).`)
+      const res = await storageService.uploadImage(file, {
+        folder: 'banners',
+        maxDimension: 1280,
+        maxBytes: storageService.isCloudflareEnabled() ? 300_000 : 110_000,
+        ownerId: session?.userId,
+      })
+      setForm((prev) => ({ ...prev, imageUrl: res.url }))
+      toast.success(
+        `Banner ${res.provider === 'cloudflare_r2' ? 'enviado ao Cloudflare R2' : 'carregado e comprimido'} (${formatFileSize(res.compressedBytes)}).`,
+      )
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Não foi possível processar a imagem do banner.')
     } finally {

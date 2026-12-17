@@ -1,6 +1,6 @@
 import { differenceInCalendarDays, format, parseISO } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
-import { DEMO_TODAY } from '@/config/app'
+import { getReferenceDate } from '@/config/app'
 
 const currency = new Intl.NumberFormat('pt-BR', {
   style: 'currency',
@@ -58,19 +58,19 @@ export function formatMonthYear(iso: string): string {
   }
 }
 
-/** Dias relativos ao "hoje" da demonstração */
+/** Dias relativos à data de referência (hoje em produção ou data da demonstração) */
 export function daysUntil(iso: string): number {
   try {
-    return differenceInCalendarDays(parseISO(iso), DEMO_TODAY)
+    return differenceInCalendarDays(parseISO(iso), getReferenceDate())
   } catch {
     return 0
   }
 }
 
-/** Dias decorridos desde a data informada até o "hoje" da demonstração */
+/** Dias decorridos desde a data informada até a data de referência */
 export function daysSince(iso: string): number {
   try {
-    return Math.max(0, differenceInCalendarDays(DEMO_TODAY, parseISO(iso)))
+    return Math.max(0, differenceInCalendarDays(getReferenceDate(), parseISO(iso)))
   } catch {
     return 0
   }
@@ -79,7 +79,7 @@ export function daysSince(iso: string): number {
 export function formatRelative(iso: string | undefined | null): string {
   if (!iso) return '—'
   try {
-    const diff = differenceInCalendarDays(DEMO_TODAY, parseISO(iso))
+    const diff = differenceInCalendarDays(getReferenceDate(), parseISO(iso))
     if (diff <= 0) return 'hoje'
     if (diff === 1) return 'ontem'
     if (diff < 30) return `há ${diff} dias`
