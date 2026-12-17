@@ -10,6 +10,14 @@ export interface CoastalRegionItem {
   cities: string
 }
 
+export interface BannerPackageSetting {
+  id: string
+  days: number
+  label: string
+  price: number
+  active: boolean
+}
+
 export interface PlatformSettings {
   platformName: string
   slogan: string
@@ -26,6 +34,7 @@ export interface PlatformSettings {
   aboutCoverageTitle: string
   aboutCoverageDescription: string
   coastalRegions: CoastalRegionItem[]
+  bannerPackages: BannerPackageSetting[]
   defaultTrialDays: number
   allowPublicSignup: boolean
   maintenanceMode: boolean
@@ -85,6 +94,12 @@ const DEFAULTS: PlatformSettings = {
   aboutCoverageDescription:
     'Não importa em qual município costeiro você atua ou procura um imóvel: nossa vitrine permite cadastrar empreendimentos, casas, apartamentos e terrenos em toda a faixa litorânea do país, organizando automaticamente cidades e bairros para os buscadores e clientes.',
   coastalRegions: DEFAULT_COASTAL_REGIONS,
+  bannerPackages: [
+    { id: 'pkg_15', days: 15, label: '15 dias', price: 0, active: true },
+    { id: 'pkg_30', days: 30, label: '30 dias', price: 0, active: true },
+    { id: 'pkg_60', days: 60, label: '60 dias', price: 0, active: true },
+    { id: 'pkg_90', days: 90, label: '90 dias', price: 0, active: true },
+  ],
   defaultTrialDays: 14,
   allowPublicSignup: true,
   maintenanceMode: false,
@@ -99,17 +114,36 @@ let manifestBlobUrl: string | null = null
 const listeners = new Set<() => void>()
 
 function loadSettingsFromStorage(): PlatformSettings {
-  if (typeof window === 'undefined') return { ...DEFAULTS, coastalRegions: structuredClone(DEFAULT_COASTAL_REGIONS) }
+  if (typeof window === 'undefined') {
+    return {
+      ...DEFAULTS,
+      coastalRegions: structuredClone(DEFAULT_COASTAL_REGIONS),
+      bannerPackages: structuredClone(DEFAULTS.bannerPackages),
+    }
+  }
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return { ...DEFAULTS, coastalRegions: structuredClone(DEFAULT_COASTAL_REGIONS) }
+    if (!raw) {
+      return {
+        ...DEFAULTS,
+        coastalRegions: structuredClone(DEFAULT_COASTAL_REGIONS),
+        bannerPackages: structuredClone(DEFAULTS.bannerPackages),
+      }
+    }
     const parsed = JSON.parse(raw) as Partial<PlatformSettings>
     const regions = Array.isArray(parsed.coastalRegions) && parsed.coastalRegions.length > 0
       ? parsed.coastalRegions
       : structuredClone(DEFAULT_COASTAL_REGIONS)
-    return { ...DEFAULTS, ...parsed, coastalRegions: regions }
+    const bannerPackages = Array.isArray(parsed.bannerPackages) && parsed.bannerPackages.length > 0
+      ? parsed.bannerPackages
+      : structuredClone(DEFAULTS.bannerPackages)
+    return { ...DEFAULTS, ...parsed, coastalRegions: regions, bannerPackages }
   } catch {
-    return { ...DEFAULTS, coastalRegions: structuredClone(DEFAULT_COASTAL_REGIONS) }
+    return {
+      ...DEFAULTS,
+      coastalRegions: structuredClone(DEFAULT_COASTAL_REGIONS),
+      bannerPackages: structuredClone(DEFAULTS.bannerPackages),
+    }
   }
 }
 

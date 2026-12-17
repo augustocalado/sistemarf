@@ -2,6 +2,7 @@ import { can } from '@/config/permissions'
 import { repositories } from '@/repositories'
 import { auditService } from '@/services/audit/auditService'
 import { normalizeExternalUrl } from '@/services/imports/pdfTableService'
+import { settingsService, type BannerPackageSetting } from '@/services/settings/settingsService'
 import type { BannerPageKey, BannerSlot, PromotionalBanner, Session } from '@/types'
 
 export const BANNER_PAGE_OPTIONS: { key: BannerPageKey; label: string }[] = [
@@ -39,12 +40,10 @@ export const BANNER_SLOT_LABELS: Record<BannerSlot, string> = {
   all_pages: 'Todas as páginas do portal (máxima exibição e receita)',
 }
 
-export const BANNER_PACKAGES = [
-  { days: 15, price: 199, label: '15 dias — R$ 199,00' },
-  { days: 30, price: 299, label: '30 dias — R$ 299,00' },
-  { days: 60, price: 549, label: '60 dias — R$ 549,00' },
-  { days: 90, price: 790, label: '90 dias — R$ 790,00' },
-]
+export function getConfiguredBannerPackages(): BannerPackageSetting[] {
+  const pkgs = settingsService.get().bannerPackages
+  return pkgs.filter((p) => p.active && p.days > 0)
+}
 
 export const DEFAULT_BANNER_ART_FALLBACK = '/logo-portal-litoraneo.jpg'
 
@@ -115,9 +114,12 @@ export const bannerService = {
     if (!can(actor.role, 'broker.banners') && !can(actor.role, 'company.banners') && !can(actor.role, 'master.banners')) {
       throw new Error('Sem permissão para solicitar banners.')
     }
-    const pkg = BANNER_PACKAGES.find((p) => p.days === input.durationDays) ?? BANNER_PACKAGES[1]
+    const activePackages = getConfiguredBannerPackages()
+    const matched = activePackages.find((p) => p.days === input.durationDays)
+    const days = matched?.days ?? Math.max(1, input.durationDays || 30)
+    const configuredPrice = matched && matched.price > 0 ? matched.price : undefined
     const startsAt = getLocalDateString(0)
-    const endsAt = getLocalDateString(pkg.days)
+    const endsAt = getLocalDateString(days)
 
     const created = await repositories.banners.create({
       title: input.title.trim(),
@@ -127,7 +129,7 @@ export const bannerService = {
       propertyId: input.propertyId || null,
       targetUrl: input.targetUrl?.trim() ? normalizeExternalUrl(input.targetUrl) : undefined,
       clientName: actor.name,
-      amountPaid: pkg.price,
+      amountPaid: configuredPrice,
       startsAt,
       endsAt,
       active: false,
@@ -142,7 +144,7 @@ export const bannerService = {
       actor,
       'banner.request',
       'banners',
-      `Solicitou banner "${created.title}" (${BANNER_SLOT_LABELS[created.slot]}) — ${pkg.days} dias`,
+      `Solicitou banner "${created.title}" (${BANNER_SLOT_LABELS[created.slot]}) — ${days} dias`,
       created.id,
     )
     return created

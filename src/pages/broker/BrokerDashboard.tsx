@@ -281,9 +281,8 @@ export function BrokerDashboard() {
         )}
       </section>
 
-      {/* Todos os imóveis cadastrados + buscas */}
-      <div className="grid gap-6 xl:grid-cols-[1fr_360px]">
-        <section>
+      {/* Todos os imóveis cadastrados (3 por linha no PC) */}
+      <section>
           <PageHeader
             title="Imóveis cadastrados no sistema"
             subtitle="Explore todos os imóveis da plataforma e baixe em Excel (.xlsx) com os dados e fotos anexadas."
@@ -353,7 +352,7 @@ export function BrokerDashboard() {
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="grid gap-5 sm:grid-cols-2">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {catalogResult?.data.map((property) => (
                   <PropertyCard
                     key={property.id}
@@ -384,8 +383,9 @@ export function BrokerDashboard() {
           )}
         </section>
 
-        <aside className="space-y-5">
-          <section className="card overflow-hidden">
+      {/* Buscas recentes + Atalhos rápidos lado a lado abaixo do catálogo */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <section className="card overflow-hidden">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <div>
                 <h2 className="section-title">Buscas recentes</h2>
@@ -478,7 +478,6 @@ export function BrokerDashboard() {
               Dica: use o atalho <kbd className="rounded border border-navy-200 bg-white px-1 font-semibold">Ctrl + K</kbd> para pesquisar imóveis, empreendimentos e páginas de qualquer lugar.
             </p>
           </section>
-        </aside>
       </div>
 
       <PropertyFormModal

@@ -152,7 +152,9 @@ export function SettingsPage() {
   }
 
   const onSubmit = handleSubmit(async (values) => {
+    const current = settingsService.get()
     const next: PlatformSettings = {
+      ...current,
       platformName: values.platformName.trim(),
       slogan: values.slogan.trim(),
       supportEmail: values.supportEmail.trim(),

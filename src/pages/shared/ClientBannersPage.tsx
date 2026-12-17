@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   Calendar,
@@ -21,7 +21,6 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
 import {
-  BANNER_PACKAGES,
   BANNER_SLOT_LABELS,
   bannerService,
   getBannerStatus,
@@ -45,10 +44,17 @@ export function ClientBannersPage() {
   const { session } = useAuth()
   const { toast } = useToast()
   const fileInputRef = useRef<HTMLInputElement | null>(null)
-  const settings = settingsService.get()
+  const [settings, setSettings] = useState(() => settingsService.get())
+
+  useEffect(() => settingsService.subscribe(() => setSettings(settingsService.get())), [])
+
+  const availablePackages = useMemo(() => {
+    const active = settings.bannerPackages.filter((p) => p.active && p.days > 0)
+    return active.length > 0 ? active : [{ id: 'pkg_30', days: 30, label: '30 dias', price: 0, active: true }]
+  }, [settings.bannerPackages])
 
   const [slot, setSlot] = useState<BannerSlot>('hero_bottom')
-  const [durationDays, setDurationDays] = useState<number>(30)
+  const [durationDays, setDurationDays] = useState<number>(() => availablePackages[0]?.days ?? 30)
   const [propertyId, setPropertyId] = useState('')
   const [title, setTitle] = useState('')
   const [subtitle, setSubtitle] = useState('')
@@ -80,7 +86,7 @@ export function ClientBannersPage() {
 
   const myProperties = useMemo(() => myPropsResult?.data ?? [], [myPropsResult?.data])
   const propertyMap = useMemo(() => new Map(myProperties.map((p) => [p.id, p])), [myProperties])
-  const selectedPackage = BANNER_PACKAGES.find((p) => p.days === durationDays) ?? BANNER_PACKAGES[1]
+  const selectedPackage = availablePackages.find((p) => p.days === durationDays) ?? availablePackages[0]
 
   if (error) return <ErrorState message={error} onRetry={reload} />
 
@@ -116,7 +122,7 @@ export function ClientBannersPage() {
           `Sou ${session?.name ?? banner.clientName} e fiz uma solicitação de banner:`,
           `• Título: ${banner.title}`,
           `• Local escolhido: ${locationLabel}`,
-          `• Valor do pacote: ${banner.amountPaid ? formatCurrency(banner.amountPaid) : formatCurrency(selectedPackage.price)}`,
+          banner.amountPaid ? `• Valor informado: ${formatCurrency(banner.amountPaid)}` : '• Valor: a combinar com o Admin',
           banner.needsDesign ? '• Preciso que a equipe crie a arte do banner para mim.' : '• Já enviei a arte do banner.',
           'Segue o contato/comprovante para ativação no portal.',
         ].join('\n')
@@ -124,7 +130,7 @@ export function ClientBannersPage() {
           `Olá, equipe ${settings.platformName}!`,
           `Sou ${session?.name ?? 'parceiro'} e gostaria de solicitar a criação de um banner patrocinado.`,
           `• Espaço de interesse: ${locationLabel}`,
-          `• Pacote: ${selectedPackage.label}`,
+          `• Período: ${selectedPackage.label}`,
           'Não sei criar a arte e gostaria de falar com vocês para produzirmos o banner.',
         ].join('\n')
     openWhatsApp(message)
@@ -148,7 +154,7 @@ export function ClientBannersPage() {
           slot,
           propertyId: propertyId || null,
           targetUrl,
-          durationDays,
+          durationDays: selectedPackage.days,
           needsDesign,
           designNotes,
         },
@@ -242,9 +248,12 @@ export function ClientBannersPage() {
             />
             <Select
               label="Período contratado *"
-              value={String(durationDays)}
+              value={String(selectedPackage.days)}
               onChange={(e) => setDurationDays(Number(e.target.value))}
-              options={BANNER_PACKAGES.map((p) => ({ value: String(p.days), label: p.label }))}
+              options={availablePackages.map((p) => ({
+                value: String(p.days),
+                label: p.price > 0 ? `${p.label} — ${formatCurrency(p.price)}` : `${p.label} — Valor definido pelo Admin`,
+              }))}
             />
           </div>
 
@@ -352,7 +361,13 @@ export function ClientBannersPage() {
             <div>
               <p className="text-[11px] font-bold text-slate-500 uppercase">Valor do espaço selecionado</p>
               <p className="font-display text-xl font-extrabold text-navy-900">
-                {formatCurrency(selectedPackage.price)} <span className="text-xs font-semibold text-slate-500">/ {selectedPackage.days} dias</span>
+                {selectedPackage.price > 0 ? (
+                  <>
+                    {formatCurrency(selectedPackage.price)} <span className="text-xs font-semibold text-slate-500">/ {selectedPackage.days} dias</span>
+                  </>
+                ) : (
+                  <span className="text-base">Definido pelo administrador ({selectedPackage.days} dias)</span>
+                )}
               </p>
             </div>
             <Button type="submit" variant="accent" size="lg" loading={saving} leftIcon={<Send className="h-4 w-4" />}>

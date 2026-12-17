@@ -4,12 +4,13 @@ import { Calendar, CheckCircle2, Clock, ExternalLink, House, ImagePlus, Megaphon
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button, buttonStyles } from '@/components/ui/Button'
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/Feedback'
-import { Input, Select } from '@/components/ui/Field'
+import { Checkbox, Input, Select } from '@/components/ui/Field'
 import { ConfirmDialog, Modal } from '@/components/ui/Modal'
 import { PageHeader, StatCard, Switch } from '@/components/ui/Misc'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
+import { auditService } from '@/services/audit/auditService'
 import { propertyService } from '@/services/properties/propertyService'
 import {
   BANNER_SLOT_LABELS,
@@ -18,6 +19,7 @@ import {
   getLocalDateString,
   type BannerRuntimeStatus,
 } from '@/services/banners/bannerService'
+import { settingsService, type BannerPackageSetting } from '@/services/settings/settingsService'
 import type { BannerSlot, PromotionalBanner } from '@/types'
 import { formatCurrency, formatDate, parseNumberInput } from '@/utils/format'
 import { compressImageFile, formatFileSize } from '@/utils/images'
@@ -92,6 +94,8 @@ export function BannersPage() {
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState<PromotionalBanner | null>(null)
   const [busy, setBusy] = useState(false)
+  const [pricingModalOpen, setPricingModalOpen] = useState(false)
+  const [pricingDraft, setPricingDraft] = useState<BannerPackageSetting[]>(() => settingsService.get().bannerPackages)
 
   const { data: banners, loading, error, reload } = useQuery(() => bannerService.listAll(), [])
   const { data: propertiesResult } = useQuery(() => propertyService.search({ pageSize: 300, sortBy: 'createdAt', sortDir: 'desc' }), [])
@@ -241,6 +245,35 @@ export function BannersPage() {
     }
   }
 
+  const openPricingModal = () => {
+    setPricingDraft(structuredClone(settingsService.get().bannerPackages))
+    setPricingModalOpen(true)
+  }
+
+  const handleSavePricing = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const clean = pricingDraft
+      .filter((item) => Number.isFinite(item.days) && item.days > 0)
+      .map((item) => ({
+        id: item.id,
+        days: Math.round(item.days),
+        label: item.label.trim() || `${Math.round(item.days)} dias`,
+        price: Math.max(0, Number(item.price) || 0),
+        active: item.active,
+      }))
+    if (clean.length === 0) {
+      toast.warning('Mantenha pelo menos uma opção de período para os banners.')
+      return
+    }
+    const current = settingsService.get()
+    settingsService.save({ ...current, bannerPackages: clean })
+    if (session) {
+      await auditService.log(session, 'settings.banner_pricing', 'banners', 'Atualizou a tabela de valores dos banners')
+    }
+    toast.success('Valores dos banners atualizados! Corretores e imobiliárias já veem os novos preços.')
+    setPricingModalOpen(false)
+  }
+
   const confirmDelete = async () => {
     if (!session || !deleting) return
     setBusy(true)
@@ -264,6 +297,9 @@ export function BannersPage() {
         subtitle="Cadastre banners pagos pelos clientes com período de veiculação programado e escolha os espaços estratégicos da página inicial."
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" leftIcon={<Wallet className="h-4 w-4" />} onClick={openPricingModal}>
+              Definir valores dos banners
+            </Button>
             <Link to="/" className={buttonStyles({ variant: 'outline' })}>
               <ExternalLink className="h-4 w-4" />
               Ver na Home
@@ -606,6 +642,102 @@ export function BannersPage() {
         message={`Tem certeza que deseja excluir o banner "${deleting?.title ?? ''}"? Ele sairá imediatamente da página inicial.`}
         confirmLabel="Excluir banner"
       />
+
+      <Modal
+        open={pricingModalOpen}
+        onClose={() => setPricingModalOpen(false)}
+        size="lg"
+        title="Definir valores dos banners"
+        description="Configure os valores por período exibidos na área de corretores e imobiliárias. Deixe R$ 0 para exibir como 'Sob consulta com o Admin'."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setPricingModalOpen(false)}>
+              Cancelar
+            </Button>
+            <Button type="submit" form="banner-pricing-form" variant="accent">
+              Salvar tabela de valores
+            </Button>
+          </>
+        }
+      >
+        <form id="banner-pricing-form" onSubmit={handleSavePricing} className="space-y-3">
+          {pricingDraft.map((item, idx) => (
+            <div key={item.id} className="rounded-2xl border border-line bg-surface/65 p-3.5 space-y-3">
+              <div className="grid gap-3 sm:grid-cols-12">
+                <div className="sm:col-span-3">
+                  <Input
+                    label="Duração (dias)"
+                    type="number"
+                    min={1}
+                    required
+                    value={String(item.days)}
+                    onChange={(e) => {
+                      const days = Number(e.target.value) || 0
+                      setPricingDraft((prev) => prev.map((p, i) => (i === idx ? { ...p, days } : p)))
+                    }}
+                  />
+                </div>
+                <div className="sm:col-span-5">
+                  <Input
+                    label="Título do pacote"
+                    required
+                    value={item.label}
+                    onChange={(e) => setPricingDraft((prev) => prev.map((p, i) => (i === idx ? { ...p, label: e.target.value } : p)))}
+                    placeholder="Ex.: 30 dias"
+                  />
+                </div>
+                <div className="sm:col-span-4">
+                  <Input
+                    label="Valor (R$) — 0 = sob consulta"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    value={String(item.price)}
+                    onChange={(e) => {
+                      const price = Number(e.target.value) || 0
+                      setPricingDraft((prev) => prev.map((p, i) => (i === idx ? { ...p, price } : p)))
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Checkbox
+                  id={`pkg-active-${item.id}`}
+                  label="Exibir este período para corretores e imobiliárias"
+                  checked={item.active}
+                  onChange={(e) => setPricingDraft((prev) => prev.map((p, i) => (i === idx ? { ...p, active: e.target.checked } : p)))}
+                />
+                {pricingDraft.length > 1 && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                    onClick={() => setPricingDraft((prev) => prev.filter((_, i) => i !== idx))}
+                  >
+                    Remover
+                  </Button>
+                )}
+              </div>
+            </div>
+          ))}
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            leftIcon={<Plus className="h-3.5 w-3.5" />}
+            onClick={() =>
+              setPricingDraft((prev) => [
+                ...prev,
+                { id: `pkg_${Date.now()}`, days: 30, label: 'Novo período', price: 0, active: true },
+              ])
+            }
+          >
+            Adicionar outro período
+          </Button>
+        </form>
+      </Modal>
     </div>
   )
 }
