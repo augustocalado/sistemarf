@@ -364,7 +364,7 @@ export interface AdminMessage {
   readBy: string[]
 }
 
-export type BannerSlot = 'hero_bottom' | 'between_sections' | 'mid_showcase'
+export type BannerSlot = 'hero_top' | 'hero_bottom' | 'between_sections' | 'mid_showcase'
 
 export interface PromotionalBanner {
   id: string

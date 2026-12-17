@@ -49,7 +49,7 @@ function emptyBannerForm(): BannerFormState {
     title: '',
     subtitle: '',
     imageUrl: '',
-    slot: 'hero_bottom',
+    slot: 'hero_top',
     propertyId: '',
     targetUrl: '',
     clientName: '',
@@ -147,7 +147,7 @@ export function BannersPage() {
     if (!file) return
     setUploadingImage(true)
     try {
-      const res = await compressImageFile(file, { maxDimension: 1440, maxBytes: 150_000 })
+      const res = await compressImageFile(file, { maxDimension: 1280, maxBytes: 110_000 })
       setForm((prev) => ({ ...prev, imageUrl: res.dataUrl }))
       toast.success(`Banner carregado e comprimido (${formatFileSize(res.compressedBytes)}).`)
     } catch (err) {
@@ -175,7 +175,7 @@ export function BannersPage() {
 
     setSaving(true)
     try {
-      await bannerService.save(
+      const saved = await bannerService.save(
         {
           title: form.title,
           subtitle: form.subtitle,
@@ -193,7 +193,16 @@ export function BannersPage() {
         session,
         editing?.id,
       )
-      toast.success(editing ? 'Banner atualizado com sucesso.' : 'Banner publicado nos espaços da Home.')
+      const status = getBannerStatus(saved)
+      if (status === 'no_ar') {
+        toast.success(editing ? 'Banner atualizado e ativo na Home.' : 'Banner publicado e já no ar na Home!')
+      } else {
+        toast.warning(
+          editing
+            ? 'Banner atualizado, porém não está em exibição agora (verifique datas/ativo).'
+            : 'Banner salvo como agendado/pausado — ajuste as datas ou ative para exibir na Home.',
+        )
+      }
       setModalOpen(false)
       reload()
     } catch (err) {

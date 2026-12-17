@@ -5,7 +5,8 @@ import { normalizeExternalUrl } from '@/services/imports/pdfTableService'
 import type { BannerSlot, PromotionalBanner, Session } from '@/types'
 
 export const BANNER_SLOT_LABELS: Record<BannerSlot, string> = {
-  hero_bottom: 'Destaque Topo (logo abaixo da busca)',
+  hero_top: 'Topo da Home (visível logo ao abrir o site)',
+  hero_bottom: 'Destaque logo abaixo do banner principal/busca',
   between_sections: 'Entre Imóveis e Lançamentos',
   mid_showcase: 'Entre Parceiros e Cidades/Bairros',
 }

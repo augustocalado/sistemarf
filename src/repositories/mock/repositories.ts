@@ -55,7 +55,7 @@ import type {
   UserQuery,
   UserRepository,
 } from '../interfaces'
-import { delay, getDb, mutateDb } from './db'
+import { delay, getDb, mutateDb, saveDedicatedBannersOrThrow } from './db'
 
 /* ------------------------------------------------------------------ */
 /* Helpers                                                             */
@@ -987,25 +987,40 @@ export class MockBannerRepository implements BannerRepository {
 
   async create(entry: Omit<PromotionalBanner, 'id' | 'createdAt'>): Promise<PromotionalBanner> {
     await delay(80)
+    const previous = [...(getDb().banners ?? [])]
     return mutateDb((db) => {
       const created: PromotionalBanner = {
         ...entry,
         id: uid('bnr'),
         createdAt: nowIso(),
       }
-      db.banners = [created, ...(db.banners ?? [])]
+      const next = [created, ...(db.banners ?? [])]
+      try {
+        saveDedicatedBannersOrThrow(next)
+      } catch (err) {
+        db.banners = previous
+        throw err
+      }
+      db.banners = next
       return created
     })
   }
 
   async update(id: string, data: Partial<PromotionalBanner>): Promise<PromotionalBanner> {
     await delay(80)
+    const previous = [...(getDb().banners ?? [])]
     return mutateDb((db) => {
-      const banners = db.banners ?? []
+      const banners = [...(db.banners ?? [])]
       const idx = banners.findIndex((b) => b.id === id)
       if (idx < 0) throw notFound('Banner', id)
       const updated = { ...banners[idx], ...data, id }
       banners[idx] = updated
+      try {
+        saveDedicatedBannersOrThrow(banners)
+      } catch (err) {
+        db.banners = previous
+        throw err
+      }
       db.banners = banners
       return updated
     })
@@ -1013,8 +1028,16 @@ export class MockBannerRepository implements BannerRepository {
 
   async remove(id: string): Promise<void> {
     await delay(60)
+    const previous = [...(getDb().banners ?? [])]
     mutateDb((db) => {
-      db.banners = (db.banners ?? []).filter((b) => b.id !== id)
+      const next = (db.banners ?? []).filter((b) => b.id !== id)
+      try {
+        saveDedicatedBannersOrThrow(next)
+      } catch (err) {
+        db.banners = previous
+        throw err
+      }
+      db.banners = next
     })
   }
 }

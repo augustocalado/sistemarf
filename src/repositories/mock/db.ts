@@ -69,6 +69,7 @@ export interface Database {
 }
 
 const STORAGE_KEY = `${env.storagePrefix}:db:v1`
+const BANNERS_STORAGE_KEY = 'portallitoraneo:banners:v1'
 const SCHEMA_VERSION = 8
 
 function createSeedDatabase(): Database {
@@ -111,6 +112,18 @@ function hasStorage(): boolean {
   }
 }
 
+function loadDedicatedBanners(): PromotionalBanner[] | null {
+  if (!hasStorage()) return null
+  try {
+    const raw = window.localStorage.getItem(BANNERS_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? (parsed as PromotionalBanner[]) : null
+  } catch {
+    return null
+  }
+}
+
 function loadFromStorage(): Database | null {
   if (!hasStorage()) return null
   try {
@@ -124,8 +137,33 @@ function loadFromStorage(): Database | null {
   }
 }
 
+function loadInitialDatabase(): Database {
+  const db = loadFromStorage() ?? createSeedDatabase()
+  const dedicatedBanners = loadDedicatedBanners()
+  if (dedicatedBanners) {
+    db.banners = dedicatedBanners
+  }
+  return db
+}
+
+export function saveDedicatedBannersOrThrow(banners: PromotionalBanner[]): void {
+  if (!hasStorage()) return
+  try {
+    window.localStorage.setItem(BANNERS_STORAGE_KEY, JSON.stringify(banners))
+  } catch {
+    throw new Error(
+      'Não foi possível salvar a imagem do banner no navegador (limite de armazenamento atingido). Tente usar uma imagem mais leve.',
+    )
+  }
+}
+
 function persist(db: Database): void {
   if (!hasStorage()) return
+  try {
+    window.localStorage.setItem(BANNERS_STORAGE_KEY, JSON.stringify(db.banners ?? []))
+  } catch {
+    // Mantém tentativa de persistir o restante do banco mesmo se a cota estiver apertada.
+  }
   try {
     const payload: StoredShape = { version: SCHEMA_VERSION, db }
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
@@ -140,7 +178,7 @@ function emit(): void {
 
 export function getDb(): Database {
   if (!cache) {
-    cache = loadFromStorage() ?? createSeedDatabase()
+    cache = loadInitialDatabase()
   }
   return cache
 }
@@ -172,10 +210,10 @@ export function delay(ms = 180): Promise<void> {
 }
 
 if (hasStorage()) {
-  // Mantém abas sincronizadas
+  // Mantém abas sincronizadas (inclusive banners dedicados)
   window.addEventListener('storage', (event) => {
-    if (event.key === STORAGE_KEY) {
-      cache = loadFromStorage() ?? createSeedDatabase()
+    if (event.key === STORAGE_KEY || event.key === BANNERS_STORAGE_KEY) {
+      cache = loadInitialDatabase()
       emit()
     }
   })

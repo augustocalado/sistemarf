@@ -1,10 +1,17 @@
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { LogoMark } from '@/components/brand/Logo'
 import { AppLayout } from '@/components/layout/AppLayout'
+import { PublicLayout } from '@/components/layout/PublicLayout'
 import { ROLE_HOME } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { HomePage } from '@/pages/public/HomePage'
+import { PublicAboutPage } from '@/pages/public/PublicAboutPage'
+import { PublicCitiesPage } from '@/pages/public/PublicCitiesPage'
+import { PublicDevelopmentsPage } from '@/pages/public/PublicDevelopmentsPage'
+import { PublicPartnersPage } from '@/pages/public/PublicPartnersPage'
+import { PublicPropertiesPage } from '@/pages/public/PublicPropertiesPage'
+import { PublicPropertyDetailPage } from '@/pages/public/PublicPropertyDetailPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { AuditLogsPage } from '@/pages/master/AuditLogsPage'
 import { BannersPage } from '@/pages/master/BannersPage'
@@ -77,7 +84,15 @@ function AdminRedirect() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
+      <Route element={<PublicLayout />}>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/imoveis" element={<PublicPropertiesPage />} />
+        <Route path="/anuncio/:id" element={<PublicPropertyDetailPage />} />
+        <Route path="/lancamentos" element={<PublicDevelopmentsPage />} />
+        <Route path="/parceiros" element={<PublicPartnersPage />} />
+        <Route path="/cidades" element={<PublicCitiesPage />} />
+        <Route path="/sobre" element={<PublicAboutPage />} />
+      </Route>
       <Route path="/admin" element={<AdminRedirect />} />
       <Route path="/login" element={<LoginPage />} />
 

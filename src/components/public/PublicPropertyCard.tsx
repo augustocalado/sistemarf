@@ -1,0 +1,136 @@
+import { Link } from 'react-router-dom'
+import { Bath, BedDouble, Car, FileText, MapPin, Maximize, MessageCircle } from 'lucide-react'
+import { Badge, type BadgeTone } from '@/components/ui/Badge'
+import { SmartImage } from '@/components/ui/Misc'
+import { PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
+import type { PropertyView } from '@/services/properties/propertyService'
+import { formatArea, formatCurrency } from '@/utils/format'
+import { buildPropertyShareText, openWhatsApp } from '@/utils/share'
+
+const STATUS_TONES: Record<string, BadgeTone> = {
+  disponivel: 'green',
+  reservado: 'amber',
+  vendido: 'slate',
+  lancamento: 'blue',
+}
+
+const PURPOSE_TONES: Record<string, BadgeTone> = {
+  venda: 'navy',
+  lancamento: 'orange',
+  locacao: 'purple',
+}
+
+export function PublicPropertyCard({ property }: { property: PropertyView }) {
+  return (
+    <article className="card group flex flex-col overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-pop">
+      <Link to={`/anuncio/${property.id}`} className="relative block aspect-[16/10] overflow-hidden bg-navy-100">
+        <SmartImage
+          src={property.images[0]}
+          alt={property.title}
+          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
+        />
+        <div className="absolute inset-x-0 top-0 flex flex-wrap gap-1.5 p-3">
+          <Badge tone={PURPOSE_TONES[property.purpose] ?? 'navy'} className="shadow-sm">
+            {PROPERTY_PURPOSE_LABELS[property.purpose]}
+          </Badge>
+          <Badge tone="slate" className="bg-white/95 shadow-sm ring-0">
+            {PROPERTY_TYPE_LABELS[property.type]}
+          </Badge>
+        </div>
+        <div className="absolute bottom-3 left-3">
+          <Badge tone={STATUS_TONES[property.status] ?? 'slate'} dot className="bg-white/95 shadow-sm ring-0">
+            {PROPERTY_STATUS_LABELS[property.status]}
+          </Badge>
+        </div>
+        <span className="absolute right-3 bottom-3 rounded-md bg-navy-950/75 px-2 py-0.5 text-[11px] font-bold tracking-wide text-white backdrop-blur">
+          {property.code}
+        </span>
+      </Link>
+
+      <div className="flex flex-1 flex-col p-5">
+        <Link to={`/anuncio/${property.id}`} className="hover:text-accent-600">
+          <h3 className="line-clamp-2 text-base leading-snug font-bold text-navy-900" title={property.title}>
+            {property.title}
+          </h3>
+        </Link>
+        <p className="mt-1.5 flex items-center gap-1.5 text-[13px] text-slate-500">
+          <MapPin className="h-3.5 w-3.5 shrink-0 text-accent-500" />
+          <span className="truncate">
+            {property.neighborhood}, {property.city}/{property.state}
+          </span>
+        </p>
+
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-y border-line/80 py-3 text-[13px] text-navy-800">
+          <span className="inline-flex items-center gap-1.5" title="Área privativa">
+            <Maximize className="h-4 w-4 text-slate-400" />
+            {formatArea(property.area)}
+          </span>
+          {property.bedrooms > 0 && (
+            <span className="inline-flex items-center gap-1.5" title="Dormitórios">
+              <BedDouble className="h-4 w-4 text-slate-400" />
+              {property.bedrooms}
+            </span>
+          )}
+          {property.suites > 0 && (
+            <span className="inline-flex items-center gap-1.5" title="Suítes">
+              <Bath className="h-4 w-4 text-slate-400" />
+              {property.suites}
+            </span>
+          )}
+          {property.parking > 0 && (
+            <span className="inline-flex items-center gap-1.5" title="Vagas">
+              <Car className="h-4 w-4 text-slate-400" />
+              {property.parking}
+            </span>
+          )}
+        </div>
+
+        <div className="mt-4 flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold tracking-wide text-slate-400 uppercase">
+              {property.purpose === 'locacao' ? 'Aluguel' : 'Valor de venda'}
+            </p>
+            <p className="font-display text-2xl leading-tight font-extrabold text-navy-900">
+              {formatCurrency(property.price)}
+              {property.purpose === 'locacao' && <span className="text-sm font-semibold text-slate-500">/mês</span>}
+            </p>
+          </div>
+          <p className="max-w-[44%] truncate text-right text-[11px] font-medium text-slate-400" title={property.builderName}>
+            {property.builderName}
+          </p>
+        </div>
+
+        <div className="mt-4 flex items-center gap-2">
+          <Link
+            to={`/anuncio/${property.id}`}
+            className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-navy-900 px-4 text-sm font-semibold text-white transition hover:bg-navy-800 active:scale-[0.98]"
+          >
+            Ver detalhes
+          </Link>
+          {property.pdfUrl && (
+            <a
+              href={property.pdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-line bg-white px-3 text-xs font-semibold text-navy-800 transition hover:border-accent-400 hover:text-accent-600"
+              aria-label={`Abrir PDF de ${property.title}`}
+              title="Abrir PDF"
+            >
+              <FileText className="h-4 w-4" />
+              PDF
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={() => openWhatsApp(buildPropertyShareText(property))}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition hover:bg-emerald-500 hover:text-white"
+            aria-label="Compartilhar no WhatsApp"
+            title="Compartilhar no WhatsApp"
+          >
+            <MessageCircle className="h-4.5 w-4.5" />
+          </button>
+        </div>
+      </div>
+    </article>
+  )
+}
