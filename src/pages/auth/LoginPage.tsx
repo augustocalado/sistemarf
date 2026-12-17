@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -89,7 +89,7 @@ const signupSchema = z
   .superRefine((data, ctx) => {
     if (data.role === 'company') {
       if (data.companyName.trim().length < 3) ctx.addIssue({ code: 'custom', path: ['companyName'], message: 'Informe o nome da imobiliária' })
-      if (data.cnpj.replace(/\D/g, '').length !== 14) ctx.addIssue({ code: 'custom', path: ['cnpj'], message: 'CNPJ deve ter 14 dígitos (qualquer valor é aceito na demonstração)' })
+      if (data.cnpj.replace(/\D/g, '').length !== 14) ctx.addIssue({ code: 'custom', path: ['cnpj'], message: 'Informe um CNPJ válido com 14 dígitos' })
     }
   })
 
@@ -100,21 +100,36 @@ export function LoginPage() {
   const { session, login, loginAs, signUp } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const wantsSignup = searchParams.get('modo') === 'cadastro' || searchParams.get('cadastro') === '1'
+  const [allowPublicSignup, setAllowPublicSignup] = useState(() => settingsService.get().allowPublicSignup)
+  const [mode, setMode] = useState<'login' | 'signup'>(() => (wantsSignup && settingsService.get().allowPublicSignup ? 'signup' : 'login'))
   const [showPassword, setShowPassword] = useState(false)
   const [pendingDemo, setPendingDemo] = useState<string | null>(null)
-  const [allowPublicSignup, setAllowPublicSignup] = useState(() => settingsService.get().allowPublicSignup)
+
+  const switchMode = (next: 'login' | 'signup') => {
+    setMode(next)
+    if (next === 'signup') {
+      setSearchParams({ modo: 'cadastro' }, { replace: true })
+    } else if (searchParams.has('modo') || searchParams.has('cadastro')) {
+      setSearchParams({}, { replace: true })
+    }
+  }
 
   useEffect(() => {
     const sync = () => {
       const allowed = settingsService.get().allowPublicSignup
       setAllowPublicSignup(allowed)
-      if (!allowed) setMode('login')
+      if (!allowed) {
+        setMode('login')
+      } else if (wantsSignup) {
+        setMode('signup')
+      }
     }
     const unsub = settingsService.subscribe(sync)
     void settingsService.hydrateFromRemote().then(sync)
     return unsub
-  }, [])
+  }, [wantsSignup])
 
   const { data: plans } = useQuery(() => repositories.plans.list({ status: 'active' }), [])
 
@@ -136,22 +151,24 @@ export function LoginPage() {
   })
 
   const signupRole = signupForm.watch('role')
+  const selectedPlanId = signupForm.watch('planId')
 
   useEffect(() => {
     return applySeoMeta({
-      title: 'Acesso Administrativo | Portal Litorâneo',
-      description: 'Login e cadastro de corretores e imobiliárias parceiras no Portal Litorâneo.',
+      title: mode === 'signup' ? 'Cadastro de Corretores e Imobiliárias | Portal Litorâneo' : 'Acesso | Portal Litorâneo',
+      description: 'Acesse sua conta ou cadastre-se como corretor ou imobiliária parceira no Portal Litorâneo.',
       robots: 'noindex, nofollow',
     })
-  }, [])
+  }, [mode])
 
   useEffect(() => {
     if (mode === 'signup') {
-      signupForm.setValue('planId', signupRole === 'company' ? 'plan_pro' : 'plan_free')
+      const companyDefault = plans?.some((p) => p.id === 'plan_empresa') ? 'plan_empresa' : 'plan_pro'
+      signupForm.setValue('planId', signupRole === 'company' ? companyDefault : 'plan_free')
       signupForm.clearErrors('planId')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signupRole, mode])
+  }, [signupRole, mode, plans])
 
   if (session) return <Navigate to={ROLE_HOME[session.role]} replace />
 
@@ -199,12 +216,14 @@ export function LoginPage() {
     }
   })
 
-  const planOptions = (plans ?? [])
-    .filter((p) => (signupRole === 'company' ? p.id !== 'plan_free' : p.id === 'plan_free' || p.id === 'plan_pro'))
-    .map((p) => ({
-      value: p.id,
-      label: `${p.name} — ${p.priceMonthly === 0 ? 'grátis' : `R$ ${p.priceMonthly.toLocaleString('pt-BR')}/mês`}${p.trialDays > 0 && p.priceMonthly > 0 ? ` · ${p.trialDays} dias grátis` : ''}`,
-    }))
+  const eligiblePlans = (plans ?? []).filter((p) =>
+    signupRole === 'company' ? p.id !== 'plan_free' : p.id === 'plan_free' || p.id === 'plan_pro',
+  )
+  const planOptions = eligiblePlans.map((p) => ({
+    value: p.id,
+    label: `${p.name} — ${p.priceMonthly === 0 ? 'grátis' : `R$ ${p.priceMonthly.toLocaleString('pt-BR')}/mês`}${p.trialDays > 0 && p.priceMonthly > 0 ? ` · ${p.trialDays} dias grátis` : ''}`,
+  }))
+  const selectedPlan = eligiblePlans.find((p) => p.id === selectedPlanId) ?? eligiblePlans[0] ?? null
 
   return (
     <div className="flex min-h-screen bg-white">
@@ -286,7 +305,7 @@ export function LoginPage() {
                 <button
                   key={m}
                   type="button"
-                  onClick={() => setMode(m)}
+                  onClick={() => switchMode(m)}
                   className={cn(
                     'flex-1 rounded-lg py-2.5 text-sm font-semibold transition',
                     mode === m ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-500 hover:text-navy-800',
@@ -351,6 +370,30 @@ export function LoginPage() {
                   </p>
                 )}
               </form>
+
+              {allowPublicSignup && (
+                <div className="mt-6 rounded-2xl border border-accent-200/80 bg-accent-50/45 p-4">
+                  <div className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-500 text-white shadow-sm">
+                      <BuildingComplex className="h-4.5 w-4.5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-bold text-navy-900">É corretor ou imobiliária?</p>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                        Cadastre-se agora no Portal Litorâneo, escolha o plano ideal para a sua operação (incluindo plano gratuito para corretores e teste grátis nos planos pagos) e comece a anunciar seus imóveis.
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => switchMode('signup')}
+                        className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-accent-600 transition hover:text-accent-700 hover:underline"
+                      >
+                        Cadastre-se aqui e escolha seu plano
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
 
               {env.isDemo && (
                 <>
@@ -443,9 +486,40 @@ export function LoginPage() {
                   <Select label="Plano" required options={planOptions} error={signupForm.formState.errors.planId?.message} {...signupForm.register('planId')} />
                 </div>
 
+                {selectedPlan && (
+                  <div className="rounded-xl border border-navy-100 bg-navy-50/50 p-3.5 text-xs text-slate-600">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-navy-900">Plano {selectedPlan.name}</span>
+                      <span className="font-bold text-accent-600">
+                        {selectedPlan.priceMonthly === 0
+                          ? 'Gratuito'
+                          : `R$ ${selectedPlan.priceMonthly.toLocaleString('pt-BR')}/mês`}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-[11px] text-slate-500">
+                      Até <strong className="text-navy-800">{selectedPlan.propertyLimit.toLocaleString('pt-BR')} imóveis</strong> ·{' '}
+                      <strong className="text-navy-800">{selectedPlan.photoLimit} fotos</strong> por imóvel
+                      {selectedPlan.users > 1 ? ` · até ${selectedPlan.users} corretores` : ''}
+                      {selectedPlan.trialDays > 0 && selectedPlan.priceMonthly > 0
+                        ? ` · ${selectedPlan.trialDays} dias de teste grátis`
+                        : ''}
+                    </p>
+                  </div>
+                )}
+
                 <Button type="submit" variant="accent" size="lg" className="w-full" loading={signupForm.formState.isSubmitting} rightIcon={<ArrowRight className="h-4 w-4" />}>
                   Criar minha conta
                 </Button>
+                <p className="text-center text-xs text-slate-500">
+                  Já tem cadastro?{' '}
+                  <button
+                    type="button"
+                    onClick={() => switchMode('login')}
+                    className="font-semibold text-navy-900 hover:text-accent-600 hover:underline"
+                  >
+                    Fazer login
+                  </button>
+                </p>
                 <p className="text-center text-[11px] leading-relaxed text-slate-400">
                   {env.isDemo
                     ? 'Ao criar a conta você concorda com os termos de uso. Nenhum pagamento é processado no modo demonstração.'

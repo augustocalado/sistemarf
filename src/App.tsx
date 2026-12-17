@@ -127,6 +127,7 @@ export default function App() {
       </Route>
       <Route path="/admin" element={<AdminRedirect />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/cadastro" element={<Navigate to="/login?modo=cadastro" replace />} />
 
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>

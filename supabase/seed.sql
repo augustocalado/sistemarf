@@ -126,7 +126,7 @@ values (
     "canonicalBaseUrl": "https://www.portallitoraneo.com.br",
     "googleSiteVerification": "6i0TbYiG0JjsWnjB-1elu1qaIXCOx3crKOnpc0rZr_k",
     "defaultTrialDays": 14,
-    "allowPublicSignup": false,
+    "allowPublicSignup": true,
     "maintenanceMode": false,
     "notifyNewSubscriptions": true,
     "notifyOverdueInvoices": true,
