@@ -7,6 +7,7 @@ import { LoginPage } from '@/pages/auth/LoginPage'
 import { HomePage } from '@/pages/public/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { AuditLogsPage } from '@/pages/master/AuditLogsPage'
+import { BannersPage } from '@/pages/master/BannersPage'
 import { BrokersPage } from '@/pages/master/BrokersPage'
 import { BuildersPage } from '@/pages/master/BuildersPage'
 import { CompaniesPage } from '@/pages/master/CompaniesPage'
@@ -41,7 +42,7 @@ function FullScreenLoader() {
         <LogoMark size={52} />
       </div>
       <div className="text-center">
-        <p className="font-display text-lg font-extrabold text-navy-900">Sistema FR</p>
+        <p className="font-display text-lg font-extrabold text-navy-900">Portal Litorâneo</p>
         <p className="mt-1 text-xs font-medium text-slate-500">Carregando sua sessão...</p>
       </div>
     </div>
@@ -96,6 +97,7 @@ export default function App() {
             <Route path="imoveis" element={<PropertiesManagePage scope="master" />} />
             <Route path="empreendimentos" element={<DevelopmentsPage />} />
             <Route path="construtoras" element={<BuildersPage />} />
+            <Route path="banners" element={<BannersPage />} />
             <Route path="importacoes" element={<ImportsPage scope="master" />} />
             <Route path="planos" element={<PlansPage />} />
             <Route path="assinaturas" element={<SubscriptionsPage />} />

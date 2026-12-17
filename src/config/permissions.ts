@@ -16,6 +16,7 @@ export type Permission =
   | 'master.properties'
   | 'master.developments'
   | 'master.builders'
+  | 'master.banners'
   | 'master.imports'
   | 'master.reports'
   | 'master.settings'
@@ -58,6 +59,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'master.properties',
     'master.developments',
     'master.builders',
+    'master.banners',
     'master.imports',
     'master.reports',
     'master.settings',

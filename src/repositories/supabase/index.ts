@@ -30,6 +30,7 @@ import type {
   PdfTableLink,
   Plan,
   PriceHistory,
+  PromotionalBanner,
   Property,
   PropertyImport,
   SearchHistory,
@@ -41,6 +42,7 @@ import type {
   AdminMessageRepository,
   AuditLogRepository,
   AuditQuery,
+  BannerRepository,
   BuilderQuery,
   BuilderRepository,
   CompanyQuery,
@@ -213,4 +215,12 @@ export class SupabaseAdminMessageRepository implements AdminMessageRepository {
   async markRead(_messageId: string, _userId: string): Promise<void> { return notConfigured('AdminMessageRepository.markRead') }
   async markAllRead(_userId: string): Promise<void> { return notConfigured('AdminMessageRepository.markAllRead') }
   async remove(_id: string): Promise<void> { return notConfigured('AdminMessageRepository.remove') }
+}
+
+export class SupabaseBannerRepository implements BannerRepository {
+  async listAll(): Promise<PromotionalBanner[]> { return notConfigured('BannerRepository.listAll') }
+  async getById(_id: string): Promise<PromotionalBanner | null> { return notConfigured('BannerRepository.getById') }
+  async create(_entry: Omit<PromotionalBanner, 'id' | 'createdAt'>): Promise<PromotionalBanner> { return notConfigured('BannerRepository.create') }
+  async update(_id: string, _data: Partial<PromotionalBanner>): Promise<PromotionalBanner> { return notConfigured('BannerRepository.update') }
+  async remove(_id: string): Promise<void> { return notConfigured('BannerRepository.remove') }
 }

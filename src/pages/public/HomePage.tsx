@@ -33,14 +33,15 @@ import { EmptyState, CardSkeleton } from '@/components/ui/Feedback'
 import { Modal } from '@/components/ui/Modal'
 import { SmartImage } from '@/components/ui/Misc'
 import { DevelopmentStatusBadge, PropertyStatusBadge } from '@/components/ui/StatusBadges'
-import { APP_SLOGAN, PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS, ROLE_HOME } from '@/config/app'
+import { APP_NAME, APP_SLOGAN, PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS, ROLE_HOME } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
+import { bannerService } from '@/services/banners/bannerService'
 import { developmentService } from '@/services/developments/developmentService'
 import { propertyService, type PropertyView } from '@/services/properties/propertyService'
-import type { PropertyPurpose, PropertyType } from '@/types'
+import type { BannerSlot, PromotionalBanner, PropertyPurpose, PropertyType } from '@/types'
 import { cn } from '@/utils/cn'
 import { formatArea, formatCurrency } from '@/utils/format'
 import { buildPropertyShareText, openWhatsApp } from '@/utils/share'
@@ -77,6 +78,91 @@ function buildLocationHref(cityName: string, neighborhoodName?: string): string 
   return qs ? `/?${qs}#imoveis` : '/#imoveis'
 }
 
+function HomeBannerSlot({
+  slot,
+  banners,
+  onOpenProperty,
+}: {
+  slot: BannerSlot
+  banners: PromotionalBanner[]
+  onOpenProperty: (propertyId: string) => void
+}) {
+  const items = banners.filter((b) => b.slot === slot)
+  if (items.length === 0) return null
+
+  return (
+    <section aria-label="Destaques patrocinados" className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+      <div className={cn('grid gap-5', items.length > 1 ? 'md:grid-cols-2' : 'grid-cols-1')}>
+        {items.map((banner) => {
+          const actionContent = (
+            <div className="relative flex min-h-[210px] flex-col justify-end overflow-hidden rounded-3xl border border-line bg-navy-950 text-white shadow-card transition duration-300 group-hover:-translate-y-0.5 group-hover:shadow-pop sm:min-h-[250px]">
+              <img
+                src={banner.imageUrl}
+                alt={banner.title}
+                className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.03]"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-navy-950/90 via-navy-950/45 to-transparent" />
+              <div className="relative flex flex-col justify-between gap-4 p-6 sm:flex-row sm:items-end">
+                <div className="max-w-2xl">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-accent-500 px-2.5 py-0.5 text-[10px] font-bold tracking-wider text-white uppercase">
+                      Destaque Patrocinado
+                    </span>
+                    <span className="text-[11px] font-medium text-white/80">
+                      Anunciante: <strong className="text-white">{banner.clientName}</strong>
+                    </span>
+                  </div>
+                  <h3 className="mt-2 font-display text-xl font-extrabold text-white sm:text-2xl">{banner.title}</h3>
+                  {banner.subtitle && <p className="mt-1 text-xs text-navy-100/90 sm:text-sm">{banner.subtitle}</p>}
+                </div>
+                {(banner.propertyId || banner.targetUrl) && (
+                  <span className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl bg-white px-4 py-2 text-xs font-bold text-navy-900 shadow-sm transition group-hover:bg-accent-500 group-hover:text-white sm:self-end">
+                    {banner.propertyId ? 'Ver imóvel' : 'Acessar destaque'}
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </span>
+                )}
+              </div>
+            </div>
+          )
+
+          if (banner.propertyId) {
+            return (
+              <button
+                key={banner.id}
+                type="button"
+                onClick={() => onOpenProperty(banner.propertyId as string)}
+                className="group block w-full text-left"
+              >
+                {actionContent}
+              </button>
+            )
+          }
+
+          if (banner.targetUrl) {
+            return (
+              <a
+                key={banner.id}
+                href={banner.targetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group block w-full"
+              >
+                {actionContent}
+              </a>
+            )
+          }
+
+          return (
+            <div key={banner.id} className="group">
+              {actionContent}
+            </div>
+          )
+        })}
+      </div>
+    </section>
+  )
+}
+
 export function HomePage() {
   const { session } = useAuth()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -97,13 +183,14 @@ export function HomePage() {
   const adminHref = session ? ROLE_HOME[session.role] : '/admin'
 
   const { data: catalogMeta } = useQuery(async () => {
-    const [filterOptions, allProps, companies, builders, developers, developments] = await Promise.all([
+    const [filterOptions, allProps, companies, builders, developers, developments, activeBanners] = await Promise.all([
       propertyService.getFilterOptions(),
       propertyService.search({ pageSize: 500 }),
       repositories.companies.listAll(),
       repositories.builders.listAll(),
       repositories.developers.listAll(),
       developmentService.list({ pageSize: 6, sortBy: 'createdAt', sortDir: 'desc' }),
+      bannerService.listActiveForHome(),
     ])
 
     const cityMap = new Map<string, { state: string; total: number; neighborhoods: Map<string, number> }>()
@@ -143,8 +230,16 @@ export function HomePage() {
       builders: builders.filter((b) => b.status === 'active'),
       developers,
       developments: developments.data,
+      activeBanners,
     }
   }, [])
+
+  const openBannerProperty = async (propertyId: string) => {
+    const detail = await propertyService.getDetail(propertyId)
+    if (detail?.property) {
+      setSelectedProperty(detail.property)
+    }
+  }
 
   // Nunca passamos viewerId na Home pública: dados privados (endereço, proprietário e contato do dono) ficam sempre ocultos.
   const { data: propertiesResult, loading: loadingProperties } = useQuery(
@@ -215,21 +310,21 @@ export function HomePage() {
 
     const pageTitle =
       neighborhood && city
-        ? `Imóveis em ${neighborhood}, ${city} | Sistema FR`
+        ? `Imóveis em ${neighborhood}, ${city} | ${APP_NAME}`
         : city
-          ? `Imóveis em ${city} | Sistema FR`
-          : 'Sistema FR — Imóveis à venda e locação por cidade e bairro'
+          ? `Imóveis em ${city} | ${APP_NAME}`
+          : `${APP_NAME} — Imóveis à venda e locação por cidade e bairro`
 
     document.title = pageTitle
 
     const descriptionText =
       neighborhood && city
-        ? `Encontre imóveis em ${neighborhood}, ${city} no Sistema FR. Apartamentos, casas e lançamentos com contato direto com corretores e imobiliárias.`
+        ? `Encontre imóveis em ${neighborhood}, ${city} no ${APP_NAME}. Apartamentos, casas e lançamentos com contato direto com corretores e imobiliárias.`
         : city
-          ? `Explore imóveis disponíveis em ${city} no Sistema FR, filtrando por bairro, tipo e finalidade.`
+          ? `Explore imóveis disponíveis em ${city} no ${APP_NAME}, filtrando por bairro, tipo e finalidade.`
           : topCitiesText
-            ? `Imóveis à venda, locação e lançamentos em ${topCitiesText} e principais bairros no Sistema FR.`
-            : 'Sistema FR — plataforma imobiliária para corretores, imobiliárias e construtoras.'
+            ? `Imóveis à venda, locação e lançamentos em ${topCitiesText} e principais bairros no ${APP_NAME}.`
+            : `${APP_NAME} — ${APP_SLOGAN} Plataforma imobiliária para corretores, imobiliárias e construtoras.`
 
     let metaDesc = document.querySelector('meta[name="description"]')
     if (!metaDesc) {
@@ -254,7 +349,7 @@ export function HomePage() {
       '@graph': [
         {
           '@type': 'RealEstateAgent',
-          name: 'Sistema FR',
+          name: APP_NAME,
           url: origin,
           description: descriptionText,
           areaServed: locations.flatMap((loc) => [
@@ -272,7 +367,7 @@ export function HomePage() {
         },
         {
           '@type': 'ItemList',
-          name: 'Cidades e bairros atendidos pelo Sistema FR',
+          name: `Cidades e bairros atendidos pelo ${APP_NAME}`,
           numberOfItems: locations.length,
           itemListElement: locations.map((loc, idx) => ({
             '@type': 'ListItem',
@@ -389,7 +484,7 @@ export function HomePage() {
           <div className="max-w-3xl">
             <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold tracking-[0.12em] text-accent-300 uppercase ring-1 ring-white/15 backdrop-blur">
               <Sparkles className="h-3.5 w-3.5" />
-              Vitrine Oficial Sistema FR
+              Vitrine Oficial {APP_NAME}
             </span>
             <h1 className="mt-5 font-display text-3xl leading-[1.12] font-extrabold tracking-tight sm:text-5xl">
               Imóveis selecionados e{' '}
@@ -469,6 +564,12 @@ export function HomePage() {
           </form>
         </div>
       </section>
+
+      <HomeBannerSlot
+        slot="hero_bottom"
+        banners={catalogMeta?.activeBanners ?? []}
+        onOpenProperty={(propId) => void openBannerProperty(propId)}
+      />
 
       {/* ============================================================ */}
       {/* IMÓVEIS CADASTRADOS                                           */}
@@ -703,6 +804,12 @@ export function HomePage() {
         )}
       </section>
 
+      <HomeBannerSlot
+        slot="between_sections"
+        banners={catalogMeta?.activeBanners ?? []}
+        onOpenProperty={(propId) => void openBannerProperty(propId)}
+      />
+
       {/* ============================================================ */}
       {/* EMPREENDIMENTOS / LANÇAMENTOS                                 */}
       {/* ============================================================ */}
@@ -779,7 +886,7 @@ export function HomePage() {
               Nossos parceiros
             </h2>
             <p className="mt-1.5 max-w-2xl text-sm text-slate-500">
-              Imobiliárias e construtoras que publicam suas carteiras, tabelas e empreendimentos no Sistema FR.
+              Imobiliárias e construtoras que publicam suas carteiras, tabelas e empreendimentos no {APP_NAME}.
             </p>
           </div>
           <Link
@@ -877,6 +984,12 @@ export function HomePage() {
         )}
       </section>
 
+      <HomeBannerSlot
+        slot="mid_showcase"
+        banners={catalogMeta?.activeBanners ?? []}
+        onOpenProperty={(propId) => void openBannerProperty(propId)}
+      />
+
       {/* ============================================================ */}
       {/* CIDADES E BAIRROS (SEO / INDEXAÇÃO GOOGLE)                    */}
       {/* ============================================================ */}
@@ -891,7 +1004,7 @@ export function HomePage() {
                 Cidades e bairros com imóveis disponíveis
               </h2>
               <p className="mt-1.5 max-w-2xl text-sm text-slate-600">
-                Navegue diretamente pelos municípios e bairros cadastrados no Sistema FR para encontrar apartamentos, casas, terrenos e lançamentos na sua região.
+                Navegue diretamente pelos municípios e bairros cadastrados no {APP_NAME} para encontrar apartamentos, casas, terrenos e lançamentos na sua região.
               </p>
             </div>
             {(city || neighborhood) && (
@@ -1076,7 +1189,7 @@ export function HomePage() {
               <ul className="mt-3 space-y-2 text-xs text-navy-200/85">
                 <li className="flex items-center gap-2">
                   <Mail className="h-3.5 w-3.5 text-accent-400" />
-                  contato@sistemafr.com.br
+                  contato@portallitoraneo.com.br
                 </li>
                 <li className="flex items-center gap-2">
                   <Phone className="h-3.5 w-3.5 text-accent-400" />
@@ -1090,7 +1203,7 @@ export function HomePage() {
             </div>
           </div>
           <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-navy-300/80 sm:flex-row">
-            <p>© {CURRENT_YEAR} Sistema FR. Todos os direitos reservados.</p>
+            <p>© {CURRENT_YEAR} {APP_NAME}. Todos os direitos reservados.</p>
             <p>
               Sistema desenvolvido por{' '}
               <a

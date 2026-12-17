@@ -39,7 +39,7 @@ export function NotFoundPage() {
           Voltar para a página anterior
         </button>
       </div>
-      <p className="mt-8 text-xs text-slate-400">Sistema FR — Imóveis na palma da sua mão.</p>
+      <p className="mt-8 text-xs text-slate-400">Portal Litorâneo — Seu novo imóvel, pertinho de você!</p>
     </div>
   )
 }

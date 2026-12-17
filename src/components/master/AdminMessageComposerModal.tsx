@@ -23,7 +23,7 @@ const CATEGORY_OPTIONS: { value: AdminMessageCategory; label: string; descriptio
     value: 'novidade',
     label: 'Novidade / Recurso',
     description: 'Lançamento de funcionalidades e benefícios para os assinantes.',
-    defaultTitle: 'Novidade no Sistema FR',
+    defaultTitle: 'Novidade no Portal Litorâneo',
   },
   {
     value: 'manutencao',

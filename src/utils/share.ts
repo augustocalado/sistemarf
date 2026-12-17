@@ -25,7 +25,7 @@ export function buildPropertyShareText(p: ShareableProperty, siteUrl = window.lo
     `📐 ${formatArea(p.area)}${p.bedrooms ? ` · ${p.bedrooms} dorm.` : ''}${p.suites ? ` (${p.suites} suítes)` : ''}${p.parking ? ` · ${p.parking} vaga(s)` : ''}`,
     `🔖 Código: ${p.code}`,
     '',
-    `Veja mais detalhes no Sistema FR: ${siteUrl}/imovel/${p.id}`,
+    `Veja mais detalhes no Portal Litorâneo: ${siteUrl}/imovel/${p.id}`,
   ]
   return lines.join('\n')
 }

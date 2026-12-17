@@ -50,6 +50,8 @@ export interface PropertyQuery extends PageParams, SearchFilters {
   createdByUserId?: string
   /** Usuário que está consultando — necessário para autorizar busca por dados privados */
   viewerId?: string
+  /** Quando true (apenas gestão do próprio usuário ou master), inclui imóveis ocultos por assinatura vencida */
+  includeUnpaid?: boolean
   /** Alertas de qualidade no painel admin */
   alertFilter?: 'no_photo' | 'stale_15' | 'attention'
 }
@@ -236,6 +238,14 @@ export interface AdminMessageRepository {
   create(entry: Omit<import('@/types').AdminMessage, 'id' | 'createdAt' | 'readBy'>): Promise<import('@/types').AdminMessage>
   markRead(messageId: string, userId: string): Promise<void>
   markAllRead(userId: string): Promise<void>
+  remove(id: string): Promise<void>
+}
+
+export interface BannerRepository {
+  listAll(): Promise<import('@/types').PromotionalBanner[]>
+  getById(id: string): Promise<import('@/types').PromotionalBanner | null>
+  create(entry: Omit<import('@/types').PromotionalBanner, 'id' | 'createdAt'>): Promise<import('@/types').PromotionalBanner>
+  update(id: string, data: Partial<import('@/types').PromotionalBanner>): Promise<import('@/types').PromotionalBanner>
   remove(id: string): Promise<void>
 }
 

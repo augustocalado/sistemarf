@@ -105,7 +105,7 @@ export function buildMercadoPagoPixCode(params: {
     emvField('53', '986') +
     emvField('54', amountStr) +
     emvField('58', 'BR') +
-    emvField('59', (params.merchantName ?? 'SISTEMA FR').slice(0, 25)) +
+    emvField('59', (params.merchantName ?? 'PORTAL LITORANEO').slice(0, 25)) +
     emvField('60', (params.city ?? 'BALNEARIO CAMBORIU').slice(0, 15)) +
     emvField('62', emvField('05', cleanTx)) +
     '6304'

@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Database, LifeBuoy, RotateCcw, Save, Settings, ShieldCheck, TriangleExclamationPoint } from 'lucide-react'
+import { Database, ImagePlus, LifeBuoy, RotateCcw, Save, Settings, ShieldCheck, Smartphone, TriangleExclamationPoint } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Checkbox, Input, Select } from '@/components/ui/Field'
 import { ConfirmDialog } from '@/components/ui/Modal'
@@ -11,14 +11,23 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { resetDb } from '@/repositories/mock/db'
 import { auditService } from '@/services/audit/auditService'
-import { settingsService, type PlatformSettings } from '@/services/settings/settingsService'
+import {
+  DEFAULT_LOGO_URL,
+  DEFAULT_PWA_ICON_URL,
+  settingsService,
+  type PlatformSettings,
+} from '@/services/settings/settingsService'
 import { parseNumberInput } from '@/utils/format'
+import { compressImageFile, formatFileSize } from '@/utils/images'
 
 const schema = z.object({
   platformName: z.string().trim().min(2, 'Informe o nome da plataforma'),
   slogan: z.string().trim().min(3, 'Informe o slogan'),
   supportEmail: z.string().email('E-mail inválido'),
   supportPhone: z.string().trim().min(8, 'Informe o telefone'),
+  logoUrl: z.string(),
+  pwaIconUrl: z.string(),
+  pwaThemeColor: z.string().trim().min(4, 'Informe uma cor hexadecimal'),
   defaultTrialDays: z.string().refine((v) => {
     const n = parseNumberInput(v)
     return n !== undefined && Number.isInteger(n) && n >= 0 && n <= 90
@@ -39,6 +48,9 @@ function toFormValues(s: PlatformSettings): FormValues {
     slogan: s.slogan,
     supportEmail: s.supportEmail,
     supportPhone: s.supportPhone,
+    logoUrl: s.logoUrl || DEFAULT_LOGO_URL,
+    pwaIconUrl: s.pwaIconUrl || DEFAULT_PWA_ICON_URL,
+    pwaThemeColor: s.pwaThemeColor || '#0b1f3c',
     defaultTrialDays: String(s.defaultTrialDays),
     defaultCycle: s.defaultCycle,
     timezone: s.timezone,
@@ -55,6 +67,10 @@ export function SettingsPage() {
   const [resetOpen, setResetOpen] = useState(false)
   const [resetting, setResetting] = useState(false)
   const [savedAt, setSavedAt] = useState<string | null>(null)
+  const [uploadingLogo, setUploadingLogo] = useState(false)
+  const [uploadingPwa, setUploadingPwa] = useState(false)
+  const logoInputRef = useRef<HTMLInputElement | null>(null)
+  const pwaInputRef = useRef<HTMLInputElement | null>(null)
 
   const {
     register,
@@ -68,12 +84,46 @@ export function SettingsPage() {
     defaultValues: toFormValues(settingsService.get()),
   })
 
+  const currentLogo = watch('logoUrl') || DEFAULT_LOGO_URL
+  const currentPwaIcon = watch('pwaIconUrl') || DEFAULT_PWA_ICON_URL
+  const currentThemeColor = watch('pwaThemeColor') || '#0b1f3c'
+  const currentPlatformName = watch('platformName') || 'Portal Litorâneo'
+
+  const handleImageUpload = async (file: File | undefined, kind: 'logo' | 'pwa') => {
+    if (!file) return
+    if (kind === 'logo') setUploadingLogo(true)
+    else setUploadingPwa(true)
+
+    try {
+      const compressed = await compressImageFile(file, {
+        maxDimension: kind === 'logo' ? 1200 : 512,
+        maxBytes: kind === 'logo' ? 120_000 : 90_000,
+      })
+      if (kind === 'logo') {
+        setValue('logoUrl', compressed.dataUrl, { shouldDirty: true })
+      } else {
+        setValue('pwaIconUrl', compressed.dataUrl, { shouldDirty: true })
+      }
+      toast.success(
+        `${kind === 'logo' ? 'Logotipo' : 'Ícone do PWA'} carregado e otimizado (${formatFileSize(compressed.compressedBytes)}). Clique em "Salvar configurações" para aplicar.`,
+      )
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível processar a imagem.')
+    } finally {
+      if (kind === 'logo') setUploadingLogo(false)
+      else setUploadingPwa(false)
+    }
+  }
+
   const onSubmit = handleSubmit(async (values) => {
     const next: PlatformSettings = {
       platformName: values.platformName.trim(),
       slogan: values.slogan.trim(),
       supportEmail: values.supportEmail.trim(),
       supportPhone: values.supportPhone.trim(),
+      logoUrl: values.logoUrl || DEFAULT_LOGO_URL,
+      pwaIconUrl: values.pwaIconUrl || DEFAULT_PWA_ICON_URL,
+      pwaThemeColor: values.pwaThemeColor.trim() || '#0b1f3c',
       defaultTrialDays: parseNumberInput(values.defaultTrialDays) ?? 14,
       defaultCycle: values.defaultCycle,
       timezone: values.timezone,
@@ -86,9 +136,9 @@ export function SettingsPage() {
     reset(toFormValues(next))
     setSavedAt(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))
     if (session) {
-      await auditService.log(session, 'settings.update', 'settings', 'Atualizou as configurações gerais da plataforma')
+      await auditService.log(session, 'settings.update', 'settings', 'Atualizou identidade visual, logotipo/PWA e configurações da plataforma')
     }
-    toast.success('Configurações salvas. As alterações já estão ativas neste navegador.')
+    toast.success('Configurações, logotipo e ícone do PWA atualizados com sucesso.')
   })
 
   const handleReset = async () => {
@@ -145,6 +195,126 @@ export function SettingsPage() {
               <Input label="Slogan" required error={errors.slogan?.message} {...register('slogan')} />
               <Input label="E-mail de suporte" type="email" required error={errors.supportEmail?.message} {...register('supportEmail')} />
               <Input label="Telefone de suporte" required error={errors.supportPhone?.message} {...register('supportPhone')} />
+            </div>
+          </section>
+
+          <section className="card p-5">
+            <div className="mb-4 flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-50 text-accent-600">
+                <Smartphone className="h-5 w-5" />
+              </span>
+              <div>
+                <h2 className="section-title">Logotipo do Portal e Ícone do PWA</h2>
+                <p className="text-xs text-slate-500">
+                  Troque o logotipo principal (cabeçalho, menu lateral, rodapé e login) e o ícone do aplicativo PWA instalado no celular.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-5 md:grid-cols-2">
+              <div className="rounded-2xl border border-line bg-surface/60 p-4">
+                <p className="text-xs font-bold tracking-wide text-navy-900 uppercase">Logotipo principal</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">Exibido na página inicial, menu e rodapé.</p>
+                <div className="mt-3 flex h-28 items-center justify-center overflow-hidden rounded-xl border border-line bg-white p-3">
+                  <img src={currentLogo} alt="Prévia do logotipo principal" className="max-h-full w-auto object-contain" />
+                </div>
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    void handleImageUpload(e.target.files?.[0], 'logo')
+                    e.target.value = ''
+                  }}
+                />
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    loading={uploadingLogo}
+                    leftIcon={<ImagePlus className="h-4 w-4" />}
+                    onClick={() => logoInputRef.current?.click()}
+                  >
+                    Trocar logotipo
+                  </Button>
+                  {currentLogo !== DEFAULT_LOGO_URL && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setValue('logoUrl', DEFAULT_LOGO_URL, { shouldDirty: true })}
+                    >
+                      Restaurar padrão
+                    </Button>
+                  )}
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-line bg-surface/60 p-4">
+                <p className="text-xs font-bold tracking-wide text-navy-900 uppercase">Logo do PWA (ícone do app)</p>
+                <p className="mt-0.5 text-[11px] text-slate-500">Ícone da tela inicial do celular, favicon e menu recolhido.</p>
+                <div className="mt-3 flex items-center gap-4">
+                  <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-white p-2 shadow-sm">
+                    <img src={currentPwaIcon} alt="Prévia do ícone PWA" className="h-full w-full object-contain" />
+                  </div>
+                  <div className="flex flex-col items-center rounded-2xl bg-slate-900/90 px-4 py-3 text-white shadow-inner">
+                    <span
+                      style={{ backgroundColor: currentThemeColor }}
+                      className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-2xl bg-white p-1 shadow"
+                    >
+                      <img src={currentPwaIcon} alt="" className="h-full w-full object-contain" />
+                    </span>
+                    <span className="mt-1.5 max-w-[90px] truncate text-[10px] font-medium text-white/90">{currentPlatformName}</span>
+                  </div>
+                </div>
+                <input
+                  ref={pwaInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    void handleImageUpload(e.target.files?.[0], 'pwa')
+                    e.target.value = ''
+                  }}
+                />
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    loading={uploadingPwa}
+                    leftIcon={<ImagePlus className="h-4 w-4" />}
+                    onClick={() => pwaInputRef.current?.click()}
+                  >
+                    Trocar logo PWA
+                  </Button>
+                  {currentPwaIcon !== DEFAULT_PWA_ICON_URL && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setValue('pwaIconUrl', DEFAULT_PWA_ICON_URL, { shouldDirty: true })}
+                    >
+                      Restaurar padrão
+                    </Button>
+                  )}
+                </div>
+                <div className="mt-3 flex items-center gap-2">
+                  <label htmlFor="pwa-theme-color" className="text-[11px] font-semibold text-slate-600">
+                    Cor do app (PWA):
+                  </label>
+                  <input
+                    id="pwa-theme-color"
+                    type="color"
+                    value={currentThemeColor}
+                    onChange={(e) => setValue('pwaThemeColor', e.target.value, { shouldDirty: true })}
+                    className="h-7 w-10 cursor-pointer rounded border border-line bg-white p-0.5"
+                  />
+                  <span className="font-mono text-[11px] text-slate-500">{currentThemeColor}</span>
+                </div>
+              </div>
             </div>
           </section>
 

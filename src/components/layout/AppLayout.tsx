@@ -32,7 +32,7 @@ export function AppLayout() {
           </div>
         </main>
         <footer className="border-t border-line px-4 py-4 text-center text-[11px] text-slate-400 sm:px-6">
-          © 2026 Sistema FR — Imóveis na palma da sua mão. · Sistema desenvolvido por{' '}
+          © 2026 Portal Litorâneo — Seu novo imóvel, pertinho de você! · Sistema desenvolvido por{' '}
           <a
             href="https://arcdigital.com.br"
             target="_blank"

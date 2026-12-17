@@ -367,7 +367,7 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
             <div>
               <h4 className="section-title mb-1">Mapeamento de colunas</h4>
               <p className="mb-3 text-xs text-slate-500">
-                Relacione cada campo do Sistema FR com uma coluna do arquivo. {counts.mappedRequired}/{counts.requiredTotal} obrigatórios mapeados.
+                Relacione cada campo do Portal Litorâneo com uma coluna do arquivo. {counts.mappedRequired}/{counts.requiredTotal} obrigatórios mapeados.
               </p>
               <div className="max-h-[340px] space-y-2 overflow-y-auto pr-1">
                 {IMPORT_COLUMNS.map((col) => {

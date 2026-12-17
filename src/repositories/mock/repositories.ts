@@ -1,5 +1,6 @@
 import { DEMO_TODAY } from '@/config/app'
 import { daysSince } from '@/utils/format'
+import { isPropertyHiddenBySubscription } from '@/utils/subscriptionVisibility'
 import type {
   AdminMessage,
   AppNotification,
@@ -15,6 +16,7 @@ import type {
   PdfTableLink,
   Plan,
   PriceHistory,
+  PromotionalBanner,
   Property,
   PropertyImport,
   SearchHistory,
@@ -26,6 +28,7 @@ import type {
   AdminMessageRepository,
   AuditLogRepository,
   AuditQuery,
+  BannerRepository,
   BuilderQuery,
   BuilderRepository,
   CompanyQuery,
@@ -279,6 +282,7 @@ export class MockPropertyRepository implements PropertyRepository {
     const builders = new Map(db.builders.map((b) => [b.id, b.name]))
     const developments = new Map(db.developments.map((d) => [d.id, d.name]))
     const filtered = db.properties.filter((p) => {
+      if (!query.includeUnpaid && isPropertyHiddenBySubscription(p, db)) return false
       if (query.companyId && p.companyId !== query.companyId) return false
       if (query.createdByUserId && p.createdByUserId !== query.createdByUserId) return false
       if (query.status && p.status !== query.status) return false
@@ -961,6 +965,53 @@ export class MockAdminMessageRepository implements AdminMessageRepository {
     await delay(80)
     mutateDb((db) => {
       db.adminMessages = db.adminMessages.filter((m) => m.id !== id)
+    })
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Banners patrocinados da Home                                        */
+/* ------------------------------------------------------------------ */
+
+export class MockBannerRepository implements BannerRepository {
+  async listAll(): Promise<PromotionalBanner[]> {
+    await delay(60)
+    return [...getDb().banners].sort((a, b) => a.order - b.order || b.createdAt.localeCompare(a.createdAt))
+  }
+
+  async getById(id: string): Promise<PromotionalBanner | null> {
+    await delay(40)
+    return getDb().banners.find((b) => b.id === id) ?? null
+  }
+
+  async create(entry: Omit<PromotionalBanner, 'id' | 'createdAt'>): Promise<PromotionalBanner> {
+    await delay(120)
+    return mutateDb((db) => {
+      const created: PromotionalBanner = {
+        ...entry,
+        id: uid('bnr'),
+        createdAt: nowIso(),
+      }
+      db.banners.unshift(created)
+      return created
+    })
+  }
+
+  async update(id: string, data: Partial<PromotionalBanner>): Promise<PromotionalBanner> {
+    await delay(100)
+    return mutateDb((db) => {
+      const idx = db.banners.findIndex((b) => b.id === id)
+      if (idx < 0) throw notFound('Banner', id)
+      const updated = { ...db.banners[idx], ...data, id }
+      db.banners[idx] = updated
+      return updated
+    })
+  }
+
+  async remove(id: string): Promise<void> {
+    await delay(80)
+    mutateDb((db) => {
+      db.banners = db.banners.filter((b) => b.id !== id)
     })
   }
 }

@@ -18,7 +18,7 @@ export const FALLBACK_PROPERTY_IMAGE = `data:image/svg+xml;utf8,${encodeURICompo
       <rect x="410" y="240" width="60" height="45"/>
     </g>
     <circle cx="630" cy="110" r="34" fill="#f97316" opacity=".85"/>
-    <text x="400" y="420" text-anchor="middle" fill="#94b0d6" font-family="Arial, sans-serif" font-size="24" font-weight="600" letter-spacing="4">SISTEMA FR</text>
+    <text x="400" y="420" text-anchor="middle" fill="#94b0d6" font-family="Arial, sans-serif" font-size="24" font-weight="600" letter-spacing="4">PORTAL LITORÂNEO</text>
   </svg>`,
 )}`
 

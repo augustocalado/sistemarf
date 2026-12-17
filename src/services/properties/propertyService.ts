@@ -16,6 +16,7 @@ import type {
 import { auditService } from '@/services/audit/auditService'
 import { subscriptionService } from '@/services/subscriptions/subscriptionService'
 import { formatCurrency } from '@/utils/format'
+import { isPropertyHiddenBySubscription } from '@/utils/subscriptionVisibility'
 
 export interface PropertyView extends Property {
   builderName: string
@@ -32,6 +33,8 @@ export interface PropertyView extends Property {
   contactCreci: string
   /** Imobiliária à qual o corretor que cadastrou está vinculado */
   contactCompanyName: string | null
+  /** Indica se o imóvel está oculto no sistema porque o plano do anunciante venceu ou foi cancelado */
+  subscriptionBlocked?: boolean
 }
 
 export type PropertyInput = Omit<Property, 'id' | 'createdAt' | 'updatedAt' | 'createdByUserId'>
@@ -84,12 +87,13 @@ export function toProperty(view: PropertyView): Property {
 }
 
 async function lookupMaps() {
-  const [builders, developers, companies, developments, usersPage] = await Promise.all([
+  const [builders, developers, companies, developments, usersPage, subscriptions] = await Promise.all([
     repositories.builders.listAll(),
     repositories.developers.listAll(),
     repositories.companies.listAll(),
     repositories.developments.listAll(),
     repositories.users.list({ pageSize: 5000 }),
+    repositories.subscriptions.listAll(),
   ])
   return {
     builders: new Map(builders.map((b) => [b.id, b.name])),
@@ -97,6 +101,7 @@ async function lookupMaps() {
     companies: new Map<string, Company>(companies.map((c) => [c.id, c])),
     developments: new Map(developments.map((d) => [d.id, d.name])),
     users: new Map<string, User>(usersPage.data.map((u) => [u.id, u])),
+    subscriptions,
     developmentsList: developments,
     buildersList: builders,
     developersList: developers,
@@ -160,6 +165,7 @@ async function enrich(properties: Property[], viewerId?: string): Promise<Proper
       contactEmail,
       contactCreci,
       contactCompanyName,
+      subscriptionBlocked: isPropertyHiddenBySubscription(p, maps),
     }
   })
 }
@@ -171,10 +177,10 @@ export const propertyService = {
   },
 
   async listByIds(ids: string[], viewerId?: string): Promise<PropertyView[]> {
-    const all = await repositories.properties.listAll()
+    const [all, maps] = await Promise.all([repositories.properties.listAll(), lookupMaps()])
     const set = new Set(ids)
     return enrich(
-      all.filter((p) => set.has(p.id)),
+      all.filter((p) => set.has(p.id) && !isPropertyHiddenBySubscription(p, maps)),
       viewerId,
     )
   },
@@ -182,12 +188,16 @@ export const propertyService = {
   async getDetail(id: string, viewerId?: string): Promise<PropertyDetail | null> {
     const property = await repositories.properties.getById(id)
     if (!property) return null
-    const [view] = await enrich([property], viewerId)
     const maps = await lookupMaps()
+    const hidden = isPropertyHiddenBySubscription(property, maps)
+    const viewer = viewerId ? maps.users.get(viewerId) : undefined
+    const canBypass = viewer?.role === 'master' || (viewerId && property.createdByUserId === viewerId)
+    if (hidden && !canBypass) return null
+    const [view] = await enrich([property], viewerId)
     const development = property.developmentId ? (maps.developmentsList.find((d) => d.id === property.developmentId) ?? null) : null
     const all = await repositories.properties.listAll()
     const similarRaw = all
-      .filter((p) => p.id !== id && (p.city === property.city || p.type === property.type) && p.status !== 'vendido')
+      .filter((p) => p.id !== id && !isPropertyHiddenBySubscription(p, maps) && (p.city === property.city || p.type === property.type) && p.status !== 'vendido')
       .sort((a, b) => {
         const scoreA = (a.city === property.city ? 2 : 0) + (a.type === property.type ? 1 : 0) + (a.developmentId === property.developmentId ? 3 : 0)
         const scoreB = (b.city === property.city ? 2 : 0) + (b.type === property.type ? 1 : 0) + (b.developmentId === property.developmentId ? 3 : 0)
@@ -199,7 +209,8 @@ export const propertyService = {
   },
 
   async getFilterOptions(): Promise<FilterOptions> {
-    const [all, maps] = await Promise.all([repositories.properties.listAll(), lookupMaps()])
+    const [rawAll, maps] = await Promise.all([repositories.properties.listAll(), lookupMaps()])
+    const all = rawAll.filter((p) => !isPropertyHiddenBySubscription(p, maps))
     return {
       cities: [...new Set(all.map((p) => p.city))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
       neighborhoods: [...new Set(all.map((p) => p.neighborhood))].sort((a, b) => a.localeCompare(b, 'pt-BR')),

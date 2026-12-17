@@ -1,0 +1,26 @@
+{
+  "name": "Portal Litorâneo — Soluções Imobiliárias",
+  "short_name": "Portal Litorâneo",
+  "description": "Seu novo imóvel, pertinho de você! Plataforma imobiliária para corretores, imobiliárias e construtoras.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#ffffff",
+  "theme_color": "#0b1f3c",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/pwa-icon.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/pwa-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

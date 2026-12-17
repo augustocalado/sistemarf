@@ -414,7 +414,7 @@ export function LoginPage() {
 
         <footer className="px-5 pb-6 text-center text-[11px] text-slate-400 sm:px-8">
           <span className="inline-flex items-center gap-1.5">
-            <LogoMark size={16} /> © 2026 Sistema FR · Imóveis na palma da sua mão.
+            <LogoMark size={16} /> © 2026 Portal Litorâneo · Seu novo imóvel, pertinho de você!
           </span>
           <span className="mx-1.5">·</span>
           <span>

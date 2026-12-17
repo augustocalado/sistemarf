@@ -13,6 +13,7 @@ import type {
   PdfTableLink,
   Plan,
   PriceHistory,
+  PromotionalBanner,
   Property,
   PropertyImport,
   SearchHistory,
@@ -2022,7 +2023,7 @@ export const seedNotifications: AppNotification[] = [
   { id: 'ntf_5', role: 'broker', title: 'Preço atualizado', message: 'O imóvel BC-1008 (Apartamento Garden) teve o preço atualizado.', type: 'info', createdAt: iso(-1, 15, 12), href: '/imovel/prp_29', readBy: [] },
   { id: 'ntf_6', role: 'company', title: 'Importação concluída', message: '20 imóveis foram importados do arquivo ilha_bela_unidades.xlsx.', type: 'success', createdAt: iso(-1, 10, 17), href: '/imobiliaria/importacao', readBy: [] },
   { id: 'ntf_7', role: 'company', title: 'Novo membro pendente', message: 'Thiago Ribeiro aguarda aprovação para entrar na equipe.', type: 'warning', createdAt: iso(-5, 9, 35), href: '/imobiliaria/equipe', readBy: [] },
-  { id: 'ntf_8', role: null, title: 'Bem-vindo ao Sistema FR', message: 'Explore a pesquisa avançada e favorite os melhores imóveis.', type: 'info', createdAt: iso(-7, 9, 0), href: '/corretor/busca', readBy: [] },
+  { id: 'ntf_8', role: null, title: 'Bem-vindo ao Portal Litorâneo', message: 'Explore a pesquisa avançada e favorite os melhores imóveis.', type: 'info', createdAt: iso(-7, 9, 0), href: '/corretor/busca', readBy: [] },
 ]
 
 export const seedPriceHistory: PriceHistory[] = [
@@ -2043,7 +2044,7 @@ export const seedAdminMessages: AdminMessage[] = [
     scope: 'geral',
     recipientUserIds: [],
     senderId: 'usr_m1',
-    senderName: 'Administração Sistema FR',
+    senderName: 'Administração Portal Litorâneo',
     createdAt: iso(-1, 11, 0),
     readBy: [],
   },
@@ -2055,8 +2056,10 @@ export const seedAdminMessages: AdminMessage[] = [
     scope: 'geral',
     recipientUserIds: [],
     senderId: 'usr_m1',
-    senderName: 'Administração Sistema FR',
+    senderName: 'Administração Portal Litorâneo',
     createdAt: iso(-3, 14, 30),
     readBy: [],
   },
 ]
+
+export const seedBanners: PromotionalBanner[] = []

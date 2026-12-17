@@ -80,7 +80,7 @@ export function UnreadAdminMessagesPopup() {
       onClose={dismissCurrent}
       size="md"
       title={title}
-      description="Mensagem enviada pela administração do Sistema FR."
+      description="Mensagem enviada pela administração do Portal Litorâneo."
       footer={
         <>
           <Button variant="ghost" onClick={dismissCurrent} disabled={busy}>

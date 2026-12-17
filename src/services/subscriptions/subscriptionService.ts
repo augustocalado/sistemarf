@@ -14,6 +14,7 @@ import type {
 } from '@/types'
 import { auditService } from '@/services/audit/auditService'
 import { daysUntil, formatCurrency } from '@/utils/format'
+import { isSubscriptionUnpaid } from '@/utils/subscriptionVisibility'
 
 export interface SubscriptionView extends Subscription {
   holderName: string
@@ -168,8 +169,7 @@ export const subscriptionService = {
     }
 
     const subscriptionStatus: SubscriptionStatus | 'free' = activeSub?.status ?? 'free'
-    const isBlockedBySubscription =
-      Boolean(activeSub) && (activeSub?.status === 'canceled' || activeSub?.status === 'past_due') && plan.priceMonthly > 0
+    const isBlockedBySubscription = Boolean(activeSub && isSubscriptionUnpaid(activeSub))
 
     const propertyLimit = Math.max(0, plan.propertyLimit)
     const propertiesRemaining = propertyLimit === 0 ? null : Math.max(0, propertyLimit - propertiesUsed)

@@ -148,7 +148,7 @@ export function MercadoPagoCheckoutModal({
       const invoiceNumber = `MP-${new Date().getFullYear()}-${Math.floor(10000 + Math.random() * 89999)}`
       const charge = await mercadoPagoService.createPixCharge({
         amount: effectiveAmount,
-        description: `Assinatura Sistema FR — ${planName} (${BILLING_CYCLE_LABELS[cycle]})`,
+        description: `Assinatura Portal Litorâneo — ${planName} (${BILLING_CYCLE_LABELS[cycle]})`,
         invoiceNumber,
         payerName: payerName.trim(),
         payerEmail: payerEmail.trim(),
@@ -236,7 +236,7 @@ export function MercadoPagoCheckoutModal({
       const invoiceNumber = `MP-${new Date().getFullYear()}-${Math.floor(10000 + Math.random() * 89999)}`
       const charge = await mercadoPagoService.chargeCreditCardSight({
         amount: effectiveAmount,
-        description: `Assinatura Sistema FR — ${planName} (${BILLING_CYCLE_LABELS[cycle]})`,
+        description: `Assinatura Portal Litorâneo — ${planName} (${BILLING_CYCLE_LABELS[cycle]})`,
         invoiceNumber,
         cardNumber,
         cardHolder: cardHolder.trim().toUpperCase(),

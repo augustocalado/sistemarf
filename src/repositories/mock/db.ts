@@ -13,6 +13,7 @@ import type {
   PdfTableLink,
   Plan,
   PriceHistory,
+  PromotionalBanner,
   Property,
   PropertyImport,
   SearchHistory,
@@ -22,6 +23,7 @@ import type {
 import {
   seedAdminMessages,
   seedAuditLogs,
+  seedBanners,
   seedBuilders,
   seedCompanies,
   seedCompanyMembers,
@@ -63,10 +65,11 @@ export interface Database {
   priceHistory: PriceHistory[]
   notifications: AppNotification[]
   adminMessages: AdminMessage[]
+  banners: PromotionalBanner[]
 }
 
 const STORAGE_KEY = `${env.storagePrefix}:db:v1`
-const SCHEMA_VERSION = 7
+const SCHEMA_VERSION = 8
 
 function createSeedDatabase(): Database {
   return {
@@ -88,6 +91,7 @@ function createSeedDatabase(): Database {
     priceHistory: structuredClone(seedPriceHistory),
     notifications: structuredClone(seedNotifications),
     adminMessages: structuredClone(seedAdminMessages),
+    banners: structuredClone(seedBanners),
   }
 }
 

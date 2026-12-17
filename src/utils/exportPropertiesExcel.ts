@@ -65,7 +65,7 @@ export async function exportPropertiesToExcel(properties: PropertyView[], baseFi
   const ExcelJSModule = await import('exceljs')
   const ExcelJS = ExcelJSModule.default ?? (ExcelJSModule as unknown as typeof import('exceljs'))
   const workbook = new ExcelJS.Workbook()
-  workbook.creator = 'Sistema FR'
+  workbook.creator = 'Portal Litorâneo'
   workbook.created = new Date()
 
   const sheet = workbook.addWorksheet('Imóveis', {

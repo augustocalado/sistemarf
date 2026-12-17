@@ -5,6 +5,15 @@ import './index.css'
 import App from './App'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { ToastProvider } from '@/contexts/ToastContext'
+import { settingsService } from '@/services/settings/settingsService'
+
+settingsService.applyBrandingToDocument()
+
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator && import.meta.env.PROD) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+  })
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

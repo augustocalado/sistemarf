@@ -69,6 +69,7 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
         companyId,
         createdByUserId,
         viewerId,
+        includeUnpaid: true,
         term: debouncedSearch || undefined,
         status: status || undefined,
         purpose: purpose || undefined,
@@ -248,8 +249,13 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
                 <span>· {PROPERTY_TYPE_LABELS[row.type]}</span>
                 {scope === 'master' && <span className="truncate">· {row.companyName}</span>}
               </p>
-              {(noPhoto || isStale) && (
+              {(noPhoto || isStale || row.subscriptionBlocked) && (
                 <div className="mt-1 flex flex-wrap gap-1">
+                  {row.subscriptionBlocked && (
+                    <Badge tone="red" className="py-0 text-[10px]">
+                      Oculto · plano vencido
+                    </Badge>
+                  )}
                   {noPhoto && (
                     <Badge tone="red" className="py-0 text-[10px]">
                       <ImageOff className="h-2.5 w-2.5" /> Sem foto

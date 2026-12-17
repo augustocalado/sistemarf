@@ -1,7 +1,7 @@
 import type { Role } from '@/types'
 
-export const APP_NAME = 'Sistema FR'
-export const APP_SLOGAN = 'Imóveis na palma da sua mão.'
+export const APP_NAME = 'Portal Litorâneo'
+export const APP_SLOGAN = 'Seu novo imóvel, pertinho de você!'
 
 export const ROLE_LABELS: Record<Role, string> = {
   master: 'Administrador Master',

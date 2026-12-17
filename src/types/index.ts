@@ -364,6 +364,27 @@ export interface AdminMessage {
   readBy: string[]
 }
 
+export type BannerSlot = 'hero_bottom' | 'between_sections' | 'mid_showcase'
+
+export interface PromotionalBanner {
+  id: string
+  title: string
+  subtitle?: string
+  imageUrl: string
+  slot: BannerSlot
+  /** Imóvel do cliente divulgado no banner (opcional) */
+  propertyId?: string | null
+  /** URL externa alternativa quando o banner não aponta para um imóvel específico */
+  targetUrl?: string
+  clientName: string
+  amountPaid?: number
+  startsAt: string
+  endsAt: string
+  active: boolean
+  order: number
+  createdAt: string
+}
+
 /* ------------------------------------------------------------------ */
 /* Importação — linhas e mapeamento                                    */
 /* ------------------------------------------------------------------ */

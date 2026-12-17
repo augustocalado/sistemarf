@@ -713,7 +713,7 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' 
                   <table className="w-full text-left text-xs">
                     <thead className="bg-slate-50">
                       <tr>
-                        <th className="px-3 py-2 font-bold text-slate-500">Campo do Sistema FR</th>
+                        <th className="px-3 py-2 font-bold text-slate-500">Campo do Portal Litorâneo</th>
                         <th className="px-3 py-2 font-bold text-slate-500">Coluna do arquivo</th>
                       </tr>
                     </thead>

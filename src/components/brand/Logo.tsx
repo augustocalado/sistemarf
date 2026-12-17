@@ -1,25 +1,27 @@
+import { useSyncExternalStore } from 'react'
 import { Link } from 'react-router-dom'
+import { DEFAULT_LOGO_URL, DEFAULT_PWA_ICON_URL, settingsService } from '@/services/settings/settingsService'
 import { cn } from '@/utils/cn'
 
+function usePlatformBranding() {
+  return useSyncExternalStore(settingsService.subscribe, settingsService.get, settingsService.get)
+}
+
 export function LogoMark({ size = 40, onDark = false, className }: { size?: number; onDark?: boolean; className?: string }) {
+  const settings = usePlatformBranding()
+  const iconSrc = settings.pwaIconUrl || DEFAULT_PWA_ICON_URL
+
   return (
-    <svg width={size} height={size} viewBox="0 0 44 44" className={cn('shrink-0', className)} aria-hidden="true">
-      <rect width="44" height="44" rx="12" fill={onDark ? '#ffffff' : '#0b1f3c'} fillOpacity={onDark ? 0.08 : 1} />
-      {onDark && <rect x="0.5" y="0.5" width="43" height="43" rx="11.5" fill="none" stroke="#ffffff" strokeOpacity="0.18" />}
-      <path d="M9.5 19.2 22 8.8l12.5 10.4" fill="none" stroke="#f97316" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      <text
-        x="22"
-        y="33.5"
-        textAnchor="middle"
-        fontFamily="'Plus Jakarta Sans', Inter, Arial, sans-serif"
-        fontWeight="800"
-        fontSize="15.5"
-        letterSpacing="-0.5"
-        fill={onDark ? '#ffffff' : '#ffffff'}
-      >
-        FR
-      </text>
-    </svg>
+    <span
+      style={{ width: size, height: size }}
+      className={cn(
+        'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-xl',
+        onDark ? 'bg-white/95 p-0.5 ring-1 ring-white/25' : 'bg-white p-0.5 shadow-sm ring-1 ring-navy-100',
+        className,
+      )}
+    >
+      <img src={iconSrc} alt={settings.platformName} className="h-full w-full object-contain" />
+    </span>
   )
 }
 
@@ -32,21 +34,31 @@ interface LogoProps {
 }
 
 export function Logo({ onDark = false, compact = false, to = '/', size = 'md', className }: LogoProps) {
+  const settings = usePlatformBranding()
+  const logoSrc = settings.logoUrl || DEFAULT_LOGO_URL
   const markSize = size === 'lg' ? 46 : size === 'sm' ? 32 : 40
-  const titleSize = size === 'lg' ? 'text-2xl' : size === 'sm' ? 'text-base' : 'text-lg'
+  const heightClass = size === 'lg' ? 'h-14' : size === 'sm' ? 'h-9' : 'h-12'
+
   return (
-    <Link to={to} className={cn('inline-flex items-center gap-2.5', className)} aria-label="Sistema FR — página inicial">
-      <LogoMark size={markSize} onDark={onDark} />
-      {!compact && (
-        <span className="flex flex-col leading-none">
-          <span className={cn('font-display font-extrabold tracking-tight', titleSize, onDark ? 'text-white' : 'text-navy-900')}>
-            Sistema <span className="text-accent-500">FR</span>
-          </span>
-          {size !== 'sm' && (
-            <span className={cn('mt-1 text-[10px] font-semibold tracking-[0.08em] uppercase', onDark ? 'text-navy-200' : 'text-slate-500')}>
-              Imóveis na palma da sua mão
-            </span>
+    <Link
+      to={to}
+      className={cn('inline-flex items-center gap-2.5', className)}
+      aria-label={`${settings.platformName} — página inicial`}
+    >
+      {compact ? (
+        <LogoMark size={markSize} onDark={onDark} />
+      ) : (
+        <span
+          className={cn(
+            'inline-flex items-center overflow-hidden rounded-xl transition',
+            onDark ? 'bg-white px-2.5 py-1 shadow-sm' : '',
           )}
+        >
+          <img
+            src={logoSrc}
+            alt={settings.platformName}
+            className={cn('w-auto max-w-[210px] object-contain sm:max-w-[240px]', heightClass)}
+          />
         </span>
       )}
     </Link>
