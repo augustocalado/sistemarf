@@ -1995,50 +1995,7 @@ export const seedImports: PropertyImport[] = [
   },
 ]
 
-export const seedPdfTables: PdfTableLink[] = [
-  {
-    id: 'pdf_1',
-    title: 'Tabela de Preços — Residencial Vista Mar (Dez/2026)',
-    pdfUrl: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-    builderName: 'Construtora Atlântica',
-    developmentName: 'Residencial Vista Mar',
-    city: 'Balneário Camboriú',
-    state: 'SC',
-    notes: 'Unidades disponíveis da torre única com tabela de lançamento atualizada.',
-    companyId: 'cmp_1',
-    createdByUserId: 'usr_c1',
-    createdByName: 'Patrícia Nogueira',
-    createdAt: iso(-2, 11, 0),
-  },
-  {
-    id: 'pdf_2',
-    title: 'Apresentação e Tabela — Bairro Pioneiros (BC-1006)',
-    pdfUrl: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-    builderName: 'Construtora Solaris',
-    developmentName: 'Solaris Residence',
-    city: 'Balneário Camboriú',
-    state: 'SC',
-    notes: 'Material de apresentação sem dados privados do proprietário.',
-    companyId: 'cmp_1',
-    createdByUserId: 'usr_b1',
-    createdByName: 'Ana Beatriz Souza',
-    createdAt: iso(-1, 16, 20),
-  },
-  {
-    id: 'pdf_3',
-    title: 'Tabela Comercial — Ilha Bela Club',
-    pdfUrl: 'https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf',
-    builderName: 'Grupo Terra Nova',
-    developmentName: 'Ilha Bela Club',
-    city: 'Florianópolis',
-    state: 'SC',
-    notes: 'Condições de pagamento direto com a construtora.',
-    companyId: 'cmp_2',
-    createdByUserId: 'usr_c2',
-    createdByName: 'Eduardo Campos',
-    createdAt: iso(-4, 14, 10),
-  },
-]
+export const seedPdfTables: PdfTableLink[] = []
 
 export const seedAuditLogs: AuditLog[] = [
   { id: 'log_1', userId: 'usr_c2', userName: 'Eduardo Campos', action: 'import.create', entity: 'property_imports', entityId: 'imp_6', description: 'Importou 20 imóveis do arquivo ilha_bela_unidades.xlsx', createdAt: iso(-1, 10, 16), ip: '189.34.120.8' },

@@ -15,7 +15,7 @@ import { useToast } from '@/contexts/ToastContext'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useQuery } from '@/hooks/useQuery'
 import { importService } from '@/services/imports/importService'
-import { canManagePdfTable, pdfTableService } from '@/services/imports/pdfTableService'
+import { isValidHttpUrl, canManagePdfTable, pdfTableService } from '@/services/imports/pdfTableService'
 import type { ImportStatus, PdfTableLink, PropertyImport } from '@/types'
 import { formatDate, formatDateTime } from '@/utils/format'
 
@@ -41,6 +41,10 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' 
   const [bulkDeletePdfOpen, setBulkDeletePdfOpen] = useState(false)
   const [deletingPdf, setDeletingPdf] = useState<PdfTableLink | null>(null)
   const [pdfBusy, setPdfBusy] = useState(false)
+  const [quickPdfTitle, setQuickPdfTitle] = useState('')
+  const [quickPdfUrl, setQuickPdfUrl] = useState('')
+  const [quickPdfBuilder, setQuickPdfBuilder] = useState('')
+  const [quickPdfSaving, setQuickPdfSaving] = useState(false)
 
   // Estado da aba de Planilhas
   const [wizardOpen, setWizardOpen] = useState(false)
@@ -150,6 +154,39 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' 
       toast.error(error instanceof Error ? error.message : 'Não foi possível excluir o link de PDF.')
     } finally {
       setPdfBusy(false)
+    }
+  }
+
+  const handleQuickCreatePdf = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!session) return
+    if (quickPdfTitle.trim().length < 3) {
+      toast.warning('Informe o título do PDF (mínimo 3 caracteres).')
+      return
+    }
+    if (!isValidHttpUrl(quickPdfUrl)) {
+      toast.warning('Informe um link válido do PDF (ex.: https://...).')
+      return
+    }
+    setQuickPdfSaving(true)
+    try {
+      await pdfTableService.save(
+        {
+          title: quickPdfTitle.trim(),
+          pdfUrl: quickPdfUrl.trim(),
+          builderName: quickPdfBuilder.trim(),
+        },
+        session,
+      )
+      toast.success('Link de PDF cadastrado e exibido na lista abaixo.')
+      setQuickPdfTitle('')
+      setQuickPdfUrl('')
+      setQuickPdfBuilder('')
+      reloadPdfs()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível cadastrar o link de PDF.')
+    } finally {
+      setQuickPdfSaving(false)
     }
   }
 
@@ -374,6 +411,60 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' 
 
       {tab === 'pdfs' ? (
         <>
+          <form onSubmit={handleQuickCreatePdf} className="card mb-4 p-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-sm font-bold text-navy-900">Cadastrar novo link de PDF</p>
+                <p className="text-xs text-slate-500">
+                  Cole o link externo do PDF (sem fazer upload de arquivo no servidor) e ele aparecerá na lista abaixo para abrir direto.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingPdf(null)
+                  setPdfModalOpen(true)
+                }}
+                className="text-xs font-semibold text-accent-600 hover:text-accent-700 hover:underline"
+              >
+                + Cadastro completo (cidade / observações)
+              </button>
+            </div>
+            <div className="grid gap-3 md:grid-cols-12">
+              <input
+                value={quickPdfTitle}
+                onChange={(e) => setQuickPdfTitle(e.target.value)}
+                placeholder="Título do PDF ou tabela (ex.: Tabela Vista Mar)"
+                aria-label="Título do PDF"
+                className="field-input md:col-span-4"
+              />
+              <input
+                type="url"
+                value={quickPdfUrl}
+                onChange={(e) => setQuickPdfUrl(e.target.value)}
+                placeholder="Link do PDF (https://drive.google.com/...)"
+                aria-label="Link do PDF"
+                className="field-input md:col-span-4"
+              />
+              <input
+                value={quickPdfBuilder}
+                onChange={(e) => setQuickPdfBuilder(e.target.value)}
+                placeholder="Construtora (opcional)"
+                aria-label="Construtora do PDF"
+                className="field-input md:col-span-2"
+              />
+              <Button
+                type="submit"
+                variant="accent"
+                loading={quickPdfSaving}
+                leftIcon={<Link2 className="h-4 w-4" />}
+                className="md:col-span-2"
+              >
+                Cadastrar link
+              </Button>
+            </div>
+          </form>
+
           <div className="card mb-4 flex flex-col gap-3 p-4 md:flex-row md:items-center">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
