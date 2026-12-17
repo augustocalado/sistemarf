@@ -10,6 +10,7 @@ import {
   Layers,
   LayoutDashboard,
   Mail,
+  MapPin,
   Megaphone,
   Receipt,
   ScrollText,
@@ -76,7 +77,8 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
       items: [
         { to: '/master/relatorios', label: 'Relatórios', icon: ChartColumn, permission: 'master.reports', keywords: 'relatorios indicadores' },
         { to: '/master/logs', label: 'Logs de atividades', icon: ScrollText, permission: 'master.audit', keywords: 'auditoria logs historico' },
-        { to: '/master/configuracoes', label: 'Configurações', icon: Settings, permission: 'master.settings', keywords: 'configuracoes preferencias sobre cidades litoral logo pwa' },
+        { to: '/master/sobre', label: 'Sobre e Cidades', icon: MapPin, permission: 'master.settings', keywords: 'sobre cidades litoral santos cubatao praia grande regioes' },
+        { to: '/master/configuracoes', label: 'Configurações', icon: Settings, permission: 'master.settings', keywords: 'configuracoes preferencias sobre cidades litoral logo pwa seo' },
       ],
     },
   ],

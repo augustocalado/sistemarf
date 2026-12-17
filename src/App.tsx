@@ -15,6 +15,7 @@ import { PublicPropertiesPage } from '@/pages/public/PublicPropertiesPage'
 import { PublicPropertyDetailPage } from '@/pages/public/PublicPropertyDetailPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { AuditLogsPage } from '@/pages/master/AuditLogsPage'
+import { AboutManagePage } from '@/pages/master/AboutManagePage'
 import { BannersPage } from '@/pages/master/BannersPage'
 import { BrokersPage } from '@/pages/master/BrokersPage'
 import { BuildersPage } from '@/pages/master/BuildersPage'
@@ -122,6 +123,7 @@ export default function App() {
             <Route path="pagamentos" element={<PaymentsPage />} />
             <Route path="relatorios" element={<ReportsPage mode="master" />} />
             <Route path="logs" element={<AuditLogsPage />} />
+            <Route path="sobre" element={<AboutManagePage />} />
             <Route path="configuracoes" element={<SettingsPage />} />
           </Route>
 
