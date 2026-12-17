@@ -2,13 +2,17 @@ import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Database, ExternalLink, Globe, ImagePlus, LifeBuoy, RotateCcw, Save, Settings, ShieldCheck, Smartphone, TriangleExclamationPoint } from 'lucide-react'
+import { Cloud, Database, ExternalLink, Globe, HardDrive, ImagePlus, LifeBuoy, RefreshCw, RotateCcw, Save, Settings, ShieldCheck, Smartphone, TriangleExclamationPoint } from 'lucide-react'
+import { Badge } from '@/components/ui/Badge'
 import { Button, buttonStyles } from '@/components/ui/Button'
+import { Skeleton } from '@/components/ui/Feedback'
 import { Checkbox, Input, Select } from '@/components/ui/Field'
 import { ConfirmDialog } from '@/components/ui/Modal'
-import { PageHeader } from '@/components/ui/Misc'
+import { PageHeader, ProgressBar } from '@/components/ui/Misc'
+import { env, isR2Active, isSupabaseActive } from '@/config/env'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
+import { useQuery } from '@/hooks/useQuery'
 import { resetDb } from '@/repositories/mock/db'
 import { auditService } from '@/services/audit/auditService'
 import {
@@ -80,6 +84,35 @@ export function SettingsPage() {
   const [uploadingPwa, setUploadingPwa] = useState(false)
   const logoInputRef = useRef<HTMLInputElement | null>(null)
   const pwaInputRef = useRef<HTMLInputElement | null>(null)
+
+  const {
+    data: storageStats,
+    loading: loadingStorage,
+    error: storageError,
+    reload: reloadStorage,
+  } = useQuery(() => storageService.getUsageStats(), [])
+
+  const supabaseOnline = isSupabaseActive()
+  const r2Online = isR2Active()
+
+  const usagePercent = storageStats
+    ? Math.min(100, storageStats.freeTierBytes > 0 ? (storageStats.totalBytes / storageStats.freeTierBytes) * 100 : 0)
+    : 0
+  const usageTone: 'green' | 'navy' | 'orange' = usagePercent >= 80 ? 'orange' : r2Online ? 'green' : 'navy'
+
+  const storageCategories = storageStats
+    ? [
+        { label: 'Fotos de imóveis', ...storageStats.byFolder.properties },
+        { label: 'Banners patrocinados', ...storageStats.byFolder.banners },
+        {
+          label: 'Perfis e imobiliárias',
+          bytes: storageStats.byFolder.avatars.bytes + storageStats.byFolder.companies.bytes,
+          count: storageStats.byFolder.avatars.count + storageStats.byFolder.companies.count,
+        },
+        { label: 'Identidade visual (logo/PWA)', ...storageStats.byFolder.branding },
+        { label: 'Tabelas e arquivos PDF', ...storageStats.byFolder.pdfs },
+      ]
+    : []
 
   const {
     register,
@@ -473,44 +506,147 @@ export function SettingsPage() {
 
         <div className="space-y-5">
           <section className="card p-5">
+            <div className="mb-4 flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-50 text-accent-600">
+                  <HardDrive className="h-5 w-5" />
+                </span>
+                <div>
+                  <h2 className="section-title">Disco usado na nuvem</h2>
+                  <p className="text-xs text-slate-500">
+                    {r2Online ? 'Consumo real do bucket Cloudflare R2' : 'Estimativa de mídia local (aguardando R2)'}
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={reloadStorage}
+                disabled={loadingStorage}
+                title="Atualizar uso de disco"
+                leftIcon={<RefreshCw className={`h-3.5 w-3.5 ${loadingStorage ? 'animate-spin' : ''}`} />}
+              >
+                Atualizar
+              </Button>
+            </div>
+
+            {loadingStorage && !storageStats ? (
+              <div className="space-y-3">
+                <Skeleton className="h-8 w-36" />
+                <Skeleton className="h-2.5 w-full" />
+                <Skeleton className="h-20 w-full" />
+              </div>
+            ) : storageError ? (
+              <div className="rounded-xl border border-red-200 bg-red-50/70 p-3 text-xs text-red-700">
+                <p className="font-semibold">Não foi possível consultar o uso do Cloudflare R2.</p>
+                <p className="mt-1 opacity-90">{storageError}</p>
+              </div>
+            ) : storageStats ? (
+              <div className="space-y-4">
+                <div className="rounded-2xl border border-line bg-slate-50/80 p-4">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <div>
+                      <p className="font-display text-2xl font-extrabold text-navy-900">
+                        {formatFileSize(storageStats.totalBytes)}
+                      </p>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        de {formatFileSize(storageStats.freeTierBytes)} ({r2Online ? 'cota gratuita R2' : 'limite local'})
+                      </p>
+                    </div>
+                    <Badge tone={r2Online ? 'green' : 'amber'}>
+                      <Cloud className="h-3 w-3" />
+                      {r2Online ? 'Cloudflare R2' : 'Local / Demo'}
+                    </Badge>
+                  </div>
+
+                  <ProgressBar value={usagePercent} tone={usageTone} className="mt-3 h-2.5" />
+
+                  <div className="mt-2 flex items-center justify-between text-[11px] font-medium text-slate-500">
+                    <span>{usagePercent < 0.1 && storageStats.totalBytes > 0 ? '< 0,1%' : `${usagePercent.toFixed(1).replace('.', ',')}%`} utilizado</span>
+                    <span>
+                      {storageStats.totalObjects} {storageStats.totalObjects === 1 ? 'arquivo' : 'arquivos'}
+                      {storageStats.truncated ? '+' : ''}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <p className="text-[11px] font-bold tracking-wide text-slate-400 uppercase">Distribuição por tipo</p>
+                  <ul className="divide-y divide-line rounded-xl border border-line bg-white">
+                    {storageCategories.map((cat) => (
+                      <li key={cat.label} className="flex items-center justify-between gap-3 px-3 py-2 text-xs">
+                        <span className="text-slate-600">
+                          {cat.label}
+                          <span className="ml-1.5 text-[11px] text-slate-400">({cat.count})</span>
+                        </span>
+                        <span className="font-semibold text-navy-900">{formatFileSize(cat.bytes)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 text-[11px] text-slate-500">
+                  <span className="truncate">
+                    Origem: <strong className="font-semibold text-navy-900">{storageStats.bucketName}</strong>
+                  </span>
+                  <span>
+                    {new Date(storageStats.updatedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
+                  </span>
+                </div>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="card p-5">
             <div className="mb-3 flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
                 <Database className="h-5 w-5" />
               </span>
-              <h2 className="section-title">Armazenamento local</h2>
+              <div>
+                <h2 className="section-title">Infraestrutura conectada</h2>
+                <p className="text-xs text-slate-500">Status atual do banco de dados e mídia.</p>
+              </div>
             </div>
-            <p className="text-sm leading-relaxed text-slate-600">
-              Esta demonstração funciona 100% no navegador. Os dados ficam salvos no <strong className="text-navy-900">localStorage</strong> e nenhuma
-              informação é enviada para servidores externos.
-            </p>
-            <ul className="mt-3 space-y-2 text-xs text-slate-500">
-              <li className="flex items-start gap-2">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" /> Dados fictícios de imóveis, empresas, usuários e assinaturas.
+            <ul className="mt-3 space-y-2.5 text-xs text-slate-600">
+              <li className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
+                <span className="font-medium text-slate-600">Banco de dados</span>
+                <Badge tone={supabaseOnline ? 'green' : 'slate'}>
+                  {supabaseOnline ? 'Supabase (PostgreSQL)' : 'LocalStorage (Demo)'}
+                </Badge>
               </li>
-              <li className="flex items-start gap-2">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" /> Persistência entre recarregamentos e abas do mesmo navegador.
+              <li className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
+                <span className="font-medium text-slate-600">Arquivos e fotos</span>
+                <Badge tone={r2Online ? 'green' : 'amber'}>
+                  {r2Online ? 'Cloudflare R2' : 'Local (WebP inline)'}
+                </Badge>
               </li>
-              <li className="flex items-start gap-2">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" /> Pronto para trocar pelos repositórios Supabase sem alterar as telas.
+              <li className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2">
+                <span className="font-medium text-slate-600">Autenticação</span>
+                <Badge tone={supabaseOnline ? 'green' : 'slate'}>
+                  {supabaseOnline ? 'Supabase Auth + RLS' : 'Modo demonstração'}
+                </Badge>
               </li>
             </ul>
           </section>
 
-          <section className="card border-red-100 p-5">
-            <div className="mb-3 flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
-                <TriangleExclamationPoint className="h-5 w-5" />
-              </span>
-              <h2 className="section-title">Zona de risco</h2>
-            </div>
-            <p className="text-sm leading-relaxed text-slate-600">
-              Restaure todos os dados de demonstração (imóveis, empresas, usuários, assinaturas, importações e logs) ao estado inicial de fábrica. Todas as
-              alterações feitas neste navegador serão descartadas.
-            </p>
-            <Button variant="danger" className="mt-4 w-full" leftIcon={<RotateCcw className="h-4 w-4" />} onClick={() => setResetOpen(true)}>
-              Restaurar dados de demonstração
-            </Button>
-          </section>
+          {env.isDemo && (
+            <section className="card border-red-100 p-5">
+              <div className="mb-3 flex items-center gap-3">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-50 text-red-600">
+                  <TriangleExclamationPoint className="h-5 w-5" />
+                </span>
+                <h2 className="section-title">Zona de risco</h2>
+              </div>
+              <p className="text-sm leading-relaxed text-slate-600">
+                Restaure todos os dados de demonstração (imóveis, empresas, usuários, assinaturas, importações e logs) ao estado inicial de fábrica. Todas as
+                alterações feitas neste navegador serão descartadas.
+              </p>
+              <Button variant="danger" className="mt-4 w-full" leftIcon={<RotateCcw className="h-4 w-4" />} onClick={() => setResetOpen(true)}>
+                Restaurar dados de demonstração
+              </Button>
+            </section>
+          )}
         </div>
       </form>
 

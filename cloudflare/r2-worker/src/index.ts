@@ -1,5 +1,6 @@
 export interface Env {
   MEDIA_BUCKET: R2Bucket
+  BUCKET_NAME?: string
   ALLOWED_ORIGINS?: string
   PUBLIC_BASE_URL?: string
   SUPABASE_URL?: string
@@ -381,6 +382,75 @@ async function handleGetFile(key: string, request: Request, env: Env): Promise<R
   return new Response(object.body, { headers })
 }
 
+async function handleStats(request: Request, env: Env): Promise<Response> {
+  if (!isOriginAllowed(request, env)) {
+    return jsonResponse({ error: 'Origem não autorizada.' }, 403, request, env)
+  }
+
+  const user = await verifySupabaseJwt(request, env)
+  if (!user) {
+    return jsonResponse({ error: 'Sessão inválida ou expirada.' }, 401, request, env)
+  }
+
+  const master = await isMasterUser(user, env)
+  if (!master) {
+    logEvent('stats.forbidden', { userId: user.id })
+    return jsonResponse({ error: 'Apenas o administrador master pode consultar o uso de disco.' }, 403, request, env)
+  }
+
+  const byFolder: Record<string, { bytes: number; count: number }> = {
+    properties: { bytes: 0, count: 0 },
+    banners: { bytes: 0, count: 0 },
+    avatars: { bytes: 0, count: 0 },
+    companies: { bytes: 0, count: 0 },
+    branding: { bytes: 0, count: 0 },
+    developments: { bytes: 0, count: 0 },
+    pdfs: { bytes: 0, count: 0 },
+    other: { bytes: 0, count: 0 },
+  }
+
+  let totalBytes = 0
+  let totalObjects = 0
+  let cursor: string | undefined
+  let truncated = false
+  let pages = 0
+  const MAX_PAGES = 25
+
+  do {
+    const listed = await env.MEDIA_BUCKET.list({ cursor, limit: 1000 })
+    for (const obj of listed.objects) {
+      const size = obj.size ?? 0
+      totalBytes += size
+      totalObjects += 1
+      const folder = obj.key.split('/')[0] ?? 'other'
+      const bucket = byFolder[folder] ?? byFolder.other
+      bucket.bytes += size
+      bucket.count += 1
+    }
+    truncated = listed.truncated
+    cursor = listed.truncated ? listed.cursor : undefined
+    pages += 1
+  } while (truncated && cursor && pages < MAX_PAGES)
+
+  const FREE_TIER_BYTES = 10 * 1024 * 1024 * 1024 // 10 GB grátis do Cloudflare R2
+
+  return jsonResponse(
+    {
+      provider: 'cloudflare_r2',
+      bucketName: (env.BUCKET_NAME ?? 'sistemafr-media').trim() || 'sistemafr-media',
+      totalBytes,
+      totalObjects,
+      freeTierBytes: FREE_TIER_BYTES,
+      truncated,
+      byFolder,
+      updatedAt: new Date().toISOString(),
+    },
+    200,
+    request,
+    env,
+  )
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') {
@@ -391,6 +461,10 @@ export default {
 
     if (request.method === 'GET' && url.pathname === '/health') {
       return jsonResponse({ ok: true, service: 'sistemafr-r2-media' }, 200, request, env)
+    }
+
+    if (request.method === 'GET' && url.pathname === '/stats') {
+      return handleStats(request, env)
     }
 
     if (request.method === 'POST' && url.pathname === '/upload') {

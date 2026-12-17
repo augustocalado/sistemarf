@@ -1,8 +1,26 @@
 import { env, isR2Active } from '@/config/env'
 import { getSupabaseAccessToken } from '@/lib/supabase'
+import { repositories } from '@/repositories'
+import { settingsService } from '@/services/settings/settingsService'
 import { compressImageFile } from '@/utils/images'
 
 export type StorageFolder = 'properties' | 'avatars' | 'companies' | 'banners' | 'branding' | 'developments' | 'pdfs'
+
+export interface FolderUsageStat {
+  bytes: number
+  count: number
+}
+
+export interface StorageUsageStats {
+  provider: 'local' | 'cloudflare_r2'
+  bucketName: string
+  totalBytes: number
+  totalObjects: number
+  freeTierBytes: number
+  truncated?: boolean
+  byFolder: Record<'properties' | 'banners' | 'avatars' | 'companies' | 'branding' | 'developments' | 'pdfs' | 'other', FolderUsageStat>
+  updatedAt: string
+}
 
 export interface UploadedImageResult {
   /** URL pública (Cloudflare R2) ou dataUrl WebP comprimido (modo local) */
@@ -96,9 +114,116 @@ export function extractR2KeyFromUrl(url: string): string | null {
  * - Com `VITE_STORAGE_PROVIDER=cloudflare_r2` e `VITE_R2_UPLOAD_ENDPOINT`: envia o arquivo otimizado ao Worker Cloudflare R2.
  * - Sem R2 configurado (modo demo/local): mantém a compressão WebP inline sem quebrar o funcionamento offline.
  */
+function estimateMediaBytes(url: string | undefined | null): number {
+  if (!url) return 0
+  if (url.startsWith('data:')) {
+    const commaIdx = url.indexOf(',')
+    if (commaIdx < 0) return url.length
+    const base64 = url.slice(commaIdx + 1)
+    return Math.round((base64.length * 3) / 4)
+  }
+  return 0
+}
+
+function emptyByFolder(): StorageUsageStats['byFolder'] {
+  return {
+    properties: { bytes: 0, count: 0 },
+    banners: { bytes: 0, count: 0 },
+    avatars: { bytes: 0, count: 0 },
+    companies: { bytes: 0, count: 0 },
+    branding: { bytes: 0, count: 0 },
+    developments: { bytes: 0, count: 0 },
+    pdfs: { bytes: 0, count: 0 },
+    other: { bytes: 0, count: 0 },
+  }
+}
+
+  /**
+   * Consulta o uso de disco atual:
+   * - Com Cloudflare R2 ativo: consulta `GET /stats` autenticado no Worker (apenas Master).
+   * - Sem R2 (modo local): calcula o espaço ocupado pelas mídias armazenadas localmente/no banco.
+   */
+async function computeLocalMediaStats(): Promise<StorageUsageStats> {
+  const byFolder = emptyByFolder()
+  const [properties, banners, companies, usersPage, developments, pdfsPage] = await Promise.all([
+    repositories.properties.listAll().catch(() => []),
+    repositories.banners.listAll().catch(() => []),
+    repositories.companies.listAll().catch(() => []),
+    repositories.users.list({ pageSize: 5000 }).catch(() => ({ data: [] })),
+    repositories.developments.listAll().catch(() => []),
+    repositories.pdfTables.list({ pageSize: 500 }).catch(() => ({ data: [] })),
+  ])
+
+  const track = (folder: keyof StorageUsageStats['byFolder'], url: string | undefined | null) => {
+    if (!url) return
+    const bytes = estimateMediaBytes(url)
+    if (bytes > 0 || url.startsWith('http://') || url.startsWith('https://')) {
+      byFolder[folder].count += 1
+      byFolder[folder].bytes += bytes
+    }
+  }
+
+  for (const p of properties) {
+    for (const img of p.images) track('properties', img)
+    if (p.pdfUrl) track('pdfs', p.pdfUrl)
+  }
+  for (const b of banners) track('banners', b.imageUrl)
+  for (const u of usersPage.data) track('avatars', u.avatarUrl)
+  for (const c of companies) track('companies', c.logoUrl)
+  for (const d of developments) {
+    for (const img of d.images) track('developments', img)
+    for (const fp of d.floorPlans) track('developments', fp)
+  }
+  for (const pdf of pdfsPage.data) track('pdfs', pdf.pdfUrl)
+
+  const settings = settingsService.get()
+  if (settings.logoUrl.startsWith('data:')) track('branding', settings.logoUrl)
+  if (settings.pwaIconUrl.startsWith('data:')) track('branding', settings.pwaIconUrl)
+
+  const totalBytes = Object.values(byFolder).reduce((acc, item) => acc + item.bytes, 0)
+  const totalObjects = Object.values(byFolder).reduce((acc, item) => acc + item.count, 0)
+
+  return {
+    provider: 'local',
+    bucketName: 'Armazenamento local (Cloudflare R2 pendente)',
+    totalBytes,
+    totalObjects,
+    freeTierBytes: 5 * 1024 * 1024, // Cota típica de 5 MB do navegador
+    byFolder,
+    updatedAt: new Date().toISOString(),
+  }
+}
+
 export const storageService = {
   isCloudflareEnabled(): boolean {
     return isR2Active()
+  },
+
+  async getUsageStats(): Promise<StorageUsageStats> {
+    if (!isR2Active()) {
+      return computeLocalMediaStats()
+    }
+
+    const response = await fetch(`${env.r2UploadEndpoint}/stats`, {
+      method: 'GET',
+      headers: await buildAuthHeaders(),
+    })
+
+    const payload = (await response.json().catch(() => ({}))) as Partial<StorageUsageStats> & { error?: string }
+    if (!response.ok || typeof payload.totalBytes !== 'number') {
+      throw new Error(payload.error || `Não foi possível consultar o uso de disco no Cloudflare R2 (HTTP ${response.status}).`)
+    }
+
+    return {
+      provider: 'cloudflare_r2',
+      bucketName: payload.bucketName || 'sistemafr-media',
+      totalBytes: payload.totalBytes,
+      totalObjects: payload.totalObjects ?? 0,
+      freeTierBytes: payload.freeTierBytes ?? 10 * 1024 * 1024 * 1024,
+      truncated: payload.truncated,
+      byFolder: { ...emptyByFolder(), ...(payload.byFolder ?? {}) },
+      updatedAt: payload.updatedAt || new Date().toISOString(),
+    }
   },
 
   async uploadImage(

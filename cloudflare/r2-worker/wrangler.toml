@@ -14,6 +14,7 @@ binding = "MEDIA_BUCKET"
 bucket_name = "sistemafr-media"
 
 [vars]
+BUCKET_NAME = "sistemafr-media"
 # Domínios autorizados no CORS (separados por vírgula). Em produção inclua seu domínio Vercel/customizado.
 ALLOWED_ORIGINS = "http://localhost:5173,https://portallitoraneo.vercel.app"
 
