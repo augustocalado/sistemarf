@@ -1,18 +1,40 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
-import { CheckCircle2, FileText, Lock, Search, ShieldCheck } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Compass, FileText, Lock, MapPin, Search, ShieldCheck, Waves } from 'lucide-react'
+import { PublicBannerSlot } from '@/components/public/PublicBannerSlot'
 import { APP_NAME, APP_SLOGAN, ROLE_HOME } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
+import { useQuery } from '@/hooks/useQuery'
+import { bannerService } from '@/services/banners/bannerService'
 import { applySeoMeta } from '@/utils/seo'
+
+const COASTAL_REGIONS = [
+  {
+    region: 'Litoral Sul',
+    states: 'SC · PR · RS',
+    examples: 'Balneário Camboriú, Itapema, Porto Belo, Itajaí, Florianópolis, Bombinhas, Garopaba, Matinhos, Guaratuba e Torres.',
+  },
+  {
+    region: 'Litoral Sudeste',
+    states: 'SP · RJ · ES',
+    examples: 'Santos, Guarujá, Riviera de São Lourenço, Ilhabela, Ubatuba, Rio de Janeiro, Búzios, Cabo Frio, Angra dos Reis, Vitória e Vila Velha.',
+  },
+  {
+    region: 'Litoral Nordeste e Norte',
+    states: 'BA · SE · AL · PE · PB · RN · CE · PI · MA · PA · AP',
+    examples: 'Salvador, Porto Seguro, Aracaju, Maceió, Recife, Porto de Galinhas, João Pessoa, Natal, Fortaleza, Jericoacoara e São Luís.',
+  },
+]
 
 export function PublicAboutPage() {
   const { session } = useAuth()
   const adminHref = session ? ROLE_HOME[session.role] : '/admin'
+  const { data: activeBanners } = useQuery(() => bannerService.listActiveForHome(), [])
 
   useEffect(() => {
     return applySeoMeta({
       title: `Sobre | ${APP_NAME}`,
-      description: `${APP_NAME} — ${APP_SLOGAN} Conheça os diferenciais da plataforma imobiliária para corretores, imobiliárias e construtoras.`,
+      description: `${APP_NAME} — ${APP_SLOGAN} Trabalhamos com todas as cidades do litoral brasileiro, conectando imobiliárias, corretores e construtoras.`,
     })
   }, [])
 
@@ -24,13 +46,64 @@ export function PublicAboutPage() {
           <h1 className="mt-1.5 font-display text-3xl font-extrabold sm:text-4xl">
             {APP_NAME} — {APP_SLOGAN}
           </h1>
-          <p className="mt-3 max-w-2xl text-sm leading-relaxed text-navy-100/80 sm:text-base">
-            Conectamos imobiliárias, corretores autônomos e construtoras em um ambiente seguro para divulgação de carteiras, lançamentos e tabelas comerciais com privacidade garantida.
+          <p className="mt-3 max-w-3xl text-sm leading-relaxed text-navy-100/85 sm:text-base">
+            Trabalhamos com <strong>todas as cidades do litoral brasileiro</strong>, conectando compradores, investidores, corretores autônomos, imobiliárias e construtoras do Sul ao Norte do Brasil com privacidade e agilidade comercial.
           </p>
         </div>
       </section>
 
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-10 px-4 py-10 sm:px-6 lg:px-8">
+        <PublicBannerSlot slot="between_sections" banners={activeBanners ?? []} includeGlobal showAdvertiseFallback className="px-0 py-0" />
+
+        {/* Destaque de cobertura nacional em todo o litoral brasileiro */}
+        <section className="overflow-hidden rounded-3xl border border-line bg-white shadow-card">
+          <div className="grid lg:grid-cols-12">
+            <div className="bg-gradient-to-br from-navy-900 to-navy-950 p-7 text-white sm:p-9 lg:col-span-5">
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold tracking-wider text-accent-300 uppercase">
+                <Waves className="h-3.5 w-3.5" />
+                Cobertura Litorânea Nacional
+              </span>
+              <h2 className="mt-4 font-display text-2xl font-extrabold sm:text-3xl">
+                Presentes em todas as cidades do litoral brasileiro
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-navy-100/85">
+                Não importa em qual município costeiro você atua ou procura um imóvel: nossa vitrine permite cadastrar empreendimentos, casas, apartamentos e terrenos em toda a faixa litorânea do país, organizando automaticamente cidades e bairros para os buscadores e clientes.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link
+                  to="/cidades"
+                  className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent-500 px-4 text-xs font-bold text-white transition hover:bg-accent-600"
+                >
+                  <MapPin className="h-4 w-4" />
+                  Ver cidades cadastradas
+                </Link>
+                <Link
+                  to="/contato"
+                  className="inline-flex h-10 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-4 text-xs font-bold text-white transition hover:bg-white/20"
+                >
+                  Falar com a equipe
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="grid gap-4 p-6 sm:p-8 lg:col-span-7">
+              {COASTAL_REGIONS.map((item) => (
+                <div key={item.region} className="rounded-2xl border border-line bg-surface/65 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="flex items-center gap-2 text-sm font-extrabold text-navy-900">
+                      <Compass className="h-4 w-4 text-accent-500" />
+                      {item.region}
+                    </h3>
+                    <span className="rounded-full bg-navy-900 px-2.5 py-0.5 text-[10px] font-bold text-white">{item.states}</span>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{item.examples}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
         <div className="grid gap-6 lg:grid-cols-4">
           {[
             {
@@ -64,23 +137,31 @@ export function PublicAboutPage() {
           ))}
         </div>
 
-        <div className="mt-12 flex flex-col items-start justify-between gap-6 rounded-3xl bg-navy-900 px-6 py-8 text-white shadow-pop sm:flex-row sm:items-center sm:px-10">
+        <div className="flex flex-col items-start justify-between gap-6 rounded-3xl bg-navy-900 px-6 py-8 text-white shadow-pop sm:flex-row sm:items-center sm:px-10">
           <div className="max-w-xl">
             <p className="text-xs font-bold tracking-[0.14em] text-accent-400 uppercase">Painel de Gestão</p>
             <h2 className="mt-1.5 font-display text-2xl font-extrabold">
-              Você é corretor, imobiliária ou administrador?
+              Você é corretor, imobiliária ou construtora do litoral?
             </h2>
             <p className="mt-1.5 text-sm text-navy-100/80">
-              Acesse o painel completo para cadastrar seus imóveis, gerenciar links de tabelas em PDF, acompanhar equipe e contratar planos pelo Mercado Pago.
+              Acesse o painel completo para cadastrar seus imóveis em qualquer cidade litorânea, gerenciar links de tabelas em PDF, acompanhar equipe e contratar planos pelo Mercado Pago.
             </p>
           </div>
-          <Link
-            to={adminHref}
-            className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl bg-accent-500 px-6 text-sm font-bold text-white shadow-lg shadow-accent-500/25 transition hover:bg-accent-600"
-          >
-            <ShieldCheck className="h-4.5 w-4.5" />
-            {session ? 'Ir para o Painel Admin' : 'Acesso Admin'}
-          </Link>
+          <div className="flex flex-wrap gap-3">
+            <Link
+              to="/contato"
+              className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl border border-white/25 bg-white/10 px-5 text-sm font-bold text-white transition hover:bg-white/20"
+            >
+              Entrar em contato
+            </Link>
+            <Link
+              to={adminHref}
+              className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl bg-accent-500 px-6 text-sm font-bold text-white shadow-lg shadow-accent-500/25 transition hover:bg-accent-600"
+            >
+              <ShieldCheck className="h-4.5 w-4.5" />
+              {session ? 'Ir para o Painel Admin' : 'Acesso Admin'}
+            </Link>
+          </div>
         </div>
       </div>
     </div>

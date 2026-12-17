@@ -17,6 +17,7 @@ import {
   MessageCircle,
   Tag,
 } from 'lucide-react'
+import { PublicBannerSlot } from '@/components/public/PublicBannerSlot'
 import { PublicPropertyCard } from '@/components/public/PublicPropertyCard'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button, buttonStyles } from '@/components/ui/Button'
@@ -26,6 +27,7 @@ import { PropertyStatusBadge } from '@/components/ui/StatusBadges'
 import { APP_NAME, PROPERTY_PURPOSE_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
 import { useQuery } from '@/hooks/useQuery'
+import { bannerService } from '@/services/banners/bannerService'
 import { propertyService } from '@/services/properties/propertyService'
 import { formatArea, formatCurrency } from '@/utils/format'
 import { applySeoMeta } from '@/utils/seo'
@@ -44,6 +46,7 @@ export function PublicPropertyDetailPage() {
 
   // Nunca passamos viewerId na página pública: endereço exato, proprietário e contato do dono permanecem protegidos.
   const { data, loading } = useQuery(() => propertyService.getDetail(id), [id])
+  const { data: activeBanners } = useQuery(() => bannerService.listActiveForHome(), [])
 
   useEffect(() => {
     if (!data?.property) return
@@ -264,6 +267,8 @@ export function PublicPropertyDetailPage() {
           </section>
         </aside>
       </div>
+
+      <PublicBannerSlot slot="between_sections" banners={activeBanners ?? []} includeGlobal showAdvertiseFallback className="px-0" />
 
       {similar.length > 0 && (
         <section className="pt-4">

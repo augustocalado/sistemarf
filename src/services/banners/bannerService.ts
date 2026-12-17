@@ -5,10 +5,11 @@ import { normalizeExternalUrl } from '@/services/imports/pdfTableService'
 import type { BannerSlot, PromotionalBanner, Session } from '@/types'
 
 export const BANNER_SLOT_LABELS: Record<BannerSlot, string> = {
-  hero_top: 'Topo da Home (visível logo ao abrir o site)',
-  hero_bottom: 'Destaque logo abaixo do banner principal/busca',
-  between_sections: 'Entre Imóveis e Lançamentos',
-  mid_showcase: 'Entre Parceiros e Cidades/Bairros',
+  hero_bottom: 'Destaque Principal da Home (logo abaixo do topo/busca)',
+  hero_top: 'Destaque Secundário abaixo do topo da Home',
+  between_sections: 'Páginas de Imóveis, Lançamentos, Anúncio e Sobre',
+  mid_showcase: 'Páginas de Parceiros, Cidades e Contato',
+  all_pages: 'Todas as páginas do portal (máxima exibição e receita)',
 }
 
 export type BannerRuntimeStatus = 'no_ar' | 'agendado' | 'expirado' | 'pausado'

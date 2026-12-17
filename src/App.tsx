@@ -8,6 +8,7 @@ import { LoginPage } from '@/pages/auth/LoginPage'
 import { HomePage } from '@/pages/public/HomePage'
 import { PublicAboutPage } from '@/pages/public/PublicAboutPage'
 import { PublicCitiesPage } from '@/pages/public/PublicCitiesPage'
+import { PublicContactPage } from '@/pages/public/PublicContactPage'
 import { PublicDevelopmentsPage } from '@/pages/public/PublicDevelopmentsPage'
 import { PublicPartnersPage } from '@/pages/public/PublicPartnersPage'
 import { PublicPropertiesPage } from '@/pages/public/PublicPropertiesPage'
@@ -92,6 +93,7 @@ export default function App() {
         <Route path="/parceiros" element={<PublicPartnersPage />} />
         <Route path="/cidades" element={<PublicCitiesPage />} />
         <Route path="/sobre" element={<PublicAboutPage />} />
+        <Route path="/contato" element={<PublicContactPage />} />
       </Route>
       <Route path="/admin" element={<AdminRedirect />} />
       <Route path="/login" element={<LoginPage />} />

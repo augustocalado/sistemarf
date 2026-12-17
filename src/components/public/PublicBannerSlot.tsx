@@ -1,19 +1,60 @@
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, Megaphone } from 'lucide-react'
 import type { BannerSlot, PromotionalBanner } from '@/types'
 import { cn } from '@/utils/cn'
 
 export function PublicBannerSlot({
   slot,
+  extraSlots = [],
   banners,
+  includeGlobal = false,
+  showAdvertiseFallback = false,
   className,
 }: {
   slot: BannerSlot
+  extraSlots?: BannerSlot[]
   banners: PromotionalBanner[]
+  includeGlobal?: boolean
+  showAdvertiseFallback?: boolean
   className?: string
 }) {
-  const items = banners.filter((b) => b.slot === slot)
-  if (items.length === 0) return null
+  const allowed = new Set<BannerSlot>([slot, ...extraSlots])
+  const seen = new Set<string>()
+  const items = banners.filter((b) => {
+    const matches = allowed.has(b.slot) || (includeGlobal && b.slot === 'all_pages')
+    if (!matches || seen.has(b.id)) return false
+    seen.add(b.id)
+    return true
+  })
+
+  if (items.length === 0) {
+    if (!showAdvertiseFallback) return null
+    return (
+      <section aria-label="Espaço publicitário disponível" className={cn('mx-auto max-w-7xl px-4 py-4 sm:px-6 lg:px-8', className)}>
+        <div className="flex flex-col items-start justify-between gap-4 rounded-2xl border border-dashed border-navy-300 bg-gradient-to-r from-navy-50 via-white to-accent-50/70 px-5 py-4 shadow-xs sm:flex-row sm:items-center">
+          <div className="flex items-start gap-3.5 sm:items-center">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-900 text-accent-400">
+              <Megaphone className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-[11px] font-bold tracking-[0.12em] text-accent-600 uppercase">Espaço Publicitário</p>
+              <p className="text-sm font-bold text-navy-900">
+                Anuncie sua imobiliária, construtora ou imóvel em destaque nesta página
+              </p>
+              <p className="text-xs text-slate-600">Alcance compradores e investidores em todas as cidades do litoral brasileiro.</p>
+            </div>
+          </div>
+          <Link
+            to="/contato?assunto=banner"
+            className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-accent-500 px-4 text-xs font-bold text-white shadow-sm transition hover:bg-accent-600"
+          >
+            Quero anunciar aqui
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+      </section>
+    )
+  }
 
   return (
     <section aria-label="Destaques patrocinados" className={cn('mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8', className)}>
@@ -73,7 +114,7 @@ export function PublicBannerSlot({
           }
 
           return (
-            <div key={banner.id} className="group">
+            <div key={banner.id} className="group block w-full">
               {content}
             </div>
           )

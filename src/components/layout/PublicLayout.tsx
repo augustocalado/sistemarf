@@ -15,6 +15,7 @@ const PUBLIC_NAV = [
   { to: '/parceiros', label: 'Parceiros' },
   { to: '/cidades', label: 'Cidades e bairros' },
   { to: '/sobre', label: 'Sobre' },
+  { to: '/contato', label: 'Contato' },
 ]
 
 export function PublicLayout() {
@@ -143,6 +144,11 @@ export function PublicLayout() {
                 <li>
                   <Link to="/sobre" className="hover:text-accent-400">
                     Sobre o portal
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/contato" className="hover:text-accent-400">
+                    Contato e Anúncios
                   </Link>
                 </li>
                 <li>

@@ -142,8 +142,6 @@ export function HomePage() {
 
   return (
     <div>
-      <PublicBannerSlot slot="hero_top" banners={activeBanners ?? []} className="pt-5 pb-4" />
-
       {/* Hero com busca específica ao lado da escrita */}
       <section className="relative overflow-hidden bg-navy-950 text-white">
         <img
@@ -352,7 +350,13 @@ export function HomePage() {
         </div>
       </section>
 
-      <PublicBannerSlot slot="hero_bottom" banners={activeBanners ?? []} />
+      <PublicBannerSlot
+        slot="hero_bottom"
+        extraSlots={['hero_top']}
+        banners={activeBanners ?? []}
+        includeGlobal
+        showAdvertiseFallback
+      />
 
       {/* Prévia rápida de Imóveis recentes */}
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
@@ -382,7 +386,7 @@ export function HomePage() {
         )}
       </section>
 
-      <PublicBannerSlot slot="between_sections" banners={activeBanners ?? []} />
+      <PublicBannerSlot slot="between_sections" banners={activeBanners ?? []} showAdvertiseFallback />
 
       {/* Prévia rápida de Lançamentos */}
       {(catalogMeta?.developments.length ?? 0) > 0 && (
@@ -436,7 +440,7 @@ export function HomePage() {
         </section>
       )}
 
-      <PublicBannerSlot slot="mid_showcase" banners={activeBanners ?? []} />
+      <PublicBannerSlot slot="mid_showcase" banners={activeBanners ?? []} showAdvertiseFallback />
 
       {/* Atalhos para as demais páginas do portal */}
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">

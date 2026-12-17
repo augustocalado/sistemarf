@@ -49,7 +49,7 @@ function emptyBannerForm(): BannerFormState {
     title: '',
     subtitle: '',
     imageUrl: '',
-    slot: 'hero_top',
+    slot: 'hero_bottom',
     propertyId: '',
     targetUrl: '',
     clientName: '',

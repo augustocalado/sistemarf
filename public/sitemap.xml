@@ -31,6 +31,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>/contato</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>/imoveis?cidade=Balne%C3%A1rio%20Cambori%C3%BA</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>

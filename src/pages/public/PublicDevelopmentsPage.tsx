@@ -105,7 +105,7 @@ export function PublicDevelopmentsPage() {
           </select>
         </div>
 
-        <PublicBannerSlot slot="between_sections" banners={activeBanners ?? []} className="px-0 pt-0" />
+        <PublicBannerSlot slot="between_sections" banners={activeBanners ?? []} includeGlobal showAdvertiseFallback className="px-0 pt-0" />
 
         {loading && !data ? (
           <div className="grid gap-6 md:grid-cols-3">

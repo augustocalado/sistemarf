@@ -73,7 +73,7 @@ export function PublicPartnersPage() {
           </div>
         </div>
 
-        <PublicBannerSlot slot="mid_showcase" banners={activeBanners ?? []} className="px-0 py-0" />
+        <PublicBannerSlot slot="mid_showcase" banners={activeBanners ?? []} includeGlobal showAdvertiseFallback className="px-0 py-0" />
 
         <section>
           <div className="mb-4 flex items-center gap-2">

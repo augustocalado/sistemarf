@@ -1,8 +1,10 @@
 import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, MapPin } from 'lucide-react'
+import { PublicBannerSlot } from '@/components/public/PublicBannerSlot'
 import { APP_NAME } from '@/config/app'
 import { useQuery } from '@/hooks/useQuery'
+import { bannerService } from '@/services/banners/bannerService'
 import { propertyService } from '@/services/properties/propertyService'
 import { applySeoMeta } from '@/utils/seo'
 
@@ -21,6 +23,7 @@ function buildPropertiesLocationUrl(cityName: string, neighborhoodName?: string)
 }
 
 export function PublicCitiesPage() {
+  const { data: activeBanners } = useQuery(() => bannerService.listActiveForHome(), [])
   const { data: locations } = useQuery(async () => {
     const allProps = await propertyService.search({ pageSize: 500 })
     const cityMap = new Map<string, { state: string; total: number; neighborhoods: Map<string, number> }>()
@@ -101,7 +104,9 @@ export function PublicCitiesPage() {
         </div>
       </section>
 
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-6 px-4 py-10 sm:px-6 lg:px-8">
+        <PublicBannerSlot slot="mid_showcase" banners={activeBanners ?? []} includeGlobal showAdvertiseFallback className="px-0 py-0" />
+
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {(locations ?? []).map((loc) => (
             <article key={loc.city} className="rounded-2xl border border-line bg-white p-5 shadow-card transition hover:border-navy-300">

@@ -304,7 +304,7 @@ export function PublicPropertiesPage() {
           </div>
         </section>
 
-        <PublicBannerSlot slot="between_sections" banners={activeBanners ?? []} className="px-0 pt-0" />
+        <PublicBannerSlot slot="between_sections" banners={activeBanners ?? []} includeGlobal showAdvertiseFallback className="px-0 pt-0" />
 
         {loading && properties.length === 0 ? (
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
