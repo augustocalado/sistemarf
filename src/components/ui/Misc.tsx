@@ -88,7 +88,17 @@ export function StatCard({ label, value, icon, hint, trend, tone = 'navy', loadi
 
 const AVATAR_COLORS = ['bg-navy-700', 'bg-accent-500', 'bg-emerald-600', 'bg-sky-700', 'bg-violet-600', 'bg-rose-500', 'bg-teal-600']
 
-export function Avatar({ name, size = 'md', className }: { name: string; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'; className?: string }) {
+export function Avatar({
+  name,
+  src,
+  size = 'md',
+  className,
+}: {
+  name: string
+  src?: string
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl'
+  className?: string
+}) {
   const sizeClass = {
     xs: 'h-6 w-6 text-[10px]',
     sm: 'h-8 w-8 text-[11px]',
@@ -96,6 +106,15 @@ export function Avatar({ name, size = 'md', className }: { name: string; size?: 
     lg: 'h-12 w-12 text-sm',
     xl: 'h-20 w-20 text-xl',
   }[size]
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        className={cn('inline-block shrink-0 rounded-full object-cover ring-2 ring-white', sizeClass, className)}
+      />
+    )
+  }
   const colorIndex = name.split('').reduce((acc, ch) => acc + ch.charCodeAt(0), 0) % AVATAR_COLORS.length
   return (
     <span

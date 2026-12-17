@@ -32,6 +32,7 @@ export interface User {
   bio?: string
   /** Vínculo com uma imobiliária (company_members) */
   companyId?: string | null
+  avatarUrl?: string
   city: string
   state: string
   status: EntityStatus
@@ -52,6 +53,7 @@ export interface Company {
   state: string
   address: string
   description?: string
+  logoUrl?: string
   status: EntityStatus
   planId: string | null
   createdAt: string

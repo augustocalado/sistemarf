@@ -1,8 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { BuildingComplex, Calendar, CreditCard, House, Mail, MapPin, Phone, Save, ShieldCheck, Users } from 'lucide-react'
+import { BuildingComplex, Calendar, Camera, CreditCard, House, Mail, MapPin, Phone, Save, ShieldCheck, Trash, Users } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback'
@@ -14,7 +14,9 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
 import { companyService } from '@/services/companies/companyService'
+import { userService } from '@/services/users/userService'
 import { formatDate, maskCnpj, maskPhone } from '@/utils/format'
+import { compressImageFile, formatFileSize } from '@/utils/images'
 
 const schema = z.object({
   name: z.string().trim().min(3, 'Informe o nome da imobiliária'),
@@ -32,9 +34,11 @@ type FormValues = z.infer<typeof schema>
 const STATE_OPTIONS = BRAZILIAN_STATES.map((s) => ({ value: s, label: s }))
 
 export function CompanyProfilePage() {
-  const { session } = useAuth()
+  const { session, refreshUser } = useAuth()
   const { toast } = useToast()
   const companyId = session?.companyId ?? ''
+  const logoInputRef = useRef<HTMLInputElement | null>(null)
+  const [uploadingLogo, setUploadingLogo] = useState(false)
 
   const { data: company, loading, error, reload } = useQuery(
     () => (companyId ? companyService.getById(companyId) : Promise.resolve(null)),
@@ -121,6 +125,39 @@ export function CompanyProfilePage() {
 
   const descriptionLength = (watch('description') ?? '').length
 
+  const handleLogoUpload = async (file: File | undefined) => {
+    if (!file || !session) return
+    setUploadingLogo(true)
+    try {
+      const res = await compressImageFile(file, { maxDimension: 512, maxBytes: 85_000 })
+      await companyService.update(company.id, { logoUrl: res.dataUrl }, session)
+      await userService.updateProfile(session.userId, { avatarUrl: res.dataUrl }, session)
+      await refreshUser()
+      reload()
+      toast.success(`Foto / logotipo da imobiliária atualizado (${formatFileSize(res.compressedBytes)}).`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível enviar a imagem.')
+    } finally {
+      setUploadingLogo(false)
+    }
+  }
+
+  const handleRemoveLogo = async () => {
+    if (!session) return
+    setUploadingLogo(true)
+    try {
+      await companyService.update(company.id, { logoUrl: '' }, session)
+      await userService.updateProfile(session.userId, { avatarUrl: '' }, session)
+      await refreshUser()
+      reload()
+      toast.info('Foto / logotipo da imobiliária removido.')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível remover a imagem.')
+    } finally {
+      setUploadingLogo(false)
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -131,21 +168,67 @@ export function CompanyProfilePage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px]">
         <form onSubmit={onSubmit} className="card p-5 sm:p-6" noValidate>
-          <div className="mb-6 flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-center">
-            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-navy-900 text-white shadow-sm">
-              <BuildingComplex className="h-8 w-8" />
-            </span>
-            <div className="min-w-0">
-              <h2 className="text-lg font-bold text-navy-900">{company.name}</h2>
-              <p className="mt-0.5 flex items-center gap-1.5 text-sm text-slate-500">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-accent-500" />
-                {company.city}/{company.state} · CNPJ {company.cnpj}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <EntityStatusBadge status={company.status} />
-                {company.subscriptionStatus && <SubscriptionStatusBadge status={company.subscriptionStatus} />}
-                {company.planName && <Badge tone="slate">Plano {company.planName}</Badge>}
+          <div className="mb-6 flex flex-col justify-between gap-4 border-b border-line pb-6 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              {company.logoUrl ? (
+                <img
+                  src={company.logoUrl}
+                  alt={company.name}
+                  className="h-16 w-16 shrink-0 rounded-2xl border border-line bg-white object-cover shadow-sm"
+                />
+              ) : (
+                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-navy-900 text-white shadow-sm">
+                  <BuildingComplex className="h-8 w-8" />
+                </span>
+              )}
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold text-navy-900">{company.name}</h2>
+                <p className="mt-0.5 flex items-center gap-1.5 text-sm text-slate-500">
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-accent-500" />
+                  {company.city}/{company.state} · CNPJ {company.cnpj}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <EntityStatusBadge status={company.status} />
+                  {company.subscriptionStatus && <SubscriptionStatusBadge status={company.subscriptionStatus} />}
+                  {company.planName && <Badge tone="slate">Plano {company.planName}</Badge>}
+                </div>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={logoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  void handleLogoUpload(e.target.files?.[0])
+                  e.target.value = ''
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                loading={uploadingLogo}
+                leftIcon={<Camera className="h-4 w-4" />}
+                onClick={() => logoInputRef.current?.click()}
+              >
+                {company.logoUrl ? 'Trocar foto' : 'Enviar foto'}
+              </Button>
+              {company.logoUrl && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={uploadingLogo}
+                  className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                  leftIcon={<Trash className="h-4 w-4" />}
+                  onClick={() => void handleRemoveLogo()}
+                >
+                  Remover
+                </Button>
+              )}
             </div>
           </div>
 

@@ -318,6 +318,27 @@ export function BannersPage() {
         <StatCard label="Receita de banners" value={formatCurrency(stats.totalRevenue)} icon={<Wallet className="h-5 w-5" />} hint="Soma informada nos anúncios" tone="blue" loading={loading && !banners} />
       </div>
 
+      {/* Faixa visível de valores configuráveis para clientes */}
+      <div className="card mb-4 flex flex-col justify-between gap-3 border-navy-200 bg-navy-50/40 p-4 sm:flex-row sm:items-center">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <span className="inline-flex items-center gap-1.5 font-bold text-navy-900 uppercase">
+            <Wallet className="h-4 w-4 text-accent-500" />
+            Valores exibidos para corretores e imobiliárias:
+          </span>
+          {settingsService
+            .get()
+            .bannerPackages.filter((p) => p.active)
+            .map((pkg) => (
+              <span key={pkg.id} className="rounded-full border border-line bg-white px-2.5 py-1 font-semibold text-navy-800">
+                {pkg.label}: {pkg.price > 0 ? formatCurrency(pkg.price) : 'Sob consulta'}
+              </span>
+            ))}
+        </div>
+        <Button variant="outline" size="sm" leftIcon={<Pencil className="h-3.5 w-3.5" />} onClick={openPricingModal}>
+          Alterar valores
+        </Button>
+      </div>
+
       <div className="card mb-4 flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
         <div className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />

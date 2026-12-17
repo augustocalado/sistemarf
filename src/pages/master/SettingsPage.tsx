@@ -1,11 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
-import { useFieldArray, useForm } from 'react-hook-form'
+import { useRef, useState } from 'react'
+import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Database, ExternalLink, Globe, ImagePlus, LifeBuoy, MapPin, Plus, RotateCcw, Save, Settings, ShieldCheck, Smartphone, Trash, TriangleExclamationPoint } from 'lucide-react'
+import { Database, ExternalLink, Globe, ImagePlus, LifeBuoy, RotateCcw, Save, Settings, ShieldCheck, Smartphone, TriangleExclamationPoint } from 'lucide-react'
 import { Button, buttonStyles } from '@/components/ui/Button'
-import { Checkbox, Input, Select, Textarea } from '@/components/ui/Field'
+import { Checkbox, Input, Select } from '@/components/ui/Field'
 import { ConfirmDialog } from '@/components/ui/Modal'
 import { PageHeader } from '@/components/ui/Misc'
 import { useAuth } from '@/contexts/AuthContext'
@@ -21,13 +20,6 @@ import {
 import { parseNumberInput } from '@/utils/format'
 import { compressImageFile, formatFileSize } from '@/utils/images'
 
-const coastalRegionSchema = z.object({
-  id: z.string().min(1),
-  region: z.string().trim().min(2, 'Informe o nome da região'),
-  states: z.string().trim().min(2, 'Informe os estados (ex.: SP)'),
-  cities: z.string().trim().min(3, 'Informe as cidades atendidas'),
-})
-
 const schema = z.object({
   platformName: z.string().trim().min(2, 'Informe o nome da plataforma'),
   slogan: z.string().trim().min(3, 'Informe o slogan'),
@@ -40,10 +32,6 @@ const schema = z.object({
   googleSiteVerification: z.string().trim(),
   googleTagId: z.string().trim(),
   metaPixelId: z.string().trim(),
-  aboutLead: z.string().trim().min(10, 'Informe o texto introdutório da página Sobre'),
-  aboutCoverageTitle: z.string().trim().min(5, 'Informe o título da cobertura litorânea'),
-  aboutCoverageDescription: z.string().trim().min(10, 'Informe a descrição da cobertura litorânea'),
-  coastalRegions: z.array(coastalRegionSchema).min(1, 'Cadastre pelo menos uma região do litoral'),
   defaultTrialDays: z.string().refine((v) => {
     const n = parseNumberInput(v)
     return n !== undefined && Number.isInteger(n) && n >= 0 && n <= 90
@@ -71,10 +59,6 @@ function toFormValues(s: PlatformSettings): FormValues {
     googleSiteVerification: s.googleSiteVerification || '',
     googleTagId: s.googleTagId || '',
     metaPixelId: s.metaPixelId || '',
-    aboutLead: s.aboutLead,
-    aboutCoverageTitle: s.aboutCoverageTitle,
-    aboutCoverageDescription: s.aboutCoverageDescription,
-    coastalRegions: s.coastalRegions,
     defaultTrialDays: String(s.defaultTrialDays),
     defaultCycle: s.defaultCycle,
     timezone: s.timezone,
@@ -98,7 +82,6 @@ export function SettingsPage() {
 
   const {
     register,
-    control,
     handleSubmit,
     reset,
     watch,
@@ -108,17 +91,6 @@ export function SettingsPage() {
     resolver: zodResolver(schema),
     defaultValues: toFormValues(settingsService.get()),
   })
-
-  const { fields: regionFields, append: appendRegion, remove: removeRegion } = useFieldArray({
-    control,
-    name: 'coastalRegions',
-  })
-
-  useEffect(() => {
-    if (window.location.hash === '#sobre-litoral') {
-      document.getElementById('sobre-litoral')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    }
-  }, [])
 
   const currentLogo = watch('logoUrl') || DEFAULT_LOGO_URL
   const currentPwaIcon = watch('pwaIconUrl') || DEFAULT_PWA_ICON_URL
@@ -166,15 +138,6 @@ export function SettingsPage() {
       googleSiteVerification: values.googleSiteVerification.trim(),
       googleTagId: values.googleTagId.trim(),
       metaPixelId: values.metaPixelId.trim(),
-      aboutLead: values.aboutLead.trim(),
-      aboutCoverageTitle: values.aboutCoverageTitle.trim(),
-      aboutCoverageDescription: values.aboutCoverageDescription.trim(),
-      coastalRegions: values.coastalRegions.map((item) => ({
-        id: item.id,
-        region: item.region.trim(),
-        states: item.states.trim(),
-        cities: item.cities.trim(),
-      })),
       defaultTrialDays: parseNumberInput(values.defaultTrialDays) ?? 14,
       defaultCycle: values.defaultCycle,
       timezone: values.timezone,
@@ -364,124 +327,6 @@ export function SettingsPage() {
                     className="h-7 w-10 cursor-pointer rounded border border-line bg-white p-0.5"
                   />
                   <span className="font-mono text-[11px] text-slate-500">{currentThemeColor}</span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section id="sobre-litoral" className="card p-5">
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-navy-900 text-accent-400">
-                  <MapPin className="h-5 w-5" />
-                </span>
-                <div>
-                  <h2 className="section-title">Página Sobre e Cidades do Litoral</h2>
-                  <p className="text-xs text-slate-500">
-                    Edite os textos e todas as cidades litorâneas exibidas na página Sobre (ex.: Santos, Cubatão, Praia Grande e região).
-                  </p>
-                </div>
-              </div>
-              <Link to="/sobre" className={buttonStyles({ variant: 'outline', size: 'sm' })}>
-                <ExternalLink className="h-3.5 w-3.5" />
-                Ver página Sobre
-              </Link>
-            </div>
-
-            <div className="space-y-4">
-              <Textarea
-                label="Texto introdutório da página Sobre"
-                rows={2}
-                required
-                error={errors.aboutLead?.message}
-                {...register('aboutLead')}
-              />
-              <Input
-                label="Título do bloco de cobertura nacional"
-                required
-                error={errors.aboutCoverageTitle?.message}
-                {...register('aboutCoverageTitle')}
-              />
-              <Textarea
-                label="Descrição do bloco de cobertura nacional"
-                rows={3}
-                required
-                error={errors.aboutCoverageDescription?.message}
-                {...register('aboutCoverageDescription')}
-              />
-
-              <div className="border-t border-line pt-4">
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-xs font-bold tracking-wider text-navy-900 uppercase">Regiões e cidades em destaque</p>
-                    <p className="text-[11px] text-slate-500">Adicione, altere ou remova regiões e municípios mostrados ao público.</p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    leftIcon={<Plus className="h-3.5 w-3.5" />}
-                    onClick={() =>
-                      appendRegion({
-                        id: `reg-${Date.now()}`,
-                        region: '',
-                        states: '',
-                        cities: '',
-                      })
-                    }
-                  >
-                    Adicionar região
-                  </Button>
-                </div>
-
-                <div className="space-y-3">
-                  {regionFields.map((field, index) => (
-                    <div key={field.id} className="rounded-2xl border border-line bg-surface/70 p-4">
-                      <div className="grid gap-3 sm:grid-cols-12">
-                        <div className="sm:col-span-6">
-                          <Input
-                            label="Região / Litoral"
-                            required
-                            placeholder="Ex.: Baixada Santista & Litoral de SP"
-                            error={errors.coastalRegions?.[index]?.region?.message}
-                            {...register(`coastalRegions.${index}.region`)}
-                          />
-                        </div>
-                        <div className="sm:col-span-4">
-                          <Input
-                            label="Estados (UF)"
-                            required
-                            placeholder="Ex.: SP"
-                            error={errors.coastalRegions?.[index]?.states?.message}
-                            {...register(`coastalRegions.${index}.states`)}
-                          />
-                        </div>
-                        <div className="flex items-end sm:col-span-2">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            disabled={regionFields.length <= 1}
-                            onClick={() => removeRegion(index)}
-                            className="w-full text-red-600 hover:bg-red-50 hover:text-red-700"
-                            leftIcon={<Trash className="h-3.5 w-3.5" />}
-                          >
-                            Remover
-                          </Button>
-                        </div>
-                      </div>
-                      <div className="mt-3">
-                        <Textarea
-                          label="Cidades exibidas"
-                          rows={2}
-                          required
-                          placeholder="Ex.: Santos, Praia Grande, Cubatão, São Vicente, Guarujá..."
-                          error={errors.coastalRegions?.[index]?.cities?.message}
-                          {...register(`coastalRegions.${index}.cities`)}
-                        />
-                      </div>
-                    </div>
-                  ))}
                 </div>
               </div>
             </div>

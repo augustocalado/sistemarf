@@ -1,8 +1,8 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { BadgeCheck, BuildingComplex, CreditCard, Mail, MapPin, Phone, Save, ShieldCheck, UserRound } from 'lucide-react'
+import { BadgeCheck, BuildingComplex, Camera, CreditCard, Mail, MapPin, Phone, Save, ShieldCheck, Trash, UserRound } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { ErrorState, Skeleton } from '@/components/ui/Feedback'
@@ -14,8 +14,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
 import { userService } from '@/services/users/userService'
-import { formatDate } from '@/utils/format'
-import { maskPhone } from '@/utils/format'
+import { formatDate, maskPhone } from '@/utils/format'
+import { compressImageFile, formatFileSize } from '@/utils/images'
 
 const schema = z.object({
   name: z.string().trim().min(3, 'Informe seu nome completo'),
@@ -35,6 +35,8 @@ export function ProfilePage() {
   const { session, refreshUser } = useAuth()
   const { toast } = useToast()
   const userId = session?.userId ?? ''
+  const photoInputRef = useRef<HTMLInputElement | null>(null)
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
 
   const { data: user, loading, error, reload } = useQuery(
     () => (userId ? userService.getById(userId) : Promise.resolve(null)),
@@ -108,6 +110,37 @@ export function ProfilePage() {
 
   const bioLength = (watch('bio') ?? '').length
 
+  const handlePhotoUpload = async (file: File | undefined) => {
+    if (!file || !session) return
+    setUploadingPhoto(true)
+    try {
+      const res = await compressImageFile(file, { maxDimension: 512, maxBytes: 75_000 })
+      await userService.updateProfile(session.userId, { avatarUrl: res.dataUrl }, session)
+      await refreshUser()
+      reload()
+      toast.success(`Foto de perfil atualizada (${formatFileSize(res.compressedBytes)}).`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível enviar a foto.')
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
+
+  const handleRemovePhoto = async () => {
+    if (!session) return
+    setUploadingPhoto(true)
+    try {
+      await userService.updateProfile(session.userId, { avatarUrl: '' }, session)
+      await refreshUser()
+      reload()
+      toast.info('Foto de perfil removida.')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível remover a foto.')
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
+
   return (
     <div>
       <PageHeader
@@ -118,23 +151,61 @@ export function ProfilePage() {
 
       <div className="grid items-start gap-6 lg:grid-cols-[1fr_340px]">
         <form onSubmit={onSubmit} className="card p-5 sm:p-6" noValidate>
-          <div className="mb-6 flex flex-col gap-4 border-b border-line pb-6 sm:flex-row sm:items-center">
-            <Avatar name={user.name} size="xl" />
-            <div className="min-w-0">
-              <h2 className="text-lg font-bold text-navy-900">{user.name}</h2>
-              <p className="mt-0.5 text-sm text-slate-500">
-                {user.specialty || 'Corretor de imóveis'} · {user.city}/{user.state}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <Badge tone="navy">{ROLE_LABELS[user.role]}</Badge>
-                <EntityStatusBadge status={user.status} />
-                {user.creci && (
-                  <Badge tone="slate">
-                    <BadgeCheck className="h-3.5 w-3.5" />
-                    {user.creci}
-                  </Badge>
-                )}
+          <div className="mb-6 flex flex-col justify-between gap-4 border-b border-line pb-6 sm:flex-row sm:items-center">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+              <Avatar name={user.name} src={user.avatarUrl} size="xl" />
+              <div className="min-w-0">
+                <h2 className="text-lg font-bold text-navy-900">{user.name}</h2>
+                <p className="mt-0.5 text-sm text-slate-500">
+                  {user.specialty || 'Corretor de imóveis'} · {user.city}/{user.state}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <Badge tone="navy">{ROLE_LABELS[user.role]}</Badge>
+                  <EntityStatusBadge status={user.status} />
+                  {user.creci && (
+                    <Badge tone="slate">
+                      <BadgeCheck className="h-3.5 w-3.5" />
+                      {user.creci}
+                    </Badge>
+                  )}
+                </div>
               </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  void handlePhotoUpload(e.target.files?.[0])
+                  e.target.value = ''
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                loading={uploadingPhoto}
+                leftIcon={<Camera className="h-4 w-4" />}
+                onClick={() => photoInputRef.current?.click()}
+              >
+                {user.avatarUrl ? 'Trocar foto' : 'Enviar foto'}
+              </Button>
+              {user.avatarUrl && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={uploadingPhoto}
+                  className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                  leftIcon={<Trash className="h-4 w-4" />}
+                  onClick={() => void handleRemovePhoto()}
+                >
+                  Remover
+                </Button>
+              )}
             </div>
           </div>
 

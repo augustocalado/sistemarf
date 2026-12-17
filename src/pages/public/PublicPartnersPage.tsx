@@ -85,14 +85,22 @@ export function PublicPartnersPage() {
               <div key={company.id} className="card flex flex-col justify-between p-5">
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-900 text-sm font-extrabold text-accent-400">
-                      {company.name
-                        .split(' ')
-                        .slice(0, 2)
-                        .map((w) => w[0])
-                        .join('')
-                        .toUpperCase()}
-                    </span>
+                    {company.logoUrl ? (
+                      <img
+                        src={company.logoUrl}
+                        alt={company.name}
+                        className="h-11 w-11 shrink-0 rounded-xl border border-line bg-white object-cover"
+                      />
+                    ) : (
+                      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-navy-900 text-sm font-extrabold text-accent-400">
+                        {company.name
+                          .split(' ')
+                          .slice(0, 2)
+                          .map((w) => w[0])
+                          .join('')
+                          .toUpperCase()}
+                      </span>
+                    )}
                     <Badge tone="green">Parceiro ativo</Badge>
                   </div>
                   <h3 className="mt-4 text-base font-bold text-navy-900">{company.name}</h3>

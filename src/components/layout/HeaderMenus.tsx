@@ -165,7 +165,7 @@ const PROFILE_ROUTES: Record<Role, { profile: string; subscription: string }> = 
 }
 
 export function UserMenu() {
-  const { session, logout } = useAuth()
+  const { session, user, logout } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
@@ -190,7 +190,7 @@ export function UserMenu() {
         aria-expanded={open}
         aria-label="Menu do usuário"
       >
-        <Avatar name={session.name} size="sm" />
+        <Avatar name={session.name} src={user?.avatarUrl} size="sm" />
         <span className="hidden text-left sm:block">
           <span className="block max-w-[140px] truncate text-[13px] leading-tight font-semibold text-navy-900">{session.name}</span>
           <span className="block text-[11px] leading-tight text-slate-500">{ROLE_LABELS[session.role]}</span>
@@ -200,7 +200,7 @@ export function UserMenu() {
       {open && (
         <div className="absolute right-0 z-50 mt-2 w-64 animate-slide-up overflow-hidden rounded-2xl border border-line bg-white shadow-pop">
           <div className="flex items-center gap-3 border-b border-line px-4 py-3.5">
-            <Avatar name={session.name} size="md" />
+            <Avatar name={session.name} src={user?.avatarUrl} size="md" />
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-navy-900">{session.name}</p>
               <p className="truncate text-xs text-slate-500">{session.email}</p>

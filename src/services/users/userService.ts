@@ -188,7 +188,11 @@ export const userService = {
     await auditService.log(actor, 'user.delete', 'users', `Excluiu o usuário ${target.name}`, id)
   },
 
-  async updateProfile(id: string, data: Partial<Pick<User, 'name' | 'phone' | 'city' | 'state' | 'bio' | 'specialty' | 'creci'>>, actor: Session): Promise<User> {
+  async updateProfile(
+    id: string,
+    data: Partial<Pick<User, 'name' | 'phone' | 'city' | 'state' | 'bio' | 'specialty' | 'creci' | 'avatarUrl'>>,
+    actor: Session,
+  ): Promise<User> {
     const updated = await repositories.users.update(id, data)
     await auditService.log(actor, 'profile.update', 'profiles', 'Atualizou os dados do perfil', id)
     return updated
