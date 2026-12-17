@@ -19,11 +19,13 @@ const FILE_ICON_TONE: Record<string, string> = {
   xlsx: 'bg-emerald-50 text-emerald-600',
   csv: 'bg-sky-50 text-sky-600',
   xml: 'bg-violet-50 text-violet-600',
+  pdf: 'bg-red-50 text-red-600',
 }
 
 export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' }) {
   const { session } = useAuth()
   const [wizardOpen, setWizardOpen] = useState(false)
+  const [wizardMode, setWizardMode] = useState<'default' | 'pdf'>('default')
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 350)
   const [status, setStatus] = useState<ImportStatus | ''>('')
@@ -73,7 +75,7 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' 
       render: (row) => (
         <div className="flex items-center gap-3">
           <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${FILE_ICON_TONE[row.fileType] ?? 'bg-navy-50 text-navy-700'}`}>
-            {row.fileType === 'xml' ? <FileText className="h-5 w-5" /> : <FileSpreadsheet className="h-5 w-5" />}
+            {row.fileType === 'xml' || row.fileType === 'pdf' ? <FileText className="h-5 w-5" /> : <FileSpreadsheet className="h-5 w-5" />}
           </span>
           <div className="min-w-0">
             <p className="max-w-[240px] truncate font-semibold text-navy-900" title={row.fileName}>
@@ -127,15 +129,34 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' 
         title={scope === 'master' ? 'Importações de planilhas' : scope === 'broker' ? 'Importar tabelas e planilhas' : 'Importar planilha'}
         subtitle={
           scope === 'master'
-            ? 'Histórico de importações realizadas pelas imobiliárias, corretores e pelo administrador. Acompanhe quantos imóveis foram criados, duplicados ou rejeitados.'
+            ? 'Histórico de importações realizadas pelas imobiliárias, corretores e pelo administrador. Envie planilhas ou PDFs de imóveis para conversão automática.'
             : scope === 'broker'
-              ? 'Cadastre vários imóveis de uma vez enviando uma tabela XLSX, CSV ou XML. Endereço, proprietário e contato do proprietário ficam visíveis apenas para você.'
-              : 'Cadastre vários imóveis de uma vez enviando uma planilha XLSX, CSV ou XML. O assistente orienta mapeamento, validação e confirmação.'
+              ? 'Cadastre vários imóveis de uma vez enviando um PDF (convertido em planilha com fotos) ou uma tabela XLSX, CSV ou XML. Endereço, proprietário e contato do proprietário ficam visíveis apenas para você.'
+              : 'Cadastre vários imóveis de uma vez enviando um PDF (convertido em planilha com fotos) ou uma planilha XLSX, CSV ou XML.'
         }
         actions={
-          <Button variant="accent" leftIcon={<Upload className="h-4 w-4" />} onClick={() => setWizardOpen(true)}>
-            {scope === 'broker' ? 'Importar tabela' : 'Nova importação'}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              leftIcon={<FileText className="h-4 w-4" />}
+              onClick={() => {
+                setWizardMode('pdf')
+                setWizardOpen(true)
+              }}
+            >
+              Importar PDF
+            </Button>
+            <Button
+              variant="accent"
+              leftIcon={<Upload className="h-4 w-4" />}
+              onClick={() => {
+                setWizardMode('default')
+                setWizardOpen(true)
+              }}
+            >
+              {scope === 'broker' ? 'Importar tabela' : 'Nova importação'}
+            </Button>
+          </div>
         }
       />
 
@@ -197,9 +218,28 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' 
                   Limpar filtros
                 </Button>
               ) : (
-                <Button variant="accent" leftIcon={<Upload className="h-4 w-4" />} onClick={() => setWizardOpen(true)}>
-                  Importar planilha
-                </Button>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button
+                    variant="outline"
+                    leftIcon={<FileText className="h-4 w-4" />}
+                    onClick={() => {
+                      setWizardMode('pdf')
+                      setWizardOpen(true)
+                    }}
+                  >
+                    Importar PDF
+                  </Button>
+                  <Button
+                    variant="accent"
+                    leftIcon={<Upload className="h-4 w-4" />}
+                    onClick={() => {
+                      setWizardMode('default')
+                      setWizardOpen(true)
+                    }}
+                  >
+                    Importar planilha
+                  </Button>
+                </div>
               )
             }
           />
@@ -226,6 +266,7 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' 
         open={wizardOpen}
         onClose={() => setWizardOpen(false)}
         fixedCompanyId={scope === 'master' ? undefined : (session?.companyId ?? null)}
+        initialMode={wizardMode}
         onImported={() => reload()}
       />
 

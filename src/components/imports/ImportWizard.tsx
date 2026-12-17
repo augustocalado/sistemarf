@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, CircleCheckBig, CloudUpload, Download, FileSpreadsheet, FileText, TriangleExclamationPoint, Upload } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CircleCheckBig, CloudUpload, Download, FileSpreadsheet, FileText, Image as ImageIcon, TriangleExclamationPoint, Upload } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Select } from '@/components/ui/Field'
@@ -12,6 +12,7 @@ import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
 import { getDemoDataset, importService, parseCsvFile, suggestMapping, validateImport, type DemoDataset, type ValidatedRow } from '@/services/imports/importService'
+import { datasetToCsv, parsePdfFile } from '@/services/imports/pdfImportService'
 import type { ImportFileType, PropertyImport, Property } from '@/types'
 import { cn } from '@/utils/cn'
 import { downloadTextFile } from '@/utils/export'
@@ -19,10 +20,20 @@ import { downloadTextFile } from '@/utils/export'
 const STEPS = ['Arquivo', 'Mapeamento', 'Validação', 'Confirmação', 'Relatório']
 
 const FILE_TYPES: { type: ImportFileType; label: string; description: string }[] = [
+  { type: 'pdf', label: 'PDF (.pdf)', description: 'Converte imóveis e fotos em planilha' },
   { type: 'csv', label: 'CSV', description: 'Arquivo de texto separado por ponto e vírgula' },
   { type: 'xlsx', label: 'Excel (.xlsx)', description: 'Planilha de tabela de preços' },
   { type: 'xml', label: 'XML', description: 'Integração com sistemas de construtoras' },
 ]
+
+function firstImageFromValue(value: string | undefined): string {
+  if (!value) return ''
+  const first = value
+    .split(/\s*\|\s*|\r?\n+/)
+    .map((s) => s.trim())
+    .find((s) => s.startsWith('http://') || s.startsWith('https://') || s.startsWith('data:image/'))
+  return first ?? ''
+}
 
 const CSV_TEMPLATE = [
   'codigo;titulo;tipo;finalidade;preco;cidade;bairro;estado;endereco;proprietario;contato_proprietario;metragem;dormitorios;suites;vagas;construtora;empreendimento;status',
@@ -34,15 +45,17 @@ interface ImportWizardProps {
   onClose: () => void
   /** Empresa fixa (perfil imobiliária/corretor). No master o usuário escolhe. */
   fixedCompanyId?: string | null
+  initialMode?: 'default' | 'pdf'
   onImported?: (result: { record: PropertyImport; createdProperties: Property[] }) => void
 }
 
-export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: ImportWizardProps) {
+export function ImportWizard({ open, onClose, fixedCompanyId, initialMode = 'default', onImported }: ImportWizardProps) {
   const { session } = useAuth()
   const { toast } = useToast()
   const isMaster = session?.role === 'master'
   const isBroker = session?.role === 'broker'
   const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const pdfInputRef = useRef<HTMLInputElement | null>(null)
 
   const [step, setStep] = useState(0)
   const [dataset, setDataset] = useState<DemoDataset | null>(null)
@@ -51,6 +64,7 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
   const [rowFilter, setRowFilter] = useState<'all' | ValidatedRow['status']>('all')
   const [result, setResult] = useState<{ record: PropertyImport; createdProperties: Property[] } | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [parsingPdf, setParsingPdf] = useState(false)
 
   const { data: companies } = useQuery(() => (open && isMaster ? repositories.companies.listAll() : Promise.resolve([])), [open, isMaster])
   const { data: ownCompany } = useQuery(
@@ -67,6 +81,7 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
     setRowFilter('all')
     setResult(null)
     setSubmitting(false)
+    setParsingPdf(false)
     setCompanyId(fixedCompanyId ?? (isMaster ? '' : (session?.companyId ?? '')))
   }, [fixedCompanyId, isMaster, session?.companyId])
 
@@ -78,6 +93,29 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
     setDataset(next)
     setMapping(suggestMapping(next.headers))
     setStep(1)
+  }
+
+  const updateRowField = (rowNumber: number, systemKey: string, value: string) => {
+    setDataset((prev) => {
+      if (!prev) return prev
+      const existingHeader = mapping[systemKey]
+      const targetHeader = existingHeader || systemKey
+      const nextHeaders = prev.headers.includes(targetHeader) ? prev.headers : [...prev.headers, targetHeader]
+      const nextRows = prev.rows.map((r) =>
+        r.rowNumber === rowNumber ? { ...r, data: { ...r.data, [targetHeader]: value } } : r,
+      )
+      return { ...prev, headers: nextHeaders, rows: nextRows }
+    })
+    if (!mapping[systemKey]) {
+      setMapping((prev) => ({ ...prev, [systemKey]: systemKey }))
+    }
+  }
+
+  const downloadConvertedSpreadsheet = () => {
+    if (!dataset) return
+    const baseName = dataset.fileName.replace(/\.[^.]+$/, '')
+    downloadTextFile(`${baseName}_planilha.csv`, datasetToCsv(dataset))
+    toast.success('Planilha convertida baixada com sucesso.')
   }
 
   const handleDemoType = (type: ImportFileType) => {
@@ -95,6 +133,23 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
       return
     }
     const ext = file.name.split('.').pop()?.toLowerCase()
+    if (ext === 'pdf') {
+      setParsingPdf(true)
+      try {
+        const parsed = await parsePdfFile(file)
+        loadDataset(parsed)
+        const photosCount = parsed.rows.filter((r) => Boolean(firstImageFromValue(r.data.foto ?? r.data.imagem))).length
+        toast.success(
+          `PDF convertido em planilha com ${parsed.rows.length} imóvel(is)${photosCount > 0 ? ` e ${photosCount} foto(s) extraída(s)` : ''}.`,
+          'PDF convertido',
+        )
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'Não foi possível ler e converter o PDF.')
+      } finally {
+        setParsingPdf(false)
+      }
+      return
+    }
     if (ext === 'csv') {
       try {
         const parsed = await parseCsvFile(file)
@@ -114,7 +169,7 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
       )
       return
     }
-    toast.error('Formato não suportado. Envie um arquivo .xlsx, .csv ou .xml.')
+    toast.error('Formato não suportado. Envie um arquivo .pdf, .xlsx, .csv ou .xml.')
   }
 
   const validatedRows = useMemo<ValidatedRow[]>(() => {
@@ -179,25 +234,42 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
       open={open}
       onClose={onClose}
       size="2xl"
-      title="Importar imóveis por planilha"
-      description="Upload → mapeamento de colunas → validação → pré-visualização → confirmação → relatório."
+      title={initialMode === 'pdf' || dataset?.fileType === 'pdf' ? 'Importar PDF e converter em planilha' : 'Importar imóveis por planilha'}
+      description={
+        initialMode === 'pdf' || dataset?.fileType === 'pdf'
+          ? 'Envie o PDF dos imóveis → conversão automática em planilha + extração das fotos → validação → importação.'
+          : 'Upload → mapeamento de colunas → validação → pré-visualização → confirmação → relatório.'
+      }
       footer={
         step === 4 ? (
-          <Button variant="primary" onClick={onClose}>
-            Concluir
-          </Button>
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            {dataset && (
+              <Button variant="outline" size="sm" leftIcon={<Download className="h-4 w-4" />} onClick={downloadConvertedSpreadsheet}>
+                Baixar planilha convertida (.csv)
+              </Button>
+            )}
+            <Button variant="primary" className="ml-auto" onClick={onClose}>
+              Concluir
+            </Button>
+          </div>
         ) : (
           <>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="mr-auto"
-              leftIcon={<Download className="h-4 w-4" />}
-              onClick={() => downloadTextFile('modelo_importacao_sistemafr.csv', CSV_TEMPLATE)}
-            >
-              Baixar modelo CSV
-            </Button>
-            <Button variant="outline" onClick={step === 0 ? onClose : () => setStep((s) => Math.max(0, s - 1))} disabled={submitting}>
+            {dataset && (step === 1 || step === 2 || step === 3) ? (
+              <Button variant="ghost" size="sm" className="mr-auto" leftIcon={<Download className="h-4 w-4" />} onClick={downloadConvertedSpreadsheet}>
+                Baixar planilha (.csv)
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mr-auto"
+                leftIcon={<Download className="h-4 w-4" />}
+                onClick={() => downloadTextFile('modelo_importacao_sistemafr.csv', CSV_TEMPLATE)}
+              >
+                Baixar modelo CSV
+              </Button>
+            )}
+            <Button variant="outline" onClick={step === 0 ? onClose : () => setStep((s) => Math.max(0, s - 1))} disabled={submitting || parsingPdf}>
               {step === 0 ? 'Cancelar' : 'Voltar'}
             </Button>
             {step < 3 && (
@@ -280,48 +352,86 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
             className="flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-navy-200 bg-navy-50/40 px-6 py-9 text-center transition hover:border-accent-400 hover:bg-accent-50/30"
           >
             <span className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-accent-500 shadow-card">
-              <CloudUpload className="h-6 w-6" />
+              {parsingPdf ? <Spinner /> : <CloudUpload className="h-6 w-6" />}
             </span>
-            <p className="text-sm font-bold text-navy-900">Arraste o arquivo aqui ou escolha no seu computador</p>
-            <p className="mt-1 text-xs text-slate-500">Formatos aceitos: .xlsx, .csv e .xml · Tamanho máximo: 10 MB</p>
+            <p className="text-sm font-bold text-navy-900">
+              {parsingPdf
+                ? 'Lendo PDF, convertendo informações em planilha e extraindo fotos...'
+                : initialMode === 'pdf'
+                  ? 'Envie o arquivo PDF com os imóveis'
+                  : 'Arraste o arquivo aqui ou escolha no seu computador'}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {initialMode === 'pdf'
+                ? 'O sistema extrai automaticamente os dados dos imóveis e as fotos do PDF para planilha (.csv) e cadastro.'
+                : 'Formatos aceitos: .pdf, .xlsx, .csv e .xml · Tamanho máximo: 10 MB'}
+            </p>
             <input
               ref={fileInputRef}
               type="file"
-              accept=".csv,.xlsx,.xml"
+              accept=".pdf,.csv,.xlsx,.xml"
               className="hidden"
               onChange={(e) => {
                 void handleFile(e.target.files?.[0])
                 e.target.value = ''
               }}
             />
-            <Button variant="outline" size="sm" className="mt-4" leftIcon={<Upload className="h-4 w-4" />} onClick={() => fileInputRef.current?.click()}>
-              Selecionar arquivo
-            </Button>
+            <input
+              ref={pdfInputRef}
+              type="file"
+              accept=".pdf,application/pdf"
+              className="hidden"
+              onChange={(e) => {
+                void handleFile(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+              <Button
+                variant={initialMode === 'pdf' ? 'accent' : 'primary'}
+                size="sm"
+                leftIcon={<FileText className="h-4 w-4" />}
+                disabled={parsingPdf}
+                onClick={() => pdfInputRef.current?.click()}
+              >
+                Importar PDF
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                leftIcon={<Upload className="h-4 w-4" />}
+                disabled={parsingPdf}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Selecionar planilha (CSV / XLSX / XML)
+              </Button>
+            </div>
           </div>
 
           <div>
             <p className="mb-2 text-[13px] font-semibold text-navy-800">Ou use um arquivo de demonstração</p>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {FILE_TYPES.map((item) => (
                 <button
                   key={item.type}
                   type="button"
+                  disabled={parsingPdf}
                   onClick={() => handleDemoType(item.type)}
-                  className="group flex items-start gap-3 rounded-xl border border-line bg-white p-3.5 text-left transition hover:border-accent-400 hover:shadow-card"
+                  className="group flex items-start gap-3 rounded-xl border border-line bg-white p-3.5 text-left transition hover:border-accent-400 hover:shadow-card disabled:opacity-50"
                 >
                   <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy-700 transition group-hover:bg-accent-50 group-hover:text-accent-600">
-                    {item.type === 'xml' ? <FileText className="h-5 w-5" /> : <FileSpreadsheet className="h-5 w-5" />}
+                    {item.type === 'xml' || item.type === 'pdf' ? <FileText className="h-5 w-5" /> : <FileSpreadsheet className="h-5 w-5" />}
                   </span>
                   <span>
                     <span className="block text-sm font-bold text-navy-900">{item.label}</span>
                     <span className="mt-0.5 block text-[11px] leading-snug text-slate-500">{item.description}</span>
-                    <span className="mt-1.5 block text-[11px] font-semibold text-navy-600">{getDemoDataset(item.type).rows.length} linhas de exemplo</span>
+                    <span className="mt-1.5 block text-[11px] font-semibold text-navy-600">{getDemoDataset(item.type).rows.length} imóveis de exemplo</span>
                   </span>
                 </button>
               ))}
             </div>
             <p className="mt-2 text-[11px] text-slate-400">
-              Dica: o upload de CSV real já funciona. XLSX e XML reais serão processados na etapa Supabase; aqui eles usam o conteúdo de demonstração.
+              Dica: o envio de PDF e CSV reais já funciona agora (com extração automática para planilha e fotos no PDF). XLSX e XML reais serão processados na etapa Supabase.
             </p>
           </div>
         </div>
@@ -402,11 +512,19 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
                     {dataset.rows.slice(0, 5).map((row) => (
                       <tr key={row.rowNumber}>
                         <td className="px-2.5 py-2 text-slate-400">{row.rowNumber}</td>
-                        {dataset.headers.map((h) => (
-                          <td key={h} className="max-w-[160px] truncate px-2.5 py-2 whitespace-nowrap text-slate-600" title={row.data[h]}>
-                            {row.data[h] || '—'}
-                          </td>
-                        ))}
+                        {dataset.headers.map((h) => {
+                          const cell = row.data[h] ?? ''
+                          const thumb = firstImageFromValue(cell)
+                          return (
+                            <td key={h} className="max-w-[160px] truncate px-2.5 py-2 whitespace-nowrap text-slate-600" title={thumb ? 'Foto extraída' : cell}>
+                              {thumb ? (
+                                <img src={thumb} alt="Foto extraída" className="h-9 w-12 rounded-md border border-line object-cover" />
+                              ) : (
+                                cell || '—'
+                              )}
+                            </td>
+                          )
+                        })}
                       </tr>
                     ))}
                   </tbody>
@@ -445,17 +563,18 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
                 { id: 'invalid', label: 'Com erro', count: counts.invalid },
               ]}
             />
-            <p className="text-xs text-slate-500">Duplicadas e inválidas não serão importadas.</p>
+            <p className="text-xs text-slate-500">Você pode ajustar os campos diretamente na tabela antes de importar. Duplicadas e inválidas não serão importadas.</p>
           </div>
 
-          <div className="max-h-[300px] overflow-auto rounded-xl border border-line">
-            <table className="w-full min-w-[720px] text-left text-xs">
-              <thead className="sticky top-0 bg-slate-50">
+          <div className="max-h-[320px] overflow-auto rounded-xl border border-line">
+            <table className="w-full min-w-[780px] text-left text-xs">
+              <thead className="sticky top-0 z-10 bg-slate-50">
                 <tr>
                   <th className="border-b border-line px-3 py-2.5 font-bold text-slate-500">Linha</th>
+                  <th className="border-b border-line px-3 py-2.5 font-bold text-slate-500">Foto</th>
                   <th className="border-b border-line px-3 py-2.5 font-bold text-slate-500">Código</th>
                   <th className="border-b border-line px-3 py-2.5 font-bold text-slate-500">Título</th>
-                  <th className="border-b border-line px-3 py-2.5 font-bold text-slate-500">Cidade / Bairro</th>
+                  <th className="border-b border-line px-3 py-2.5 font-bold text-slate-500">Cidade / Bairro / UF</th>
                   <th className="border-b border-line px-3 py-2.5 font-bold text-slate-500">Preço</th>
                   <th className="border-b border-line px-3 py-2.5 font-bold text-slate-500">Situação</th>
                 </tr>
@@ -463,26 +582,76 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
               <tbody className="divide-y divide-line/70">
                 {filteredRows.map((row) => {
                   const badge = statusBadge(row.status)
+                  const thumb = firstImageFromValue(row.mapped.images)
                   return (
-                    <tr key={`${row.rowNumber}-${row.mapped.code}`} className={row.status === 'valid' ? 'bg-white' : 'bg-red-50/30'}>
+                    <tr key={row.rowNumber} className={row.status === 'valid' ? 'bg-white' : 'bg-red-50/30'}>
                       <td className="px-3 py-2.5 text-slate-400">{row.rowNumber}</td>
-                      <td className="px-3 py-2.5 font-semibold text-navy-900">{row.mapped.code || '—'}</td>
-                      <td className="max-w-[220px] px-3 py-2.5">
-                        <p className="truncate font-medium text-navy-900" title={row.mapped.title}>
-                          {row.mapped.title || '—'}
-                        </p>
+                      <td className="px-3 py-2.5">
+                        {thumb ? (
+                          <img src={thumb} alt={row.mapped.title || 'Foto'} className="h-10 w-14 rounded-lg border border-line object-cover" />
+                        ) : (
+                          <span className="flex h-10 w-14 items-center justify-center rounded-lg border border-dashed border-line bg-slate-50 text-slate-300" title="Sem foto extraída">
+                            <ImageIcon className="h-4 w-4" />
+                          </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <input
+                          value={row.mapped.code ?? ''}
+                          onChange={(e) => updateRowField(row.rowNumber, 'code', e.target.value)}
+                          aria-label={`Código da linha ${row.rowNumber}`}
+                          className="w-24 rounded-md border border-line bg-white px-2 py-1 text-xs font-semibold text-navy-900 uppercase outline-none focus:border-navy-500"
+                        />
+                      </td>
+                      <td className="max-w-[230px] px-3 py-2.5">
+                        <input
+                          value={row.mapped.title ?? ''}
+                          onChange={(e) => updateRowField(row.rowNumber, 'title', e.target.value)}
+                          aria-label={`Título da linha ${row.rowNumber}`}
+                          className="w-full rounded-md border border-line bg-white px-2 py-1 text-xs font-medium text-navy-900 outline-none focus:border-navy-500"
+                        />
                         {row.errors.length > 0 && (
-                          <p className="mt-0.5 flex items-start gap-1 text-[11px] leading-snug text-red-600">
+                          <p className="mt-1 flex items-start gap-1 text-[11px] leading-snug text-red-600">
                             <TriangleExclamationPoint className="mt-0.5 h-3 w-3 shrink-0" />
                             {row.errors.join(' · ')}
                           </p>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-slate-600">
-                        {row.mapped.city || '—'}
-                        {row.mapped.neighborhood ? ` / ${row.mapped.neighborhood}` : ''}
+                      <td className="px-3 py-2.5">
+                        <div className="flex items-center gap-1">
+                          <input
+                            value={row.mapped.city ?? ''}
+                            placeholder="Cidade"
+                            onChange={(e) => updateRowField(row.rowNumber, 'city', e.target.value)}
+                            aria-label={`Cidade da linha ${row.rowNumber}`}
+                            className="w-28 rounded-md border border-line bg-white px-2 py-1 text-xs text-slate-700 outline-none focus:border-navy-500"
+                          />
+                          <input
+                            value={row.mapped.neighborhood ?? ''}
+                            placeholder="Bairro"
+                            onChange={(e) => updateRowField(row.rowNumber, 'neighborhood', e.target.value)}
+                            aria-label={`Bairro da linha ${row.rowNumber}`}
+                            className="w-24 rounded-md border border-line bg-white px-2 py-1 text-xs text-slate-700 outline-none focus:border-navy-500"
+                          />
+                          <input
+                            value={row.mapped.state ?? ''}
+                            placeholder="UF"
+                            maxLength={2}
+                            onChange={(e) => updateRowField(row.rowNumber, 'state', e.target.value.toUpperCase())}
+                            aria-label={`Estado da linha ${row.rowNumber}`}
+                            className="w-10 rounded-md border border-line bg-white px-1.5 py-1 text-center text-xs text-slate-700 uppercase outline-none focus:border-navy-500"
+                          />
+                        </div>
                       </td>
-                      <td className="px-3 py-2.5 whitespace-nowrap text-slate-600">{row.mapped.price || '—'}</td>
+                      <td className="px-3 py-2.5">
+                        <input
+                          value={row.mapped.price ?? ''}
+                          placeholder="Valor"
+                          onChange={(e) => updateRowField(row.rowNumber, 'price', e.target.value)}
+                          aria-label={`Preço da linha ${row.rowNumber}`}
+                          className="w-24 rounded-md border border-line bg-white px-2 py-1 text-xs text-slate-700 outline-none focus:border-navy-500"
+                        />
+                      </td>
                       <td className="px-3 py-2.5">
                         <Badge tone={badge.tone}>{badge.label}</Badge>
                       </td>
@@ -491,7 +660,7 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
                 })}
                 {filteredRows.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
+                    <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
                       Nenhuma linha nesta situação.
                     </td>
                   </tr>
@@ -572,6 +741,7 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
               <table className="w-full text-left text-xs">
                 <thead className="bg-slate-50">
                   <tr>
+                    <th className="px-3 py-2.5 font-bold text-slate-500">Foto</th>
                     <th className="px-3 py-2.5 font-bold text-slate-500">Código</th>
                     <th className="px-3 py-2.5 font-bold text-slate-500">Imóvel importado</th>
                     <th className="px-3 py-2.5 font-bold text-slate-500">Cidade</th>
@@ -581,6 +751,9 @@ export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: Impo
                 <tbody className="divide-y divide-line/70">
                   {result.createdProperties.map((p) => (
                     <tr key={p.id}>
+                      <td className="px-3 py-2.5">
+                        <img src={p.images[0]} alt={p.title} className="h-9 w-12 rounded-md border border-line object-cover" />
+                      </td>
                       <td className="px-3 py-2.5 font-semibold text-navy-900">{p.code}</td>
                       <td className="max-w-[280px] truncate px-3 py-2.5 text-navy-800">{p.title}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap text-slate-600">

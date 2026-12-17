@@ -263,7 +263,7 @@ export interface SearchHistory {
 /* Importação, auditoria e histórico                                   */
 /* ------------------------------------------------------------------ */
 
-export type ImportFileType = 'xlsx' | 'csv' | 'xml'
+export type ImportFileType = 'xlsx' | 'csv' | 'xml' | 'pdf'
 export type ImportStatus = 'completed' | 'processing' | 'failed'
 
 export interface PropertyImport {

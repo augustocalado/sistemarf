@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Eye, FileSpreadsheet, House, Pencil, Plus, Search, Trash } from 'lucide-react'
+import { Eye, FileSpreadsheet, FileText, House, Pencil, Plus, Search, Trash } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button, buttonStyles } from '@/components/ui/Button'
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable'
@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/ui/Feedback'
 import { ConfirmDialog } from '@/components/ui/Modal'
 import { PageHeader, SmartImage } from '@/components/ui/Misc'
 import { PropertyStatusBadge } from '@/components/ui/StatusBadges'
+import { ImportWizard } from '@/components/imports/ImportWizard'
 import { PropertyFormModal } from '@/components/property/PropertyFormModal'
 import { PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
 import { canManageProperty } from '@/config/permissions'
@@ -35,6 +36,7 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
   const [pageSize, setPageSize] = useState(8)
   const [sort, setSort] = useState<{ by: string; dir: 'asc' | 'desc' }>({ by: 'createdAt', dir: 'desc' })
   const [formOpen, setFormOpen] = useState(false)
+  const [pdfWizardOpen, setPdfWizardOpen] = useState(false)
   const [editing, setEditing] = useState<Property | null>(null)
   const [deleting, setDeleting] = useState<PropertyView | null>(null)
   const [busy, setBusy] = useState(false)
@@ -242,6 +244,9 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
         }
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button variant="outline" leftIcon={<FileText className="h-4 w-4" />} onClick={() => setPdfWizardOpen(true)}>
+              Importar PDF
+            </Button>
             {scope === 'broker' && (
               <Link to="/corretor/importacao" className={buttonStyles({ variant: 'outline' })}>
                 <FileSpreadsheet className="h-4 w-4" />
@@ -384,6 +389,14 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
         property={editing}
         defaultCompanyId={scope === 'master' ? undefined : (session?.companyId ?? undefined)}
         onSaved={() => reload()}
+      />
+
+      <ImportWizard
+        open={pdfWizardOpen}
+        onClose={() => setPdfWizardOpen(false)}
+        fixedCompanyId={scope === 'master' ? undefined : (session?.companyId ?? null)}
+        initialMode="pdf"
+        onImported={() => reload()}
       />
 
       <ConfirmDialog
