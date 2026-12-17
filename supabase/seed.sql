@@ -126,7 +126,7 @@ values (
     "canonicalBaseUrl": "https://www.portalitoraneo.com.br",
     "googleSiteVerification": "6i0TbYiG0JjsWnjB-1elu1qaIXCOx3crKOnpc0rZr_k",
     "defaultTrialDays": 14,
-    "allowPublicSignup": true,
+    "allowPublicSignup": false,
     "maintenanceMode": false,
     "notifyNewSubscriptions": true,
     "notifyOverdueInvoices": true,

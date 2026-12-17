@@ -3,7 +3,9 @@ import { LogoMark } from '@/components/brand/Logo'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { PublicLayout } from '@/components/layout/PublicLayout'
 import { ROLE_HOME } from '@/config/app'
+import { env } from '@/config/env'
 import { useAuth } from '@/contexts/AuthContext'
+import { settingsService } from '@/services/settings/settingsService'
 import { LoginPage } from '@/pages/auth/LoginPage'
 import { HomePage } from '@/pages/public/HomePage'
 import { PublicAboutPage } from '@/pages/public/PublicAboutPage'
@@ -59,29 +61,55 @@ function FullScreenLoader() {
   )
 }
 
-/** Exige sessão ativa; caso contrário, redireciona para o login. */
+/** Exige sessão ativa, usuário validado no banco e status ativo; caso contrário redireciona para /login. */
 function RequireAuth() {
-  const { session, initializing } = useAuth()
+  const { session, user, initializing, logout } = useAuth()
   const location = useLocation()
   if (initializing) return <FullScreenLoader />
-  if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  const invalidProvider = env.dataProvider === 'supabase' && session?.provider !== 'supabase'
+  if (!session || !user || user.status !== 'active' || invalidProvider) {
+    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  }
+  const settings = settingsService.get()
+  if (settings.maintenanceMode && user.role !== 'master') {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-surface px-4 text-center">
+        <LogoMark size={52} />
+        <h1 className="mt-4 font-display text-2xl font-extrabold text-navy-900">Painel em manutenção</h1>
+        <p className="mt-2 max-w-md text-sm text-slate-500">
+          O acesso ao painel está temporariamente restrito à administração. Tente novamente mais tarde.
+        </p>
+        <button
+          type="button"
+          onClick={() => void logout()}
+          className="mt-5 rounded-xl bg-navy-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-navy-800"
+        >
+          Sair
+        </button>
+      </div>
+    )
+  }
   return <Outlet />
 }
 
-/** Exige um perfil específico; perfis diferentes voltam para a própria home. */
+/** Exige um perfil específico validado pelo registro real do usuário no banco. */
 function RequireRole({ role }: { role: Role }) {
-  const { session, initializing } = useAuth()
+  const { session, user, initializing } = useAuth()
   if (initializing) return <FullScreenLoader />
-  if (!session) return <Navigate to="/login" replace />
-  if (session.role !== role) return <Navigate to={ROLE_HOME[session.role]} replace />
+  const invalidProvider = env.dataProvider === 'supabase' && session?.provider !== 'supabase'
+  if (!session || !user || user.status !== 'active' || invalidProvider) {
+    return <Navigate to="/login" replace />
+  }
+  if (user.role !== role) return <Navigate to={ROLE_HOME[user.role]} replace />
   return <Outlet />
 }
 
 /** Acesso ao painel administrativo: leva ao painel do perfil logado ou ao login. */
 function AdminRedirect() {
-  const { session, initializing } = useAuth()
+  const { session, user, initializing } = useAuth()
   if (initializing) return <FullScreenLoader />
-  return <Navigate to={session ? ROLE_HOME[session.role] : '/login'} replace />
+  const valid = Boolean(session && user && user.status === 'active' && (env.dataProvider !== 'supabase' || session.provider === 'supabase'))
+  return <Navigate to={valid && user ? ROLE_HOME[user.role] : '/login'} replace />
 }
 
 export default function App() {

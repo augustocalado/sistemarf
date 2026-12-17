@@ -1,9 +1,10 @@
 import { getReferenceDate } from '@/config/app'
-import { env, isSupabaseActive } from '@/config/env'
+import { env, isSupabaseActive, isSupabaseConfigured } from '@/config/env'
 import { getSupabaseClient } from '@/lib/supabase'
 import { repositories } from '@/repositories'
 import type { AuthCredentials, Session, SignUpPayload, Subscription, User } from '@/types'
 import { auditService } from '@/services/audit/auditService'
+import { settingsService } from '@/services/settings/settingsService'
 
 const SESSION_KEY = `${env.storagePrefix}:session:v1`
 
@@ -66,15 +67,20 @@ export const authService = {
    * Restaura a sessão atual (Supabase Auth em produção ou localStorage no modo demo).
    */
   async restoreSession(): Promise<{ session: Session; user: User } | null> {
-    if (isSupabaseActive()) {
-      const sb = getSupabaseClient()
-      const { data, error } = await sb.auth.getSession()
-      if (error || !data.session?.user) {
+    if (env.dataProvider === 'supabase') {
+      if (!isSupabaseConfigured()) {
         persistSession(null)
         return null
       }
-      const profile = await resolveSupabaseProfile(data.session.user.id, data.session.user.email)
-      if (!profile || profile.status === 'suspended') {
+      const sb = getSupabaseClient()
+      // Valida o JWT diretamente nos servidores do Supabase Auth (impede forjar sessão no localStorage)
+      const { data, error } = await sb.auth.getUser()
+      if (error || !data.user) {
+        persistSession(null)
+        return null
+      }
+      const profile = await resolveSupabaseProfile(data.user.id, data.user.email)
+      if (!profile || profile.status !== 'active') {
         await sb.auth.signOut().catch(() => undefined)
         persistSession(null)
         return null
@@ -94,11 +100,14 @@ export const authService = {
     return { session: stored, user: found }
   },
 
-  /** Autenticação via Supabase Auth (produção) ou contas fictícias (modo demo). */
+  /** Autenticação via Supabase Auth (produção) ou contas fictícias (apenas modo demo local). */
   async login(credentials: AuthCredentials): Promise<Session> {
     const email = credentials.email.trim().toLowerCase()
 
-    if (isSupabaseActive()) {
+    if (env.dataProvider === 'supabase') {
+      if (!isSupabaseConfigured()) {
+        throw new Error('Autenticação temporariamente indisponível. Configure as variáveis do Supabase no servidor.')
+      }
       const sb = getSupabaseClient()
       const { data, error } = await sb.auth.signInWithPassword({
         email,
@@ -111,11 +120,11 @@ export const authService = {
       const user = await resolveSupabaseProfile(data.user.id, data.user.email)
       if (!user) {
         await sb.auth.signOut().catch(() => undefined)
-        throw new Error('Perfil de usuário não encontrado no banco de dados. Contate o administrador.')
+        throw new Error('Acesso negado: conta não autorizada no sistema.')
       }
-      if (user.status === 'suspended') {
+      if (user.status !== 'active') {
         await sb.auth.signOut().catch(() => undefined)
-        throw new Error('Esta conta está suspensa. Fale com o administrador da plataforma.')
+        throw new Error('Esta conta está suspensa ou pendente. Fale com o administrador da plataforma.')
       }
 
       const session = buildSession(user, 'supabase')
@@ -138,10 +147,10 @@ export const authService = {
     return session
   },
 
-  /** Acesso rápido pelos cartões de demonstração da tela de login (apenas modo demo). */
+  /** Acesso rápido pelos cartões de demonstração da tela de login (apenas modo demo local). */
   async loginAs(userId: string): Promise<Session> {
-    if (isSupabaseActive()) {
-      throw new Error('O acesso rápido de demonstração está desativado em ambiente conectado ao Supabase.')
+    if (!env.isDemo || env.dataProvider === 'supabase') {
+      throw new Error('O acesso rápido de demonstração está desativado neste ambiente.')
     }
     const user = await repositories.users.getById(userId)
     if (!user) throw new Error('Conta de demonstração não encontrada.')
@@ -155,12 +164,21 @@ export const authService = {
 
   /**
    * Cadastro público (corretor ou imobiliária).
-   * Cria o usuário, a empresa (quando imobiliária), a assinatura em teste e já autentica.
+   * Respeita `platform_settings.allowPublicSignup` (bloqueado quando desativado pelo Master).
    */
   async signUp(payload: SignUpPayload): Promise<Session> {
     const email = payload.email.trim().toLowerCase()
+    const currentSettings = env.dataProvider === 'supabase' && isSupabaseConfigured()
+      ? await settingsService.hydrateFromRemote()
+      : settingsService.get()
+    if (!currentSettings.allowPublicSignup) {
+      throw new Error('O cadastro público está desativado. Solicite acesso ao administrador.')
+    }
 
-    if (isSupabaseActive()) {
+    if (env.dataProvider === 'supabase') {
+      if (!isSupabaseConfigured()) {
+        throw new Error('Cadastro indisponível no momento.')
+      }
       const sb = getSupabaseClient()
       const { data: authData, error: authError } = await sb.auth.signUp({
         email,

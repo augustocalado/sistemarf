@@ -27,6 +27,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
+import { settingsService } from '@/services/settings/settingsService'
 import { cn } from '@/utils/cn'
 import { applySeoMeta } from '@/utils/seo'
 
@@ -102,6 +103,18 @@ export function LoginPage() {
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [showPassword, setShowPassword] = useState(false)
   const [pendingDemo, setPendingDemo] = useState<string | null>(null)
+  const [allowPublicSignup, setAllowPublicSignup] = useState(() => settingsService.get().allowPublicSignup)
+
+  useEffect(() => {
+    const sync = () => {
+      const allowed = settingsService.get().allowPublicSignup
+      setAllowPublicSignup(allowed)
+      if (!allowed) setMode('login')
+    }
+    const unsub = settingsService.subscribe(sync)
+    void settingsService.hydrateFromRemote().then(sync)
+    return unsub
+  }, [])
 
   const { data: plans } = useQuery(() => repositories.plans.list({ status: 'active' }), [])
 
@@ -267,23 +280,30 @@ export function LoginPage() {
         </div>
 
         <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center px-5 pb-10 sm:px-8">
-          <div className="mb-6 flex rounded-xl bg-slate-100 p-1">
-            {(['login', 'signup'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setMode(m)}
-                className={cn(
-                  'flex-1 rounded-lg py-2.5 text-sm font-semibold transition',
-                  mode === m ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-500 hover:text-navy-800',
-                )}
-              >
-                {m === 'login' ? 'Entrar' : 'Criar conta'}
-              </button>
-            ))}
-          </div>
+          {allowPublicSignup ? (
+            <div className="mb-6 flex rounded-xl bg-slate-100 p-1">
+              {(['login', 'signup'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setMode(m)}
+                  className={cn(
+                    'flex-1 rounded-lg py-2.5 text-sm font-semibold transition',
+                    mode === m ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-500 hover:text-navy-800',
+                  )}
+                >
+                  {m === 'login' ? 'Entrar' : 'Criar conta'}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <div className="mb-6 flex items-center gap-2.5 rounded-xl border border-navy-100 bg-navy-50/70 px-3.5 py-2.5 text-xs font-medium text-navy-800">
+              <ShieldCheck className="h-4 w-4 shrink-0 text-navy-700" />
+              <span>Acesso restrito a administradores e contas autorizadas.</span>
+            </div>
+          )}
 
-          {mode === 'login' ? (
+          {mode === 'login' || !allowPublicSignup ? (
             <>
               <div className="mb-6">
                 <h2 className="font-display text-[26px] font-extrabold text-navy-900">Acesse sua conta</h2>

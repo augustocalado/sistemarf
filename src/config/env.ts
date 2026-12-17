@@ -7,7 +7,8 @@
 export type DataProvider = 'mock' | 'supabase'
 export type StorageProvider = 'local' | 'cloudflare_r2'
 
-const rawDataProvider = ((import.meta.env.VITE_DATA_PROVIDER as string | undefined) ?? 'mock').trim().toLowerCase()
+const isProdBuild = Boolean(import.meta.env.PROD)
+const rawDataProvider = ((import.meta.env.VITE_DATA_PROVIDER as string | undefined) ?? (isProdBuild ? 'supabase' : 'mock')).trim().toLowerCase()
 const rawStorageProvider = ((import.meta.env.VITE_STORAGE_PROVIDER as string | undefined) ?? 'local').trim().toLowerCase()
 
 const supabaseUrl = ((import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? '').trim().replace(/\/+$/, '')
@@ -15,7 +16,12 @@ const supabaseAnonKey = ((import.meta.env.VITE_SUPABASE_ANON_KEY as string | und
 const r2UploadEndpoint = ((import.meta.env.VITE_R2_UPLOAD_ENDPOINT as string | undefined) ?? '').trim().replace(/\/+$/, '')
 const r2PublicUrl = ((import.meta.env.VITE_R2_PUBLIC_URL as string | undefined) ?? '').trim().replace(/\/+$/, '')
 
-const resolvedDataProvider: DataProvider = rawDataProvider === 'supabase' ? 'supabase' : 'mock'
+// Em produção o sistema nunca cai automaticamente em modo demonstração (fail-closed)
+const resolvedDataProvider: DataProvider = isProdBuild
+  ? 'supabase'
+  : rawDataProvider === 'supabase'
+    ? 'supabase'
+    : 'mock'
 const resolvedStorageProvider: StorageProvider =
   rawStorageProvider === 'cloudflare_r2' || rawStorageProvider === 'r2' ? 'cloudflare_r2' : 'local'
 

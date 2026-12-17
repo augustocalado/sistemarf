@@ -103,7 +103,7 @@ const DEFAULTS: PlatformSettings = {
     { id: 'pkg_90', days: 90, label: '90 dias', price: 0, active: true },
   ],
   defaultTrialDays: 14,
-  allowPublicSignup: true,
+  allowPublicSignup: false,
   maintenanceMode: false,
   notifyNewSubscriptions: true,
   notifyOverdueInvoices: true,
