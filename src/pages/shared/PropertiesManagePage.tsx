@@ -103,8 +103,12 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
   }
 
   const openEdit = async (row: PropertyView) => {
-    const fresh = await propertyService.getDetail(row.id, session?.userId).then((d) => d?.property ?? null)
-    if (!fresh) {
+    if (!session || !canManageProperty(session, row)) {
+      toast.error('Somente quem cadastrou este imóvel pode alterá-lo.')
+      return
+    }
+    const fresh = await propertyService.getDetail(row.id, session.userId).then((d) => d?.property ?? null)
+    if (!fresh || !canManageProperty(session, fresh)) {
       toast.error('Não foi possível carregar o imóvel para edição.')
       return
     }
@@ -361,24 +365,28 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
           >
             <Eye className="h-4 w-4" />
           </Link>
-          <button
-            type="button"
-            onClick={() => void openEdit(row)}
-            title="Editar imóvel"
-            aria-label={`Editar imóvel ${row.code}`}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-navy-50 hover:text-navy-800"
-          >
-            <Pencil className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setDeleting(row)}
-            title="Excluir imóvel"
-            aria-label={`Excluir imóvel ${row.code}`}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-red-50 hover:text-red-600"
-          >
-            <Trash className="h-4 w-4" />
-          </button>
+          {session && canManageProperty(session, row) && (
+            <>
+              <button
+                type="button"
+                onClick={() => void openEdit(row)}
+                title="Editar imóvel"
+                aria-label={`Editar imóvel ${row.code}`}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-navy-50 hover:text-navy-800"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setDeleting(row)}
+                title="Excluir imóvel"
+                aria-label={`Excluir imóvel ${row.code}`}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-red-50 hover:text-red-600"
+              >
+                <Trash className="h-4 w-4" />
+              </button>
+            </>
+          )}
         </div>
       ),
     },

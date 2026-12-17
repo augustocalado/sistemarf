@@ -227,7 +227,7 @@ export const propertyService = {
     if (id) {
       const current = await repositories.properties.getById(id)
       if (!current) throw new Error('Imóvel não encontrado.')
-      if (!canManageProperty(actor, current)) throw new Error('Você não tem permissão para editar este imóvel.')
+      if (!canManageProperty(actor, current)) throw new Error('Somente quem cadastrou este imóvel pode alterá-lo.')
 
       const maxAllowed = actor.role === 'master' ? photoLimit : Math.max(photoLimit, current.images.length)
       if (payload.images.length > maxAllowed) {
@@ -292,7 +292,7 @@ export const propertyService = {
   async remove(id: string, actor: Session): Promise<void> {
     const current = await repositories.properties.getById(id)
     if (!current) throw new Error('Imóvel não encontrado.')
-    if (!canManageProperty(actor, current)) throw new Error('Você não tem permissão para excluir este imóvel.')
+    if (!canManageProperty(actor, current)) throw new Error('Somente quem cadastrou este imóvel pode excluí-lo.')
     await repositories.properties.remove(id)
     await auditService.log(actor, 'property.delete', 'properties', `Excluiu o imóvel ${current.code} — ${current.title}`, id)
   },
@@ -327,7 +327,7 @@ export const propertyService = {
   async updateStatus(id: string, status: Property['status'], actor: Session): Promise<void> {
     const current = await repositories.properties.getById(id)
     if (!current) throw new Error('Imóvel não encontrado.')
-    if (!canManageProperty(actor, current)) throw new Error('Você não tem permissão para alterar este imóvel.')
+    if (!canManageProperty(actor, current)) throw new Error('Somente quem cadastrou este imóvel pode alterá-lo.')
     await repositories.properties.update(id, { status })
     await auditService.log(actor, 'property.status', 'properties', `Alterou a disponibilidade do imóvel ${current.code} para ${status}`, id)
   },

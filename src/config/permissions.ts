@@ -112,23 +112,15 @@ export function can(role: Role | undefined | null, permission: Permission): bool
 }
 
 /**
- * Verifica se o usuário pode editar/excluir um imóvel específico.
- * - Quem cadastrou o imóvel: sempre
- * - Master: qualquer imóvel
- * - Imobiliária: imóveis da própria empresa
- * - Corretor: somente os imóveis que ele mesmo cadastrou
+ * Verifica se o usuário pode editar, alterar status ou excluir um imóvel específico.
+ * Regra estrita: somente quem cadastrou o imóvel pode alterá-lo ou excluí-lo.
  */
 export function canManageProperty(
   session: Session | null,
-  property: { companyId: string | null; createdByUserId: string },
+  property: { createdByUserId: string },
 ): boolean {
   if (!session) return false
-  if (session.userId === property.createdByUserId) return true
-  if (session.role === 'master') return true
-  if (session.role === 'company') {
-    return Boolean(session.companyId) && property.companyId === session.companyId
-  }
-  return false
+  return property.createdByUserId === session.userId
 }
 
 /**

@@ -265,6 +265,10 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
 
   const onSubmit = handleSubmit(async (values) => {
     if (!session) return
+    if (property && property.createdByUserId !== session.userId) {
+      toast.error('Somente quem cadastrou este imóvel pode alterá-lo.')
+      return
+    }
     if (isMaster && !values.companyId) {
       toast.error('Selecione a imobiliária responsável pelo imóvel.')
       return
