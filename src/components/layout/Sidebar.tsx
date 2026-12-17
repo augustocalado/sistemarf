@@ -29,7 +29,7 @@ function SidebarContent({ collapsed, onToggleCollapse, onNavigate }: { collapsed
 
   return (
     <div className="flex h-full flex-col">
-      <div className={cn('flex h-16 shrink-0 items-center border-b border-white/10 px-4', collapsed ? 'justify-center' : 'justify-between')}>
+      <div className={cn('flex h-20 shrink-0 items-center border-b border-white/10 px-4 py-2', collapsed ? 'justify-center' : 'justify-between')}>
         <Logo onDark compact={collapsed} size="sm" to="/" />
         {onToggleCollapse && (
           <button

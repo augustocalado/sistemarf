@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Calendar, Clock, ExternalLink, House, ImagePlus, Megaphone, Pencil, Plus, Search, Trash, Wallet } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
+import { Button, buttonStyles } from '@/components/ui/Button'
 import { EmptyState, ErrorState, Spinner } from '@/components/ui/Feedback'
 import { Input, Select } from '@/components/ui/Field'
 import { ConfirmDialog, Modal } from '@/components/ui/Modal'
@@ -14,14 +15,12 @@ import {
   BANNER_SLOT_LABELS,
   bannerService,
   getBannerStatus,
+  getLocalDateString,
   type BannerRuntimeStatus,
 } from '@/services/banners/bannerService'
 import type { BannerSlot, PromotionalBanner } from '@/types'
 import { formatCurrency, formatDate, parseNumberInput } from '@/utils/format'
 import { compressImageFile, formatFileSize } from '@/utils/images'
-
-const TODAY_ISO = new Date().toISOString().slice(0, 10)
-const PLUS_30_ISO = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
 
 const STATUS_BADGE: Record<BannerRuntimeStatus, { label: string; tone: BadgeTone }> = {
   no_ar: { label: 'No ar', tone: 'green' },
@@ -55,8 +54,8 @@ function emptyBannerForm(): BannerFormState {
     targetUrl: '',
     clientName: '',
     amountPaid: '',
-    startsAt: TODAY_ISO,
-    endsAt: PLUS_30_ISO,
+    startsAt: getLocalDateString(0),
+    endsAt: getLocalDateString(30),
     active: true,
     order: '1',
   }
@@ -237,9 +236,15 @@ export function BannersPage() {
         title="Banners na Home"
         subtitle="Cadastre banners pagos pelos clientes com período de veiculação programado e escolha os espaços estratégicos da página inicial."
         actions={
-          <Button variant="accent" leftIcon={<Plus className="h-4 w-4" />} onClick={openCreate}>
-            Novo banner
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Link to="/" className={buttonStyles({ variant: 'outline' })}>
+              <ExternalLink className="h-4 w-4" />
+              Ver na Home
+            </Link>
+            <Button variant="accent" leftIcon={<Plus className="h-4 w-4" />} onClick={openCreate}>
+              Novo banner
+            </Button>
+          </div>
         }
       />
 

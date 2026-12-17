@@ -975,43 +975,46 @@ export class MockAdminMessageRepository implements AdminMessageRepository {
 
 export class MockBannerRepository implements BannerRepository {
   async listAll(): Promise<PromotionalBanner[]> {
-    await delay(60)
-    return [...getDb().banners].sort((a, b) => a.order - b.order || b.createdAt.localeCompare(a.createdAt))
+    await delay(40)
+    const list = getDb().banners ?? []
+    return [...list].sort((a, b) => a.order - b.order || b.createdAt.localeCompare(a.createdAt))
   }
 
   async getById(id: string): Promise<PromotionalBanner | null> {
-    await delay(40)
-    return getDb().banners.find((b) => b.id === id) ?? null
+    await delay(30)
+    return (getDb().banners ?? []).find((b) => b.id === id) ?? null
   }
 
   async create(entry: Omit<PromotionalBanner, 'id' | 'createdAt'>): Promise<PromotionalBanner> {
-    await delay(120)
+    await delay(80)
     return mutateDb((db) => {
       const created: PromotionalBanner = {
         ...entry,
         id: uid('bnr'),
         createdAt: nowIso(),
       }
-      db.banners.unshift(created)
+      db.banners = [created, ...(db.banners ?? [])]
       return created
     })
   }
 
   async update(id: string, data: Partial<PromotionalBanner>): Promise<PromotionalBanner> {
-    await delay(100)
+    await delay(80)
     return mutateDb((db) => {
-      const idx = db.banners.findIndex((b) => b.id === id)
+      const banners = db.banners ?? []
+      const idx = banners.findIndex((b) => b.id === id)
       if (idx < 0) throw notFound('Banner', id)
-      const updated = { ...db.banners[idx], ...data, id }
-      db.banners[idx] = updated
+      const updated = { ...banners[idx], ...data, id }
+      banners[idx] = updated
+      db.banners = banners
       return updated
     })
   }
 
   async remove(id: string): Promise<void> {
-    await delay(80)
+    await delay(60)
     mutateDb((db) => {
-      db.banners = db.banners.filter((b) => b.id !== id)
+      db.banners = (db.banners ?? []).filter((b) => b.id !== id)
     })
   }
 }

@@ -173,6 +173,8 @@ export function HomePage() {
   const debouncedTerm = useDebounce(term, 250)
   const [purpose, setPurpose] = useState<PropertyPurpose | ''>('')
   const [type, setType] = useState<PropertyType | ''>('')
+  const [bedrooms, setBedrooms] = useState('')
+  const [priceMax, setPriceMax] = useState('')
   const city = searchParams.get('cidade') ?? ''
   const neighborhood = searchParams.get('bairro') ?? ''
   const [limit, setLimit] = useState(9)
@@ -182,15 +184,16 @@ export function HomePage() {
 
   const adminHref = session ? ROLE_HOME[session.role] : '/admin'
 
+  const { data: activeBanners } = useQuery(() => bannerService.listActiveForHome(), [])
+
   const { data: catalogMeta } = useQuery(async () => {
-    const [filterOptions, allProps, companies, builders, developers, developments, activeBanners] = await Promise.all([
+    const [filterOptions, allProps, companies, builders, developers, developments] = await Promise.all([
       propertyService.getFilterOptions(),
       propertyService.search({ pageSize: 500 }),
       repositories.companies.listAll(),
       repositories.builders.listAll(),
       repositories.developers.listAll(),
       developmentService.list({ pageSize: 6, sortBy: 'createdAt', sortDir: 'desc' }),
-      bannerService.listActiveForHome(),
     ])
 
     const cityMap = new Map<string, { state: string; total: number; neighborhoods: Map<string, number> }>()
@@ -230,7 +233,6 @@ export function HomePage() {
       builders: builders.filter((b) => b.status === 'active'),
       developers,
       developments: developments.data,
-      activeBanners,
     }
   }, [])
 
@@ -248,6 +250,8 @@ export function HomePage() {
         term: debouncedTerm.trim() || undefined,
         purpose: purpose || undefined,
         type: type || undefined,
+        bedrooms: bedrooms ? Number(bedrooms) : undefined,
+        priceMax: priceMax ? Number(priceMax) : undefined,
         city: city || undefined,
         neighborhood: neighborhood || undefined,
         page: 1,
@@ -255,7 +259,7 @@ export function HomePage() {
         sortBy: 'createdAt',
         sortDir: 'desc',
       }),
-    [debouncedTerm, purpose, type, city, neighborhood, limit],
+    [debouncedTerm, purpose, type, bedrooms, priceMax, city, neighborhood, limit],
   )
 
   const properties = propertiesResult?.data ?? []
@@ -295,10 +299,12 @@ export function HomePage() {
     setTerm('')
     setPurpose('')
     setType('')
+    setBedrooms('')
+    setPriceMax('')
     updateLocationFilter('', '')
   }
 
-  const hasActiveFilters = Boolean(term || purpose || type || city || neighborhood)
+  const hasActiveFilters = Boolean(term || purpose || type || bedrooms || priceMax || city || neighborhood)
 
   // Atualiza título, meta description e JSON-LD estruturado para indexação de cidades e bairros no Google
   useEffect(() => {
@@ -391,8 +397,8 @@ export function HomePage() {
       {/* ============================================================ */}
       {/* HEADER                                                        */}
       {/* ============================================================ */}
-      <header className="sticky top-0 z-40 border-b border-line/80 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex h-18 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <header className="sticky top-0 z-40 border-b border-line/80 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex min-h-22 max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:min-h-24 sm:px-6 lg:px-8">
           <Logo size="md" to="/" />
 
           <nav className="hidden items-center gap-7 text-sm font-semibold text-navy-800 md:flex" aria-label="Navegação principal">
@@ -480,94 +486,207 @@ export function HomePage() {
         <div className="pointer-events-none absolute -top-32 -right-24 h-96 w-96 rounded-full bg-accent-500/25 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-32 -left-24 h-96 w-96 rounded-full bg-navy-500/30 blur-3xl" />
 
-        <div className="relative mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-22 lg:px-8">
-          <div className="max-w-3xl">
-            <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold tracking-[0.12em] text-accent-300 uppercase ring-1 ring-white/15 backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5" />
-              Vitrine Oficial {APP_NAME}
-            </span>
-            <h1 className="mt-5 font-display text-3xl leading-[1.12] font-extrabold tracking-tight sm:text-5xl">
-              Imóveis selecionados e{' '}
-              <span className="text-accent-400">parceiros verificados</span> na palma da sua mão.
-            </h1>
-            <p className="mt-4 max-w-2xl text-base leading-relaxed text-navy-100/85 sm:text-lg">
-              Explore oportunidades de venda, locação e lançamentos das principais imobiliárias e construtoras parceiras, com acesso direto aos corretores e tabelas atualizadas.
-            </p>
+        <div className="relative mx-auto max-w-7xl px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+          <div className="grid items-center gap-8 lg:grid-cols-12 lg:gap-10">
+            {/* Texto principal à esquerda */}
+            <div className="lg:col-span-6 xl:col-span-7">
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold tracking-[0.12em] text-accent-300 uppercase ring-1 ring-white/15 backdrop-blur">
+                <Sparkles className="h-3.5 w-3.5" />
+                Vitrine Oficial {APP_NAME}
+              </span>
+              <h1 className="mt-4 font-display text-3xl leading-[1.12] font-extrabold tracking-tight sm:text-5xl">
+                Imóveis selecionados e{' '}
+                <span className="text-accent-400">parceiros verificados</span> perto de você.
+              </h1>
+              <p className="mt-4 max-w-xl text-base leading-relaxed text-navy-100/85 sm:text-lg">
+                Explore oportunidades de venda, locação e lançamentos das principais imobiliárias e construtoras parceiras, com acesso direto aos corretores e tabelas atualizadas.
+              </p>
 
-            {/* Indicadores no banner */}
-            <div className="mt-7 flex flex-wrap gap-3">
-              {[
-                { label: 'Imóveis no catálogo', value: totalProperties > 0 ? `${totalProperties}+` : '—' },
-                { label: 'Parceiros ativos', value: partnersCount > 0 ? `${partnersCount}+` : '—' },
-                { label: 'Empreendimentos', value: catalogMeta ? `${catalogMeta.developments.length}+` : '—' },
-              ].map((stat) => (
-                <div
-                  key={stat.label}
-                  className="rounded-2xl border border-white/12 bg-white/8 px-4 py-2.5 backdrop-blur-sm"
-                >
-                  <p className="font-display text-xl font-extrabold text-white">{stat.value}</p>
-                  <p className="text-[11px] font-medium text-navy-200">{stat.label}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Barra de busca no banner */}
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              scrollToSection('imoveis')
-            }}
-            className="mt-10 rounded-2xl border border-white/15 bg-white p-3 text-navy-900 shadow-pop sm:p-4"
-          >
-            <div className="grid gap-3 md:grid-cols-12">
-              <div className="relative md:col-span-5">
-                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4.5 w-4.5 -translate-y-1/2 text-slate-400" />
-                <input
-                  value={term}
-                  onChange={(e) => setTerm(e.target.value)}
-                  placeholder="Busque por título, bairro, cidade ou código..."
-                  className="h-11 w-full rounded-xl border border-line bg-slate-50/60 pr-3.5 pl-10 text-sm text-navy-900 outline-none transition focus:border-navy-500 focus:bg-white"
-                  aria-label="Buscar imóveis na página inicial"
-                />
+              {/* Indicadores no banner */}
+              <div className="mt-7 flex flex-wrap gap-3">
+                {[
+                  { label: 'Imóveis no catálogo', value: totalProperties > 0 ? `${totalProperties}+` : '—' },
+                  { label: 'Parceiros ativos', value: partnersCount > 0 ? `${partnersCount}+` : '—' },
+                  { label: 'Empreendimentos', value: catalogMeta ? `${catalogMeta.developments.length}+` : '—' },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="rounded-2xl border border-white/12 bg-white/8 px-4 py-2.5 backdrop-blur-sm"
+                  >
+                    <p className="font-display text-xl font-extrabold text-white">{stat.value}</p>
+                    <p className="text-[11px] font-medium text-navy-200">{stat.label}</p>
+                  </div>
+                ))}
               </div>
-              <select
-                value={purpose}
-                onChange={(e) => setPurpose(e.target.value as PropertyPurpose | '')}
-                aria-label="Filtrar por finalidade"
-                className="h-11 rounded-xl border border-line bg-slate-50/60 px-3 text-sm font-medium text-navy-900 outline-none focus:border-navy-500 focus:bg-white md:col-span-2"
-              >
-                <option value="">Finalidade</option>
-                {Object.entries(PROPERTY_PURPOSE_LABELS).map(([val, label]) => (
-                  <option key={val} value={val}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <select
-                value={type}
-                onChange={(e) => setType(e.target.value as PropertyType | '')}
-                aria-label="Filtrar por tipo de imóvel"
-                className="h-11 rounded-xl border border-line bg-slate-50/60 px-3 text-sm font-medium text-navy-900 outline-none focus:border-navy-500 focus:bg-white md:col-span-3"
-              >
-                <option value="">Todos os tipos</option>
-                {Object.entries(PROPERTY_TYPE_LABELS).map(([val, label]) => (
-                  <option key={val} value={val}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-              <Button type="submit" variant="accent" size="lg" className="h-11 md:col-span-2" leftIcon={<Search className="h-4 w-4" />}>
-                Buscar
-              </Button>
             </div>
-          </form>
+
+            {/* Busca específica ao lado da escrita */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                scrollToSection('imoveis')
+              }}
+              className="rounded-3xl border border-white/20 bg-white p-5 text-navy-900 shadow-pop sm:p-6 lg:col-span-6 xl:col-span-5"
+            >
+              <div className="mb-4 flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-bold tracking-[0.12em] text-accent-600 uppercase">Busca específica</p>
+                  <h2 className="font-display text-lg font-extrabold text-navy-900">Encontre o imóvel ideal</h2>
+                </div>
+                {hasActiveFilters && (
+                  <button
+                    type="button"
+                    onClick={clearFilters}
+                    className="text-xs font-semibold text-accent-600 hover:text-accent-700 hover:underline"
+                  >
+                    Limpar filtros
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-3">
+                <div className="relative">
+                  <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                  <input
+                    value={term}
+                    onChange={(e) => setTerm(e.target.value)}
+                    placeholder="Código, título, palavra-chave..."
+                    className="h-11 w-full rounded-xl border border-line bg-slate-50/70 pr-3.5 pl-10 text-sm text-navy-900 outline-none transition focus:border-navy-500 focus:bg-white"
+                    aria-label="Buscar imóveis por palavra-chave"
+                  />
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="hero-purpose" className="mb-1 block text-[11px] font-semibold text-slate-500">
+                      Finalidade
+                    </label>
+                    <select
+                      id="hero-purpose"
+                      value={purpose}
+                      onChange={(e) => setPurpose(e.target.value as PropertyPurpose | '')}
+                      className="h-10.5 w-full rounded-xl border border-line bg-slate-50/70 px-3 text-sm font-medium text-navy-900 outline-none focus:border-navy-500 focus:bg-white"
+                    >
+                      <option value="">Todas as finalidades</option>
+                      {Object.entries(PROPERTY_PURPOSE_LABELS).map(([val, label]) => (
+                        <option key={val} value={val}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="hero-type" className="mb-1 block text-[11px] font-semibold text-slate-500">
+                      Tipo de imóvel
+                    </label>
+                    <select
+                      id="hero-type"
+                      value={type}
+                      onChange={(e) => setType(e.target.value as PropertyType | '')}
+                      className="h-10.5 w-full rounded-xl border border-line bg-slate-50/70 px-3 text-sm font-medium text-navy-900 outline-none focus:border-navy-500 focus:bg-white"
+                    >
+                      <option value="">Todos os tipos</option>
+                      {Object.entries(PROPERTY_TYPE_LABELS).map(([val, label]) => (
+                        <option key={val} value={val}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="hero-city" className="mb-1 block text-[11px] font-semibold text-slate-500">
+                      Cidade
+                    </label>
+                    <select
+                      id="hero-city"
+                      value={city}
+                      onChange={(e) => updateLocationFilter(e.target.value, '')}
+                      className="h-10.5 w-full rounded-xl border border-line bg-slate-50/70 px-3 text-sm font-medium text-navy-900 outline-none focus:border-navy-500 focus:bg-white"
+                    >
+                      <option value="">Todas as cidades</option>
+                      {(catalogMeta?.cities ?? []).map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="hero-neighborhood" className="mb-1 block text-[11px] font-semibold text-slate-500">
+                      Bairro
+                    </label>
+                    <select
+                      id="hero-neighborhood"
+                      value={neighborhood}
+                      onChange={(e) => updateLocationFilter(city, e.target.value)}
+                      className="h-10.5 w-full rounded-xl border border-line bg-slate-50/70 px-3 text-sm font-medium text-navy-900 outline-none focus:border-navy-500 focus:bg-white"
+                    >
+                      <option value="">Todos os bairros</option>
+                      {availableNeighborhoods.map((nb) => (
+                        <option key={nb} value={nb}>
+                          {nb}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="hero-bedrooms" className="mb-1 block text-[11px] font-semibold text-slate-500">
+                      Dormitórios
+                    </label>
+                    <select
+                      id="hero-bedrooms"
+                      value={bedrooms}
+                      onChange={(e) => setBedrooms(e.target.value)}
+                      className="h-10.5 w-full rounded-xl border border-line bg-slate-50/70 px-3 text-sm font-medium text-navy-900 outline-none focus:border-navy-500 focus:bg-white"
+                    >
+                      <option value="">Qualquer qtd.</option>
+                      <option value="1">1+ dormitório</option>
+                      <option value="2">2+ dormitórios</option>
+                      <option value="3">3+ dormitórios</option>
+                      <option value="4">4+ dormitórios</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="hero-price" className="mb-1 block text-[11px] font-semibold text-slate-500">
+                      Valor máximo
+                    </label>
+                    <select
+                      id="hero-price"
+                      value={priceMax}
+                      onChange={(e) => setPriceMax(e.target.value)}
+                      className="h-10.5 w-full rounded-xl border border-line bg-slate-50/70 px-3 text-sm font-medium text-navy-900 outline-none focus:border-navy-500 focus:bg-white"
+                    >
+                      <option value="">Qualquer valor</option>
+                      <option value="500000">Até R$ 500 mil</option>
+                      <option value="1000000">Até R$ 1 milhão</option>
+                      <option value="2000000">Até R$ 2 milhões</option>
+                      <option value="3500000">Até R$ 3,5 milhões</option>
+                      <option value="5000000">Até R$ 5 milhões</option>
+                    </select>
+                  </div>
+                </div>
+
+                <Button type="submit" variant="accent" size="lg" className="mt-1 h-11.5 w-full" leftIcon={<Search className="h-4 w-4" />}>
+                  Ver {totalProperties} imóvel(is) encontrado(s)
+                </Button>
+              </div>
+            </form>
+          </div>
         </div>
       </section>
 
       <HomeBannerSlot
         slot="hero_bottom"
-        banners={catalogMeta?.activeBanners ?? []}
+        banners={activeBanners ?? []}
         onOpenProperty={(propId) => void openBannerProperty(propId)}
       />
 
@@ -806,7 +925,7 @@ export function HomePage() {
 
       <HomeBannerSlot
         slot="between_sections"
-        banners={catalogMeta?.activeBanners ?? []}
+        banners={activeBanners ?? []}
         onOpenProperty={(propId) => void openBannerProperty(propId)}
       />
 
@@ -986,7 +1105,7 @@ export function HomePage() {
 
       <HomeBannerSlot
         slot="mid_showcase"
-        banners={catalogMeta?.activeBanners ?? []}
+        banners={activeBanners ?? []}
         onOpenProperty={(propId) => void openBannerProperty(propId)}
       />
 
@@ -1154,7 +1273,7 @@ export function HomePage() {
         <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
           <div className="grid gap-8 md:grid-cols-4">
             <div className="md:col-span-2">
-              <Logo onDark size="md" to="/" />
+              <Logo onDark size="lg" to="/" />
               <p className="mt-3 max-w-md text-xs leading-relaxed text-navy-200/80">
                 {APP_SLOGAN} Plataforma completa para divulgação de imóveis, lançamentos, tabelas em PDF e gestão de carteiras para corretores e imobiliárias.
               </p>

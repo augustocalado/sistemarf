@@ -12,11 +12,24 @@ export const BANNER_SLOT_LABELS: Record<BannerSlot, string> = {
 
 export type BannerRuntimeStatus = 'no_ar' | 'agendado' | 'expirado' | 'pausado'
 
+export function getLocalDateString(offsetDays = 0): string {
+  const d = new Date()
+  d.setDate(d.getDate() + offsetDays)
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
 function toBoundaryDate(dateStr: string, endOfDay: boolean): number {
   if (!dateStr) return Number.NaN
-  // Suporta formato YYYY-MM-DD ou ISO completo
-  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())) {
-    return new Date(`${dateStr.trim()}T${endOfDay ? '23:59:59.999' : '00:00:00.000'}`).getTime()
+  // Suporta formato YYYY-MM-DD no fuso horário local ou ISO completo
+  const match = dateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  if (match) {
+    const [, y, m, d] = match
+    return endOfDay
+      ? new Date(Number(y), Number(m) - 1, Number(d), 23, 59, 59, 999).getTime()
+      : new Date(Number(y), Number(m) - 1, Number(d), 0, 0, 0, 0).getTime()
   }
   return new Date(dateStr).getTime()
 }

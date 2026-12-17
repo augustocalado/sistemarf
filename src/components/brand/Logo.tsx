@@ -36,8 +36,13 @@ interface LogoProps {
 export function Logo({ onDark = false, compact = false, to = '/', size = 'md', className }: LogoProps) {
   const settings = usePlatformBranding()
   const logoSrc = settings.logoUrl || DEFAULT_LOGO_URL
-  const markSize = size === 'lg' ? 46 : size === 'sm' ? 32 : 40
-  const heightClass = size === 'lg' ? 'h-14' : size === 'sm' ? 'h-9' : 'h-12'
+  const markSize = size === 'lg' ? 52 : size === 'sm' ? 38 : 44
+  const sizeClass =
+    size === 'lg'
+      ? 'h-20 max-w-[300px] sm:h-24 sm:max-w-[380px]'
+      : size === 'sm'
+        ? 'h-14 max-w-[210px]'
+        : 'h-16 max-w-[260px] sm:h-20 sm:max-w-[330px]'
 
   return (
     <Link
@@ -50,14 +55,14 @@ export function Logo({ onDark = false, compact = false, to = '/', size = 'md', c
       ) : (
         <span
           className={cn(
-            'inline-flex items-center overflow-hidden rounded-xl transition',
-            onDark ? 'bg-white px-2.5 py-1 shadow-sm' : '',
+            'inline-flex items-center overflow-hidden rounded-2xl transition',
+            onDark ? 'bg-white px-3 py-1.5 shadow-sm' : '',
           )}
         >
           <img
             src={logoSrc}
             alt={settings.platformName}
-            className={cn('w-auto max-w-[210px] object-contain sm:max-w-[240px]', heightClass)}
+            className={cn('w-auto object-contain', sizeClass)}
           />
         </span>
       )}
