@@ -165,7 +165,7 @@ export function PaymentsPage() {
       <PageHeader
         eyebrow="Financeiro"
         title="Pagamentos"
-        subtitle="Histórico de cobranças simuladas das assinaturas. Nenhum gateway real está conectado: a confirmação é feita manualmente para demonstrar o fluxo."
+        subtitle="Histórico de cobranças, faturas e confirmações das assinaturas cadastradas na plataforma."
         actions={
           <Button variant="outline" leftIcon={<Download className="h-4 w-4" />} onClick={exportCsv}>
             Exportar CSV

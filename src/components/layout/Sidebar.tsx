@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
 import { cn } from '@/utils/cn'
+import { env, isR2Active, isSupabaseActive } from '@/config/env'
 
 interface SidebarProps {
   collapsed: boolean
@@ -86,21 +87,44 @@ function SidebarContent({ collapsed, onToggleCollapse, onNavigate }: { collapsed
       </nav>
 
       <div className="shrink-0 border-t border-white/10 p-3">
-        {collapsed ? (
-          <div className="flex justify-center py-1" title="Modo demonstração — dados fictícios">
-            <Sparkles className="h-4.5 w-4.5 text-accent-400" />
+        {env.isDemo ? (
+          collapsed ? (
+            <div className="flex justify-center py-1" title="Modo demonstração local">
+              <Sparkles className="h-4.5 w-4.5 text-accent-400" />
+            </div>
+          ) : (
+            <div className="rounded-xl bg-white/[0.06] p-3.5">
+              <div className="flex items-center gap-2">
+                <span className="relative flex h-2 w-2">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent-400 opacity-60" />
+                  <span className="relative inline-flex h-2 w-2 rounded-full bg-accent-500" />
+                </span>
+                <p className="text-xs font-bold text-white">Ambiente local</p>
+              </div>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-navy-200/80">
+                Executando em modo de desenvolvimento local.
+              </p>
+            </div>
+          )
+        ) : collapsed ? (
+          <div className="flex justify-center py-1" title="Conectado na nuvem (Supabase)">
+            <span className="h-2.5 w-2.5 rounded-full bg-emerald-400" />
           </div>
         ) : (
           <div className="rounded-xl bg-white/[0.06] p-3.5">
             <div className="flex items-center gap-2">
               <span className="relative flex h-2 w-2">
-                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-accent-400 opacity-60" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-accent-500" />
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-60" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
               </span>
-              <p className="text-xs font-bold text-white">Modo demonstração</p>
+              <p className="text-xs font-bold text-white">
+                {isSupabaseActive() ? 'Sistema conectado' : 'Ambiente de produção'}
+              </p>
             </div>
             <p className="mt-1.5 text-[11px] leading-relaxed text-navy-200/80">
-              Dados fictícios salvos localmente neste navegador. Nenhum banco de dados conectado.
+              {isR2Active()
+                ? 'Banco Supabase (RLS) e arquivos Cloudflare R2 ativos.'
+                : 'Banco de dados Supabase conectado com segurança RLS.'}
             </p>
           </div>
         )}

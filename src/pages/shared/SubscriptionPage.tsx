@@ -10,6 +10,7 @@ import { ConfirmDialog, Modal } from '@/components/ui/Modal'
 import { PageHeader, Tabs } from '@/components/ui/Misc'
 import { PaymentStatusBadge, SubscriptionStatusBadge } from '@/components/ui/StatusBadges'
 import { BILLING_CYCLE_LABELS, PAYMENT_METHOD_LABELS } from '@/config/app'
+import { env } from '@/config/env'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
@@ -17,10 +18,10 @@ import { repositories } from '@/repositories'
 import { subscriptionService } from '@/services/subscriptions/subscriptionService'
 import type { BillingCycle, Payment, PaymentMethod, Plan } from '@/types'
 import { cn } from '@/utils/cn'
-import { formatCurrency, formatDate, formatDateTime } from '@/utils/format'
+import { formatCurrency, formatDate } from '@/utils/format'
 
 const METHOD_OPTIONS: { value: PaymentMethod; label: string; description: string }[] = [
-  { value: 'pix', label: 'PIX', description: 'Cobrança com QR Code simulado e confirmação rápida' },
+  { value: 'pix', label: 'PIX', description: 'Cobrança com QR Code e confirmação rápida' },
   { value: 'credit_card', label: 'Cartão de crédito', description: 'Cobrança recorrente no cartão cadastrado' },
   { value: 'boleto', label: 'Boleto bancário', description: 'Boleto com vencimento em 3 dias úteis' },
 ]
@@ -720,9 +721,11 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
         cancelLabel="Manter assinatura"
       />
 
-      <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-400">
-        <Sparkles className="h-3.5 w-3.5" /> Datas de renovação e pagamentos são simuladas com base no período de demonstração ({formatDateTime('2026-12-16T12:00:00')}).
-      </p>
+      {env.isDemo && (
+        <p className="mt-5 flex items-center justify-center gap-1.5 text-center text-[11px] text-slate-400">
+          <Sparkles className="h-3.5 w-3.5" /> Datas de renovação calculadas em ambiente local.
+        </p>
+      )}
     </div>
   )
 }

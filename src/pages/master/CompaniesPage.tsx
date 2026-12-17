@@ -168,7 +168,7 @@ export function CompaniesPage() {
           },
           session,
         )
-        toast.success(`Imobiliária ${values.name} cadastrada. Acesso do administrador: ${values.email} · senha demo1234`)
+        toast.success(`Imobiliária ${values.name} cadastrada com sucesso (${values.email}).`)
       }
       setFormOpen(false)
       reload()
@@ -377,7 +377,7 @@ export function CompaniesPage() {
         description={
           editing
             ? 'Atualize os dados da empresa, plano e situação cadastral.'
-            : 'Ao cadastrar, criamos automaticamente o usuário administrador com a senha inicial demo1234 e a assinatura do plano escolhido.'
+            : 'Ao cadastrar, criamos automaticamente o perfil administrador da imobiliária e a assinatura do plano escolhido.'
         }
         footer={
           <>

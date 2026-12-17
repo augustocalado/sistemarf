@@ -461,7 +461,7 @@ export function SettingsPage() {
               <Checkbox
                 id="maintenanceMode"
                 label="Modo de manutenção"
-                description="Exibe um aviso de manutenção para os demais perfis (simulado nesta demonstração)."
+                description="Exibe um aviso de manutenção e restringe o acesso aos demais perfis."
                 checked={watch('maintenanceMode')}
                 onChange={(e) => setValue('maintenanceMode', e.target.checked, { shouldDirty: true })}
               />

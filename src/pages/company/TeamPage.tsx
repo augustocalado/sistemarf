@@ -155,7 +155,7 @@ export function TeamPage() {
         },
         session,
       )
-      toast.success(`${created.name} foi adicionado à equipe. A senha inicial de acesso é demo1234.`, 'Corretor cadastrado')
+      toast.success(`${created.name} foi adicionado à equipe com sucesso.`, 'Corretor cadastrado')
       setAddOpen(false)
       reload()
     } catch (err) {
@@ -451,7 +451,7 @@ export function TeamPage() {
             </div>
             <p className="flex items-start gap-2 rounded-xl bg-navy-50/70 px-3.5 py-3 text-xs leading-relaxed text-navy-800">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-navy-600" />
-              O corretor será criado com acesso ativo e senha inicial <strong>demo1234</strong> (padrão do ambiente de demonstração). Ele já entra vinculado à sua imobiliária e pode buscar, favoritar e compartilhar imóveis.
+              O corretor será criado com acesso ativo, já vinculado à sua imobiliária para cadastrar, buscar, favoritar e compartilhar imóveis.
             </p>
           </form>
         ) : (

@@ -352,8 +352,7 @@ export function PlansPage() {
       )}
 
       <p className="mt-5 rounded-xl border border-line bg-white px-4 py-3 text-xs leading-relaxed text-slate-500">
-        <strong className="text-navy-800">Sobre os pagamentos:</strong> nesta demonstração não há gateway de pagamento conectado. As cobranças são geradas e
-        confirmadas manualmente na tela de Pagamentos para simular o ciclo completo de assinatura.
+        <strong className="text-navy-800">Sobre os pagamentos:</strong> todas as cobranças e confirmações de assinatura podem ser acompanhadas na tela de Pagamentos.
       </p>
 
       <Modal

@@ -259,7 +259,7 @@ export function CompanyProfilePage() {
                   onChange={(e) => setValue('cnpj', maskCnpj(e.target.value), { shouldValidate: true, shouldDirty: true })}
                 />
                 <Input label="E-mail" required type="email" placeholder="contato@imobiliaria.com.br" error={errors.email?.message} {...register('email')} />
-                <Input label="Inscrição estadual / municipal" disabled readOnly value="Não se aplica (demonstração)" hint="Campo apenas informativo nesta versão." />
+                <Input label="Inscrição estadual / municipal" disabled readOnly value="Isento / Não informado" hint="Campo apenas informativo." />
                 <Input
                   label="Telefone comercial"
                   id="phone"

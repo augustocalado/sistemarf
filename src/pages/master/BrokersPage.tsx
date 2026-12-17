@@ -157,7 +157,7 @@ export function BrokersPage() {
           },
           session,
         )
-        toast.success(`Corretor ${values.name} cadastrado. Senha inicial: demo1234`)
+        toast.success(`Corretor ${values.name} cadastrado com sucesso.`)
       }
       setFormOpen(false)
       reload()
@@ -360,7 +360,7 @@ export function BrokersPage() {
         onClose={() => setFormOpen(false)}
         size="lg"
         title={editing ? `Editar corretor — ${editing.name}` : 'Cadastrar novo corretor'}
-        description={editing ? 'Atualize os dados cadastrais, vínculo e status do corretor.' : 'A senha inicial do corretor será demo1234 (modo demonstração).'}
+        description={editing ? 'Atualize os dados cadastrais, vínculo e status do corretor.' : 'Cadastre o perfil do corretor, vínculo e plano ativo.'}
         footer={
           <>
             <Button variant="outline" onClick={() => setFormOpen(false)} disabled={isSubmitting}>

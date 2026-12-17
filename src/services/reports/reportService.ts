@@ -1,4 +1,4 @@
-import { addDays, format, isAfter, isBefore, isEqual, subDays } from 'date-fns'
+import { addDays, format, isAfter, isBefore, isEqual, parseISO, subDays } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import { getReferenceDate } from '@/config/app'
 import { repositories } from '@/repositories'
@@ -100,6 +100,29 @@ export const reportService = {
     const byState = new Map<string, number>()
     properties.forEach((p) => byState.set(p.state, (byState.get(p.state) ?? 0) + 1))
 
+    const brokerageGrowth: MasterMetrics['brokerageGrowth'] = []
+    for (let i = 5; i >= 0; i--) {
+      const ref = new Date(today.getFullYear(), today.getMonth() - i, 1)
+      const monthEnd = endOfDay(new Date(ref.getFullYear(), ref.getMonth() + 1, 0))
+      brokerageGrowth.push({
+        month: MONTH_LABELS[ref.getMonth()],
+        corretores: users.filter((u) => {
+          try {
+            return u.role === 'broker' && !isAfter(parseISO(u.createdAt), monthEnd)
+          } catch {
+            return false
+          }
+        }).length,
+        imobiliarias: companies.filter((c) => {
+          try {
+            return !isAfter(parseISO(c.createdAt), monthEnd)
+          } catch {
+            return false
+          }
+        }).length,
+      })
+    }
+
     return {
       totalBrokers: users.filter((u) => u.role === 'broker').length,
       totalCompanies: companies.length,
@@ -113,14 +136,7 @@ export const reportService = {
       newUsersLast30Days: users.filter((u) => inRange(u.createdAt, monthStart, today)).length,
       recentProperties: recentProperties.data,
       revenueByMonth,
-      brokerageGrowth: [
-        { month: 'jul', corretores: 6, imobiliarias: 3 },
-        { month: 'ago', corretores: 7, imobiliarias: 3 },
-        { month: 'set', corretores: 8, imobiliarias: 3 },
-        { month: 'out', corretores: 10, imobiliarias: 3 },
-        { month: 'nov', corretores: 11, imobiliarias: 4 },
-        { month: 'dez', corretores: users.filter((u) => u.role === 'broker').length, imobiliarias: companies.length },
-      ],
+      brokerageGrowth,
       propertiesByState: [...byState.entries()].map(([state, total]) => ({ state, total })).sort((a, b) => b.total - a.total),
       planDistribution: planDistribution(subs, plans),
     }

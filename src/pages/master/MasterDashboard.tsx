@@ -69,7 +69,7 @@ export function MasterDashboard() {
       <PageHeader
         eyebrow="Administração master"
         title={`Olá, ${session?.name.split(' ')[0] ?? 'administrador'} 👋`}
-        subtitle="Acompanhe os principais indicadores da plataforma em tempo real. Todos os números são simulados a partir dos dados de demonstração."
+        subtitle="Acompanhe os principais indicadores da plataforma em tempo real."
         actions={
           <>
             <Button variant="primary" leftIcon={<Send className="h-4 w-4" />} onClick={() => setMessageModalOpen(true)}>
@@ -274,7 +274,7 @@ export function MasterDashboard() {
           <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
             <div>
               <h2 className="section-title">Receita x meta mensal</h2>
-              <p className="mt-0.5 text-xs text-slate-500">Pagamentos confirmados nos últimos 6 meses (valores simulados).</p>
+              <p className="mt-0.5 text-xs text-slate-500">Pagamentos confirmados nos últimos 6 meses.</p>
             </div>
             <Badge tone="navy">Últimos 6 meses</Badge>
           </div>

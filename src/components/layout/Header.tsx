@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Menu, PanelLeftClose, PanelLeftOpen, Search, Sparkles } from 'lucide-react'
 import { NotificationsMenu, QuickSearch, UserMenu } from './HeaderMenus'
+import { env } from '@/config/env'
 
 interface HeaderProps {
   collapsed: boolean
@@ -62,10 +63,12 @@ export function Header({ collapsed, onOpenMobileNav, onToggleCollapse }: HeaderP
         </button>
 
         <div className="ml-auto flex items-center gap-1 sm:gap-2">
-          <span className="mr-1 hidden items-center gap-1.5 rounded-full bg-accent-50 px-3 py-1.5 text-[11px] font-bold text-accent-700 ring-1 ring-accent-200 ring-inset xl:inline-flex">
-            <Sparkles className="h-3.5 w-3.5" />
-            Ambiente de demonstração
-          </span>
+          {env.isDemo && (
+            <span className="mr-1 hidden items-center gap-1.5 rounded-full bg-accent-50 px-3 py-1.5 text-[11px] font-bold text-accent-700 ring-1 ring-accent-200 ring-inset xl:inline-flex">
+              <Sparkles className="h-3.5 w-3.5" />
+              Ambiente local
+            </span>
+          )}
           <NotificationsMenu />
           <span className="mx-1 hidden h-7 w-px bg-line sm:block" />
           <UserMenu />

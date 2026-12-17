@@ -390,7 +390,7 @@ export function SubscriptionsPage() {
             </div>
           </div>
           <p className="text-xs leading-relaxed text-slate-500">
-            A alteração atualiza o plano do titular e o valor das próximas cobranças. Nenhum pagamento é processado nesta demonstração.
+            A alteração atualiza o plano do titular e o valor das próximas cobranças.
           </p>
         </div>
       </Modal>
