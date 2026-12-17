@@ -22,6 +22,24 @@ export interface SubscriptionView extends Subscription {
   daysToRenew: number
 }
 
+export interface PlanQuotaSummary {
+  planId: string
+  planName: string
+  subscriptionStatus: SubscriptionStatus | 'free'
+  isBlockedBySubscription: boolean
+  propertyLimit: number
+  propertiesUsed: number
+  propertiesRemaining: number | null
+  canCreateProperty: boolean
+  userLimit: number
+  usersUsed: number
+  usersRemaining: number
+  canAddUser: boolean
+  photoLimit: number
+  holderType: 'user' | 'company'
+  upgradeHref: string
+}
+
 export type PlanInput = Omit<Plan, 'id'>
 
 async function enrichSubscriptions(subs: Subscription[]): Promise<SubscriptionView[]> {
@@ -57,51 +75,136 @@ function nextInvoiceNumber(): string {
 }
 
 export const subscriptionService = {
-  /** Retorna o limite de fotos por imóvel conforme o plano ativo do usuário/imobiliária. */
-  async getPhotoLimitForSession(actor: Session): Promise<{ photoLimit: number; planName: string }> {
+  /**
+   * Calcula os limites e o uso atual do plano do usuário/imobiliária.
+   * Quando o usuário paga/atualiza o plano, os limites são liberados automaticamente.
+   */
+  async getUsageQuotaForSession(actor: Session): Promise<PlanQuotaSummary> {
     if (actor.role === 'master') {
-      return { photoLimit: 15, planName: 'Administrador Master' }
+      return {
+        planId: 'master',
+        planName: 'Administrador Master',
+        subscriptionStatus: 'active',
+        isBlockedBySubscription: false,
+        propertyLimit: 0,
+        propertiesUsed: 0,
+        propertiesRemaining: null,
+        canCreateProperty: true,
+        userLimit: 9999,
+        usersUsed: 0,
+        usersRemaining: 9999,
+        canAddUser: true,
+        photoLimit: 15,
+        holderType: 'user',
+        upgradeHref: '/master/planos',
+      }
     }
 
-    const resolveFromPlanId = async (planId?: string | null) => {
-      if (!planId) return null
-      const plan = await repositories.plans.getById(planId)
-      if (!plan) return null
-      return { photoLimit: Math.max(1, plan.photoLimit || 3), planName: plan.name }
-    }
+    const [allProperties, allMembers, freePlan] = await Promise.all([
+      repositories.properties.listAll(),
+      repositories.companies.listAllMembers(),
+      repositories.plans.getById('plan_free'),
+    ])
+
+    let activeSub: Subscription | null = null
+    let resolvedPlan: Plan | null = null
+    let holderType: 'user' | 'company' = actor.role === 'company' ? 'company' : 'user'
+    let propertiesUsed = 0
+    let usersUsed = 1
 
     if (actor.role === 'company' && actor.companyId) {
-      const sub = await repositories.subscriptions.getByHolder('company', actor.companyId)
-      if (sub && sub.status !== 'canceled') {
-        const res = await resolveFromPlanId(sub.planId)
-        if (res) return res
+      holderType = 'company'
+      const [sub, company] = await Promise.all([
+        repositories.subscriptions.getByHolder('company', actor.companyId),
+        repositories.companies.getById(actor.companyId),
+      ])
+      activeSub = sub
+      const planId = sub?.planId ?? company?.planId ?? 'plan_free'
+      resolvedPlan = (await repositories.plans.getById(planId)) ?? freePlan
+      propertiesUsed = allProperties.filter((p) => p.companyId === actor.companyId).length
+      usersUsed = allMembers.filter((m) => m.companyId === actor.companyId).length
+    } else if (actor.role === 'broker') {
+      const [userSub, user] = await Promise.all([
+        repositories.subscriptions.getByHolder('user', actor.userId),
+        repositories.users.getById(actor.userId),
+      ])
+
+      if (userSub) {
+        activeSub = userSub
+        resolvedPlan = (await repositories.plans.getById(userSub.planId)) ?? freePlan
+        propertiesUsed = allProperties.filter((p) => p.createdByUserId === actor.userId).length
+      } else if (user?.planId) {
+        resolvedPlan = (await repositories.plans.getById(user.planId)) ?? freePlan
+        propertiesUsed = allProperties.filter((p) => p.createdByUserId === actor.userId).length
+      } else if (actor.companyId) {
+        holderType = 'company'
+        const [compSub, company] = await Promise.all([
+          repositories.subscriptions.getByHolder('company', actor.companyId),
+          repositories.companies.getById(actor.companyId),
+        ])
+        activeSub = compSub
+        resolvedPlan = (await repositories.plans.getById(compSub?.planId ?? company?.planId ?? 'plan_free')) ?? freePlan
+        propertiesUsed = allProperties.filter((p) => p.companyId === actor.companyId).length
+        usersUsed = allMembers.filter((m) => m.companyId === actor.companyId).length
+      } else {
+        resolvedPlan = freePlan
+        propertiesUsed = allProperties.filter((p) => p.createdByUserId === actor.userId).length
       }
-      const company = await repositories.companies.getById(actor.companyId)
-      const res = await resolveFromPlanId(company?.planId)
-      if (res) return res
     }
 
-    if (actor.role === 'broker') {
-      const sub = await repositories.subscriptions.getByHolder('user', actor.userId)
-      if (sub && sub.status !== 'canceled') {
-        const res = await resolveFromPlanId(sub.planId)
-        if (res) return res
-      }
-      const user = await repositories.users.getById(actor.userId)
-      const userPlanRes = await resolveFromPlanId(user?.planId)
-      if (userPlanRes) return userPlanRes
-
-      if (actor.companyId) {
-        const companySub = await repositories.subscriptions.getByHolder('company', actor.companyId)
-        if (companySub && companySub.status !== 'canceled') {
-          const companyRes = await resolveFromPlanId(companySub.planId)
-          if (companyRes) return companyRes
-        }
-      }
+    const plan = resolvedPlan ?? {
+      id: 'plan_free',
+      name: 'Gratuito',
+      description: '',
+      priceMonthly: 0,
+      priceYearly: 0,
+      users: 1,
+      propertyLimit: 10,
+      photoLimit: 3,
+      features: [],
+      trialDays: 0,
+      status: 'active' as const,
+      order: 1,
     }
 
-    const freePlan = await resolveFromPlanId('plan_free')
-    return freePlan ?? { photoLimit: 3, planName: 'Gratuito' }
+    const subscriptionStatus: SubscriptionStatus | 'free' = activeSub?.status ?? 'free'
+    const isBlockedBySubscription =
+      Boolean(activeSub) && (activeSub?.status === 'canceled' || activeSub?.status === 'past_due') && plan.priceMonthly > 0
+
+    const propertyLimit = Math.max(0, plan.propertyLimit)
+    const propertiesRemaining = propertyLimit === 0 ? null : Math.max(0, propertyLimit - propertiesUsed)
+    const canCreateProperty = !isBlockedBySubscription && (propertyLimit === 0 || propertiesUsed < propertyLimit)
+
+    const userLimit = Math.max(1, plan.users)
+    const usersRemaining = Math.max(0, userLimit - usersUsed)
+    const canAddUser = !isBlockedBySubscription && usersUsed < userLimit
+
+    const photoLimit = Math.max(1, plan.photoLimit || 3)
+    const upgradeHref = actor.role === 'company' ? '/imobiliaria/assinatura?tab=plans' : '/corretor/assinatura?tab=plans'
+
+    return {
+      planId: plan.id,
+      planName: plan.name,
+      subscriptionStatus,
+      isBlockedBySubscription,
+      propertyLimit,
+      propertiesUsed,
+      propertiesRemaining,
+      canCreateProperty,
+      userLimit,
+      usersUsed,
+      usersRemaining,
+      canAddUser,
+      photoLimit,
+      holderType,
+      upgradeHref,
+    }
+  },
+
+  /** Retorna o limite de fotos por imóvel conforme o plano ativo do usuário/imobiliária. */
+  async getPhotoLimitForSession(actor: Session): Promise<{ photoLimit: number; planName: string }> {
+    const quota = await subscriptionService.getUsageQuotaForSession(actor)
+    return { photoLimit: quota.photoLimit, planName: quota.planName }
   },
 
   /* --------------------------- Assinaturas --------------------------- */
@@ -256,7 +359,7 @@ export const subscriptionService = {
     return payment
   },
 
-  /** Simula a confirmação de um pagamento pendente (sem gateway real nesta etapa). */
+  /** Simula a confirmação de um pagamento pendente e libera o plano contratado. */
   async confirmPayment(paymentId: string, actor: Session): Promise<Payment> {
     const payment = await repositories.payments.listAll().then((list) => list.find((p) => p.id === paymentId))
     if (!payment) throw new Error('Pagamento não encontrado.')
@@ -264,8 +367,17 @@ export const subscriptionService = {
     if (payment.status === 'paid') throw new Error('Este pagamento já foi confirmado.')
     const updated = await repositories.payments.update(paymentId, { status: 'paid', paidAt: new Date().toISOString() })
     const sub = await repositories.subscriptions.getById(payment.subscriptionId)
-    if (sub && sub.status !== 'active' && sub.amount > 0) {
-      await repositories.subscriptions.update(sub.id, { status: 'active', renewsAt: addDays(sub.cycle === 'yearly' ? 365 : 30) })
+    if (sub) {
+      if (payment.targetPlanId && payment.targetCycle) {
+        await subscriptionService.changePlan(sub.id, payment.targetPlanId, payment.targetCycle, actor)
+      }
+      const latestSub = (await repositories.subscriptions.getById(sub.id)) ?? sub
+      if (latestSub.status !== 'active' || payment.targetPlanId) {
+        await repositories.subscriptions.update(latestSub.id, {
+          status: 'active',
+          renewsAt: addDays(latestSub.cycle === 'yearly' ? 365 : 30),
+        })
+      }
     }
     await auditService.log(actor, 'payment.confirm', 'payments', `Confirmou o pagamento ${payment.invoiceNumber} de ${formatCurrency(payment.amount)}`, paymentId)
     return updated
@@ -292,19 +404,23 @@ export const subscriptionService = {
     if (actor.role === 'broker' && sub.holderId !== actor.userId) throw new Error('Sem permissão para esta assinatura.')
     if (actor.role === 'company' && sub.holderId !== actor.companyId) throw new Error('Sem permissão para esta assinatura.')
 
-    if (planId && cycle && (planId !== sub.planId || cycle !== sub.cycle)) {
+    // Só aplica o novo plano imediatamente quando o pagamento já está aprovado; no PIX pendente, libera assim que pagar.
+    if (status === 'paid' && planId && cycle && (planId !== sub.planId || cycle !== sub.cycle)) {
       await subscriptionService.changePlan(subscriptionId, planId, cycle, actor)
     }
 
     const updatedSub = (await repositories.subscriptions.getById(subscriptionId)) ?? sub
     const [view] = await enrichSubscriptions([updatedSub])
+    const targetPlan = planId ? await repositories.plans.getById(planId) : null
+    const targetCycle = cycle ?? updatedSub.cycle
+    const targetPlanLabel = targetPlan?.name ?? view.planName
     const methodLabel = method === 'pix' ? 'Mercado Pago PIX' : `Mercado Pago Cartão à vista (1x${cardBrand ? ` · ${cardBrand}` : ''}${cardLast4 ? ` **** ${cardLast4}` : ''})`
 
     const payment = await repositories.payments.create({
       subscriptionId,
       holderId: updatedSub.holderId,
       holderName: view.holderName,
-      description: `${methodLabel} — plano ${view.planName} (${updatedSub.cycle === 'yearly' ? 'anual' : 'mensal'})`,
+      description: `${methodLabel} — plano ${targetPlanLabel} (${targetCycle === 'yearly' ? 'anual' : 'mensal'})`,
       amount,
       status,
       method,
@@ -317,12 +433,14 @@ export const subscriptionService = {
       cardBrand,
       cardLast4,
       installments: 1,
+      targetPlanId: planId,
+      targetCycle,
     })
 
     if (status === 'paid') {
       await repositories.subscriptions.update(subscriptionId, {
         status: 'active',
-        renewsAt: addDays(updatedSub.cycle === 'yearly' ? 365 : 30),
+        renewsAt: addDays(targetCycle === 'yearly' ? 365 : 30),
       })
     }
 
@@ -336,7 +454,7 @@ export const subscriptionService = {
     return payment
   },
 
-  /** Confirma um PIX gerado via Mercado Pago para o titular da assinatura. */
+  /** Confirma um PIX gerado via Mercado Pago e libera imediatamente o plano contratado. */
   async confirmMercadoPagoPix(paymentId: string, actor: Session): Promise<Payment> {
     const payment = await repositories.payments.listAll().then((list) => list.find((p) => p.id === paymentId))
     if (!payment) throw new Error('Pagamento não encontrado.')
@@ -349,13 +467,18 @@ export const subscriptionService = {
     if (!isOwner) throw new Error('Sem permissão para confirmar este pagamento.')
     if (payment.status === 'paid') return payment
 
+    if (payment.targetPlanId && payment.targetCycle && (payment.targetPlanId !== sub.planId || payment.targetCycle !== sub.cycle)) {
+      await subscriptionService.changePlan(sub.id, payment.targetPlanId, payment.targetCycle, actor)
+    }
+
     const updated = await repositories.payments.update(paymentId, {
       status: 'paid',
       paidAt: new Date().toISOString(),
     })
+    const activeCycle = payment.targetCycle ?? sub.cycle
     await repositories.subscriptions.update(sub.id, {
       status: 'active',
-      renewsAt: addDays(sub.cycle === 'yearly' ? 365 : 30),
+      renewsAt: addDays(activeCycle === 'yearly' ? 365 : 30),
     })
     await auditService.log(actor, 'payment.mercadopago_paid', 'payments', `Confirmou PIX Mercado Pago ${payment.invoiceNumber} (${formatCurrency(payment.amount)})`, paymentId)
     return updated

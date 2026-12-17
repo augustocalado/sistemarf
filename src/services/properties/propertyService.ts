@@ -222,7 +222,8 @@ export const propertyService = {
    */
   async save(input: PropertyInput, actor: Session, id?: string): Promise<Property> {
     const payload: PropertyInput = { ...input }
-    const { photoLimit, planName } = await subscriptionService.getPhotoLimitForSession(actor)
+    const quota = await subscriptionService.getUsageQuotaForSession(actor)
+    const { photoLimit, planName } = quota
 
     if (id) {
       const current = await repositories.properties.getById(id)
@@ -280,8 +281,20 @@ export const propertyService = {
       throw new Error('Selecione a imobiliária responsável pelo imóvel.')
     }
 
-    if (actor.role !== 'master' && payload.images.length > photoLimit) {
-      throw new Error(`Seu plano (${planName}) permite até ${photoLimit} foto(s) por imóvel.`)
+    if (actor.role !== 'master') {
+      if (quota.isBlockedBySubscription) {
+        throw new Error(
+          `Sua assinatura do plano ${planName} está pendente ou cancelada. Atualize ou regularize seu plano em Minha assinatura para liberar novos cadastros.`,
+        )
+      }
+      if (!quota.canCreateProperty) {
+        throw new Error(
+          `Limite do plano ${planName} atingido (${quota.propertiesUsed}/${quota.propertyLimit} imóveis). Faça upgrade do plano em Minha assinatura para liberar mais cadastros automaticamente.`,
+        )
+      }
+      if (payload.images.length > photoLimit) {
+        throw new Error(`Seu plano (${planName}) permite até ${photoLimit} foto(s) por imóvel.`)
+      }
     }
 
     const created = await repositories.properties.create({ ...payload, createdByUserId: actor.userId })

@@ -14,6 +14,7 @@ import type {
 } from '@/types'
 import { auditService } from '@/services/audit/auditService'
 import type { PropertyInput } from '@/services/properties/propertyService'
+import { subscriptionService } from '@/services/subscriptions/subscriptionService'
 
 /**
  * Camada de importação de tabelas.
@@ -568,12 +569,36 @@ export const importService = {
     const fresh = valid.filter((r) => !existingCodes.has(normalizeCode(r.mapped.code).toLowerCase()))
     if (fresh.length === 0) throw new Error('Todos os registros válidos já existem na base.')
 
+    const quota = await subscriptionService.getUsageQuotaForSession(actor)
+    if (actor.role !== 'master') {
+      if (quota.isBlockedBySubscription) {
+        throw new Error('Sua assinatura está pendente ou cancelada. Regularize ou atualize seu plano em Minha assinatura para importar imóveis.')
+      }
+      if (quota.propertyLimit > 0) {
+        const remaining = quota.propertiesRemaining ?? 0
+        if (remaining <= 0) {
+          throw new Error(
+            `Limite de ${quota.propertyLimit} imóveis do plano ${quota.planName} atingido (${quota.propertiesUsed}/${quota.propertyLimit}). Faça upgrade em Minha assinatura para liberar mais cadastros automaticamente.`,
+          )
+        }
+        if (fresh.length > remaining) {
+          throw new Error(
+            `Esta importação possui ${fresh.length} imóveis novos, mas o plano ${quota.planName} permite apenas mais ${remaining} cadastro(s) (${quota.propertiesUsed}/${quota.propertyLimit}). Faça upgrade do plano para importar todos.`,
+          )
+        }
+      }
+    }
+
     const inputs = await buildPropertyInputs(fresh, targetCompanyId)
     const created: Property[] = []
     for (const input of inputs) {
       try {
+        const trimmedInput =
+          actor.role !== 'master' && input.images.length > quota.photoLimit
+            ? { ...input, images: input.images.slice(0, quota.photoLimit) }
+            : input
         // Quem importou o arquivo é o autor dos imóveis criados (único que vê endereço, proprietário e contato).
-        created.push(await repositories.properties.create({ ...input, createdByUserId: actor.userId }))
+        created.push(await repositories.properties.create({ ...trimmedInput, createdByUserId: actor.userId }))
       } catch {
         // Código duplicado detectado no momento da gravação — ignora o registro
       }

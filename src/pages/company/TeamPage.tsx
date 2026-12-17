@@ -24,6 +24,7 @@ import { Input, Select } from '@/components/ui/Field'
 import { ConfirmDialog, Modal } from '@/components/ui/Modal'
 import { Avatar, PageHeader, StatCard, Tabs } from '@/components/ui/Misc'
 import { EntityStatusBadge } from '@/components/ui/StatusBadges'
+import { PlanQuotaBanner } from '@/components/subscription/PlanQuotaBanner'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
@@ -265,6 +266,9 @@ export function TeamPage() {
       hideOnMobile: true,
       render: (row) => (
         <div className="flex flex-wrap gap-1.5 text-[11px] font-semibold">
+          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-emerald-700">
+            {row.propertiesCount} imóve{row.propertiesCount === 1 ? 'l' : 'is'}
+          </span>
           <span className="rounded-full bg-accent-50 px-2 py-0.5 text-accent-700">{row.favoritesCount} favorito{row.favoritesCount === 1 ? '' : 's'}</span>
           <span className="rounded-full bg-navy-50 px-2 py-0.5 text-navy-700">{row.searchesCount} busca{row.searchesCount === 1 ? '' : 's'}</span>
         </div>
@@ -329,6 +333,8 @@ export function TeamPage() {
           </Button>
         }
       />
+
+      <PlanQuotaBanner resource="team" className="mb-0" />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Total de membros" value={stats.total} icon={<Users className="h-5 w-5" />} hint={`${stats.admins} administrador${stats.admins === 1 ? '' : 'es'}`} tone="navy" loading={loading && !data} />

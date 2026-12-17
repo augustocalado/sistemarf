@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Ban, KeyRound, Pencil, Plus, Search, Trash, UserCheck, UserRound } from 'lucide-react'
+import { Ban, House, KeyRound, Pencil, Plus, Search, Trash, UserCheck, UserRound } from 'lucide-react'
 import { ResetPasswordModal, type ResetPasswordTarget } from '@/components/master/ResetPasswordModal'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -219,6 +219,17 @@ export function BrokersPage() {
     },
     { key: 'creci', header: 'CRECI', hideOnMobile: true, render: (row) => <span className="text-xs text-slate-600">{row.creci || '—'}</span> },
     { key: 'plan', header: 'Plano', hideOnMobile: true, render: (row) => <Badge tone={row.planId === 'plan_free' ? 'slate' : 'navy'}>{row.planName ?? 'Gratuito'}</Badge> },
+    {
+      key: 'propertiesCount',
+      header: 'Imóveis',
+      align: 'center',
+      render: (row) => (
+        <Badge tone={row.propertiesCount > 0 ? 'navy' : 'slate'}>
+          <House className="h-3 w-3" />
+          {row.propertiesCount}
+        </Badge>
+      ),
+    },
     { key: 'status', header: 'Status', render: (row) => <EntityStatusBadge status={row.status} /> },
     { key: 'createdAt', header: 'Cadastro', sortable: true, hideOnMobile: true, render: (row) => <span className="text-xs whitespace-nowrap text-slate-500">{formatDate(row.createdAt)}</span> },
     {

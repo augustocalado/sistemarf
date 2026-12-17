@@ -9,6 +9,7 @@ import { PageHeader, StatCard, Tabs } from '@/components/ui/Misc'
 import { ImportStatusBadge } from '@/components/ui/StatusBadges'
 import { ImportWizard } from '@/components/imports/ImportWizard'
 import { PdfLinkModal } from '@/components/imports/PdfLinkModal'
+import { PlanQuotaBanner } from '@/components/subscription/PlanQuotaBanner'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useDebounce } from '@/hooks/useDebounce'
@@ -360,6 +361,7 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' 
       />
 
       <div className="mb-5">
+        {scope !== 'master' && <PlanQuotaBanner resource="properties" />}
         <Tabs
           value={tab}
           onChange={(v) => setTab(v as 'pdfs' | 'sheets')}

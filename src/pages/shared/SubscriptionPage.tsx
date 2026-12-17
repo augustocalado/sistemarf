@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Check, CircleCheckBig, CreditCard, QrCode, Receipt, ShieldCheck, Sparkles, Star, Wallet, X } from 'lucide-react'
 import { MercadoPagoCheckoutModal } from '@/components/subscription/MercadoPagoCheckoutModal'
 import { Badge } from '@/components/ui/Badge'
@@ -27,8 +28,17 @@ const METHOD_OPTIONS: { value: PaymentMethod; label: string; description: string
 export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company' }) {
   const { session } = useAuth()
   const { toast } = useToast()
+  const [searchParams, setSearchParams] = useSearchParams()
   const holderId = holderType === 'user' ? (session?.userId ?? '') : (session?.companyId ?? '')
-  const [tab, setTab] = useState<'overview' | 'plans' | 'payments'>('overview')
+  const tabParam = searchParams.get('tab')
+  const tab: 'overview' | 'plans' | 'payments' =
+    tabParam === 'plans' || tabParam === 'payments' ? tabParam : 'overview'
+  const setTab = (next: 'overview' | 'plans' | 'payments') => {
+    const updated = new URLSearchParams(searchParams)
+    if (next === 'overview') updated.delete('tab')
+    else updated.set('tab', next)
+    setSearchParams(updated, { replace: true })
+  }
   const [cycle, setCycle] = useState<BillingCycle>('monthly')
   const [busyPlanId, setBusyPlanId] = useState<string | null>(null)
   const [confirmPlan, setConfirmPlan] = useState<Plan | null>(null)
@@ -52,6 +62,7 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
   )
   const { data: plans } = useQuery(() => repositories.plans.list(), [])
   const { data: company } = useQuery(() => (holderType === 'company' && holderId ? repositories.companies.getById(holderId) : Promise.resolve(null)), [holderType, holderId])
+  const { data: quota } = useQuery(() => (session ? subscriptionService.getUsageQuotaForSession(session) : Promise.resolve(null)), [session?.userId, session?.role, session?.companyId])
 
   const activePlans = useMemo(() => (plans ?? []).filter((p) => p.status === 'active' || p.id === data?.subscription.planId).sort((a, b) => a.order - b.order), [plans, data])
 
@@ -339,11 +350,19 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
               <dl className="space-y-3.5 text-sm">
                 <div className="flex items-center justify-between border-b border-dashed border-line pb-3">
                   <dt className="text-slate-500">Usuários incluídos</dt>
-                  <dd className="font-bold text-navy-900">{plan?.users ?? '—'}</dd>
+                  <dd className="font-bold text-navy-900">
+                    {quota && holderType === 'company' ? `${quota.usersUsed} / ${quota.userLimit}` : (plan?.users ?? '—')}
+                  </dd>
                 </div>
                 <div className="flex items-center justify-between border-b border-dashed border-line pb-3">
                   <dt className="text-slate-500">Limite de imóveis</dt>
-                  <dd className="font-bold text-navy-900">{plan ? (plan.propertyLimit === 0 ? 'Ilimitado' : plan.propertyLimit) : '—'}</dd>
+                  <dd className="font-bold text-navy-900">
+                    {plan
+                      ? plan.propertyLimit === 0
+                        ? `${quota?.propertiesUsed ?? 0} (Ilimitado)`
+                        : `${quota?.propertiesUsed ?? 0} / ${plan.propertyLimit}`
+                      : '—'}
+                  </dd>
                 </div>
                 <div className="flex items-center justify-between border-b border-dashed border-line pb-3">
                   <dt className="text-slate-500">Limite de fotos por imóvel</dt>

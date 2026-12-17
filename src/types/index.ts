@@ -242,6 +242,9 @@ export interface Payment {
   cardBrand?: string
   cardLast4?: string
   installments?: number
+  /** Plano e ciclo que serão liberados assim que o pagamento for confirmado */
+  targetPlanId?: string
+  targetCycle?: BillingCycle
 }
 
 /* ------------------------------------------------------------------ */

@@ -8,16 +8,28 @@ import { auditService } from '@/services/audit/auditService'
 export interface UserView extends User {
   companyName: string | null
   planName: string | null
+  propertiesCount: number
 }
 
 async function enrichUsers(users: User[]): Promise<UserView[]> {
-  const [companies, plans] = await Promise.all([repositories.companies.listAll(), repositories.plans.list()])
+  const [companies, plans, properties] = await Promise.all([
+    repositories.companies.listAll(),
+    repositories.plans.list(),
+    repositories.properties.listAll(),
+  ])
   const companyMap = new Map(companies.map((c) => [c.id, c.name]))
   const planMap = new Map(plans.map((p) => [p.id, p.name]))
+  const propertyCountMap = new Map<string, number>()
+  for (const p of properties) {
+    if (p.createdByUserId) {
+      propertyCountMap.set(p.createdByUserId, (propertyCountMap.get(p.createdByUserId) ?? 0) + 1)
+    }
+  }
   return users.map((u) => ({
     ...u,
     companyName: u.companyId ? (companyMap.get(u.companyId) ?? null) : null,
     planName: u.planId ? (planMap.get(u.planId) ?? null) : null,
+    propertiesCount: propertyCountMap.get(u.id) ?? 0,
   }))
 }
 

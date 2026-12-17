@@ -12,6 +12,7 @@ import { PropertyStatusBadge } from '@/components/ui/StatusBadges'
 import { PdfLinkModal } from '@/components/imports/PdfLinkModal'
 import { PropertyFormModal } from '@/components/property/PropertyFormModal'
 import { PropertyNotifyModal } from '@/components/property/PropertyNotifyModal'
+import { PlanQuotaBanner } from '@/components/subscription/PlanQuotaBanner'
 import { PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
 import { canManageProperty } from '@/config/permissions'
 import { useAuth } from '@/contexts/AuthContext'
@@ -431,6 +432,7 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
       />
 
       {scope !== 'master' && <PropertyAlertsBanner />}
+      {scope !== 'master' && <PlanQuotaBanner resource="properties" />}
 
       <div className="card mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-12">
         <div className="relative sm:col-span-2 lg:col-span-4">

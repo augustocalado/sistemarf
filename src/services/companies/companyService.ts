@@ -4,6 +4,7 @@ import { repositories } from '@/repositories'
 import type { CompanyQuery } from '@/repositories'
 import type { Company, EntityStatus, PaginatedResult, Session, SubscriptionStatus, User } from '@/types'
 import { auditService } from '@/services/audit/auditService'
+import { subscriptionService } from '@/services/subscriptions/subscriptionService'
 
 export interface CompanyView extends Company {
   planName: string
@@ -20,6 +21,7 @@ export interface TeamMemberView {
   joinedAt: string
   favoritesCount: number
   searchesCount: number
+  propertiesCount: number
 }
 
 export interface CompanyInput {
@@ -175,7 +177,16 @@ export const companyService = {
   /* ----------------------------- Equipe ----------------------------- */
 
   async getTeam(companyId: string): Promise<TeamMemberView[]> {
-    const members = await repositories.companies.listMembers(companyId)
+    const [members, allProperties] = await Promise.all([
+      repositories.companies.listMembers(companyId),
+      repositories.properties.listAll(),
+    ])
+    const propertyCountMap = new Map<string, number>()
+    for (const p of allProperties) {
+      if (p.createdByUserId) {
+        propertyCountMap.set(p.createdByUserId, (propertyCountMap.get(p.createdByUserId) ?? 0) + 1)
+      }
+    }
     const detailed = await Promise.all(
       members.map(async (m) => {
         const user = await repositories.users.getById(m.userId)
@@ -191,6 +202,7 @@ export const companyService = {
           joinedAt: m.joinedAt,
           favoritesCount: favs.length,
           searchesCount: searches.length,
+          propertiesCount: propertyCountMap.get(user.id) ?? 0,
         }
         return view
       }),
@@ -207,6 +219,18 @@ export const companyService = {
     if (!canManageCompany(actor, companyId)) throw new Error('Você só pode gerenciar a equipe da sua imobiliária.')
     const company = await repositories.companies.getById(companyId)
     if (!company) throw new Error('Imobiliária não encontrada.')
+
+    if (actor.role !== 'master') {
+      const quota = await subscriptionService.getUsageQuotaForSession(actor)
+      if (quota.isBlockedBySubscription) {
+        throw new Error('Sua assinatura está pendente ou cancelada. Regularize em Assinatura para liberar novos membros na equipe.')
+      }
+      if (!quota.canAddUser) {
+        throw new Error(
+          `Limite de ${quota.userLimit} usuário(s) do plano ${quota.planName} atingido (${quota.usersUsed}/${quota.userLimit}). Atualize seu plano em Minha conta → Assinatura para liberar mais vagas automaticamente.`,
+        )
+      }
+    }
 
     if (input.existingUserId) {
       const existing = await repositories.users.getById(input.existingUserId)
