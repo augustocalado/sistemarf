@@ -1,31 +1,48 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Eye, FileSpreadsheet, FileText, FileUp, Search, Upload } from 'lucide-react'
+import { ExternalLink, Eye, FileSpreadsheet, FileText, FileUp, Link2, Pencil, Search, Trash, Upload } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable'
 import { EmptyState } from '@/components/ui/Feedback'
-import { Modal } from '@/components/ui/Modal'
-import { PageHeader, StatCard } from '@/components/ui/Misc'
+import { ConfirmDialog, Modal } from '@/components/ui/Modal'
+import { PageHeader, StatCard, Tabs } from '@/components/ui/Misc'
 import { ImportStatusBadge } from '@/components/ui/StatusBadges'
 import { ImportWizard } from '@/components/imports/ImportWizard'
+import { PdfLinkModal } from '@/components/imports/PdfLinkModal'
 import { useAuth } from '@/contexts/AuthContext'
+import { useToast } from '@/contexts/ToastContext'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useQuery } from '@/hooks/useQuery'
 import { importService } from '@/services/imports/importService'
-import type { ImportStatus, PropertyImport } from '@/types'
-import { formatDateTime } from '@/utils/format'
+import { canManagePdfTable, pdfTableService } from '@/services/imports/pdfTableService'
+import type { ImportStatus, PdfTableLink, PropertyImport } from '@/types'
+import { formatDate, formatDateTime } from '@/utils/format'
 
 const FILE_ICON_TONE: Record<string, string> = {
   xlsx: 'bg-emerald-50 text-emerald-600',
   csv: 'bg-sky-50 text-sky-600',
   xml: 'bg-violet-50 text-violet-600',
-  pdf: 'bg-red-50 text-red-600',
 }
 
 export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' }) {
   const { session } = useAuth()
+  const { toast } = useToast()
+  const [tab, setTab] = useState<'pdfs' | 'sheets'>('pdfs')
+
+  // Estado da aba de Links PDF
+  const [pdfModalOpen, setPdfModalOpen] = useState(false)
+  const [editingPdf, setEditingPdf] = useState<PdfTableLink | null>(null)
+  const [pdfSearch, setPdfSearch] = useState('')
+  const debouncedPdfSearch = useDebounce(pdfSearch, 300)
+  const [pdfPage, setPdfPage] = useState(1)
+  const [pdfPageSize, setPdfPageSize] = useState(8)
+  const [selectedPdfIds, setSelectedPdfIds] = useState<Set<string>>(() => new Set())
+  const [bulkDeletePdfOpen, setBulkDeletePdfOpen] = useState(false)
+  const [deletingPdf, setDeletingPdf] = useState<PdfTableLink | null>(null)
+  const [pdfBusy, setPdfBusy] = useState(false)
+
+  // Estado da aba de Planilhas
   const [wizardOpen, setWizardOpen] = useState(false)
-  const [wizardMode, setWizardMode] = useState<'default' | 'pdf'>('default')
   const [search, setSearch] = useState('')
   const debouncedSearch = useDebounce(search, 350)
   const [status, setStatus] = useState<ImportStatus | ''>('')
@@ -35,6 +52,22 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' 
 
   const companyId = scope === 'company' ? (session?.companyId ?? '__none__') : undefined
   const userId = scope === 'broker' ? (session?.userId ?? '__none__') : undefined
+
+  const {
+    data: pdfResult,
+    loading: pdfLoading,
+    reload: reloadPdfs,
+  } = useQuery(
+    () =>
+      pdfTableService.list({
+        search: debouncedPdfSearch || undefined,
+        page: pdfPage,
+        pageSize: pdfPageSize,
+        sortBy: 'createdAt',
+        sortDir: 'desc',
+      }),
+    [debouncedPdfSearch, pdfPage, pdfPageSize],
+  )
 
   const { data: result, loading, reload } = useQuery(
     () =>
@@ -57,6 +90,10 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' 
     setPage(1)
   }, [debouncedSearch, status])
 
+  useEffect(() => {
+    setPdfPage(1)
+  }, [debouncedPdfSearch])
+
   const stats = useMemo(() => {
     const list = allImports?.data ?? []
     const completed = list.filter((i) => i.status === 'completed')
@@ -68,6 +105,177 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' 
     }
   }, [allImports])
 
+  const pdfRows = useMemo(() => pdfResult?.data ?? [], [pdfResult?.data])
+  const selectablePdfRows = useMemo(
+    () => pdfRows.filter((row) => session && canManagePdfTable(session, row)),
+    [pdfRows, session],
+  )
+  const allPdfSelected = selectablePdfRows.length > 0 && selectablePdfRows.every((r) => selectedPdfIds.has(r.id))
+  const somePdfSelected = selectablePdfRows.some((r) => selectedPdfIds.has(r.id)) && !allPdfSelected
+
+  const togglePdfRow = (id: string) => {
+    setSelectedPdfIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const toggleAllPdfPage = () => {
+    setSelectedPdfIds((prev) => {
+      const next = new Set(prev)
+      if (allPdfSelected) selectablePdfRows.forEach((r) => next.delete(r.id))
+      else selectablePdfRows.forEach((r) => next.add(r.id))
+      return next
+    })
+  }
+
+  const confirmDeleteSinglePdf = async () => {
+    if (!session || !deletingPdf) return
+    setPdfBusy(true)
+    try {
+      await pdfTableService.removeMany([deletingPdf.id], session)
+      toast.success(`Link "${deletingPdf.title}" removido.`)
+      setSelectedPdfIds((prev) => {
+        if (!prev.has(deletingPdf.id)) return prev
+        const next = new Set(prev)
+        next.delete(deletingPdf.id)
+        return next
+      })
+      setDeletingPdf(null)
+      reloadPdfs()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível excluir o link de PDF.')
+    } finally {
+      setPdfBusy(false)
+    }
+  }
+
+  const confirmBulkDeletePdfs = async () => {
+    if (!session || selectedPdfIds.size === 0) return
+    setPdfBusy(true)
+    try {
+      const { deletedCount } = await pdfTableService.removeMany([...selectedPdfIds], session)
+      toast.success(`${deletedCount} link(s) de PDF removido(s).`)
+      setSelectedPdfIds(new Set())
+      setBulkDeletePdfOpen(false)
+      reloadPdfs()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível excluir os links selecionados.')
+    } finally {
+      setPdfBusy(false)
+    }
+  }
+
+  const pdfColumns: Column<PdfTableLink>[] = [
+    {
+      key: 'select',
+      header: (
+        <input
+          type="checkbox"
+          checked={allPdfSelected}
+          ref={(el) => {
+            if (el) el.indeterminate = somePdfSelected
+          }}
+          disabled={selectablePdfRows.length === 0}
+          onChange={toggleAllPdfPage}
+          aria-label="Selecionar todos os links de PDF desta página"
+          className="h-4 w-4 rounded border-slate-300 text-navy-900 accent-navy-900"
+        />
+      ),
+      render: (row) => {
+        const allowed = Boolean(session && canManagePdfTable(session, row))
+        return (
+          <input
+            type="checkbox"
+            checked={selectedPdfIds.has(row.id)}
+            disabled={!allowed}
+            onChange={() => togglePdfRow(row.id)}
+            aria-label={`Selecionar ${row.title}`}
+            className="h-4 w-4 rounded border-slate-300 text-navy-900 accent-navy-900 disabled:opacity-40"
+          />
+        )
+      },
+    },
+    {
+      key: 'title',
+      header: 'Tabela / PDF',
+      render: (row) => (
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-50 text-red-600">
+            <FileText className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="font-semibold text-navy-900">{row.title}</p>
+            <p className="mt-0.5 text-xs text-slate-500">
+              {[row.builderName, row.developmentName, row.city && row.state ? `${row.city}/${row.state}` : row.city].filter(Boolean).join(' · ') || 'Tabela externa em PDF'}
+            </p>
+            {row.notes && <p className="mt-1 line-clamp-1 max-w-[360px] text-[11px] text-slate-400">{row.notes}</p>}
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'createdByName',
+      header: 'Cadastrado por',
+      hideOnMobile: true,
+      render: (row) => <span className="text-xs font-medium text-slate-600">{row.createdByName}</span>,
+    },
+    {
+      key: 'createdAt',
+      header: 'Data',
+      hideOnMobile: true,
+      render: (row) => <span className="text-xs whitespace-nowrap text-slate-500">{formatDate(row.createdAt)}</span>,
+    },
+    {
+      key: 'actions',
+      header: 'Ações',
+      align: 'right',
+      render: (row) => {
+        const canManage = canManagePdfTable(session, row)
+        return (
+          <div className="flex items-center justify-end gap-1.5">
+            <a
+              href={row.pdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-navy-900 px-3 text-xs font-semibold text-white transition hover:bg-navy-800"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Abrir PDF
+            </a>
+            {canManage && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingPdf(row)
+                    setPdfModalOpen(true)
+                  }}
+                  title="Editar link de PDF"
+                  aria-label={`Editar ${row.title}`}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-navy-50 hover:text-navy-800"
+                >
+                  <Pencil className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeletingPdf(row)}
+                  title="Excluir link de PDF"
+                  aria-label={`Excluir ${row.title}`}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-red-50 hover:text-red-600"
+                >
+                  <Trash className="h-4 w-4" />
+                </button>
+              </>
+            )}
+          </div>
+        )
+      },
+    },
+  ]
+
   const columns: Column<PropertyImport>[] = [
     {
       key: 'fileName',
@@ -75,7 +283,7 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' 
       render: (row) => (
         <div className="flex items-center gap-3">
           <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${FILE_ICON_TONE[row.fileType] ?? 'bg-navy-50 text-navy-700'}`}>
-            {row.fileType === 'xml' || row.fileType === 'pdf' ? <FileText className="h-5 w-5" /> : <FileSpreadsheet className="h-5 w-5" />}
+            {row.fileType === 'xml' ? <FileText className="h-5 w-5" /> : <FileSpreadsheet className="h-5 w-5" />}
           </span>
           <div className="min-w-0">
             <p className="max-w-[240px] truncate font-semibold text-navy-900" title={row.fileName}>
@@ -126,148 +334,242 @@ export function ImportsPage({ scope }: { scope: 'master' | 'company' | 'broker' 
     <div>
       <PageHeader
         eyebrow={scope === 'master' ? 'Catálogo' : 'Gestão'}
-        title={scope === 'master' ? 'Importações de planilhas' : scope === 'broker' ? 'Importar tabelas e planilhas' : 'Importar planilha'}
+        title="Tabelas e links de PDF"
         subtitle={
-          scope === 'master'
-            ? 'Histórico de importações realizadas pelas imobiliárias, corretores e pelo administrador. Envie planilhas ou PDFs de imóveis para conversão automática.'
-            : scope === 'broker'
-              ? 'Cadastre vários imóveis de uma vez enviando um PDF (convertido em planilha com fotos) ou uma tabela XLSX, CSV ou XML. Endereço, proprietário e contato do proprietário ficam visíveis apenas para você.'
-              : 'Cadastre vários imóveis de uma vez enviando um PDF (convertido em planilha com fotos) ou uma planilha XLSX, CSV ou XML.'
+          scope === 'broker'
+            ? 'Cadastre links externos de PDF (sem sobrecarregar o servidor) para abrir diretamente ou importe planilhas CSV/XLSX/XML com dados completos.'
+            : 'Cadastre links externos de tabelas em PDF para abertura direta ou importe imóveis via planilha XLSX, CSV ou XML.'
         }
         actions={
           <div className="flex flex-wrap gap-2">
             <Button
               variant="outline"
-              leftIcon={<FileText className="h-4 w-4" />}
+              leftIcon={<Link2 className="h-4 w-4" />}
               onClick={() => {
-                setWizardMode('pdf')
-                setWizardOpen(true)
+                setEditingPdf(null)
+                setPdfModalOpen(true)
               }}
             >
-              Importar PDF
+              Cadastrar link PDF
             </Button>
-            <Button
-              variant="accent"
-              leftIcon={<Upload className="h-4 w-4" />}
-              onClick={() => {
-                setWizardMode('default')
-                setWizardOpen(true)
-              }}
-            >
-              {scope === 'broker' ? 'Importar tabela' : 'Nova importação'}
+            <Button variant="accent" leftIcon={<Upload className="h-4 w-4" />} onClick={() => setWizardOpen(true)}>
+              Importar planilha
             </Button>
           </div>
         }
       />
 
-      <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Importações realizadas" value={stats.count} icon={<FileUp className="h-5 w-5" />} tone="navy" hint="Arquivos processados" />
-        <StatCard label="Imóveis importados" value={stats.importedRows} icon={<FileSpreadsheet className="h-5 w-5" />} tone="green" hint="Total criado via planilha" />
-        <StatCard label="Duplicados ignorados" value={stats.duplicateRows} icon={<FileSpreadsheet className="h-5 w-5" />} tone="orange" hint="Códigos já existentes" />
-        <StatCard label="Linhas com erro" value={stats.invalidRows} icon={<FileSpreadsheet className="h-5 w-5" />} tone="red" hint="Rejeitadas na validação" />
+      <div className="mb-5">
+        <Tabs
+          value={tab}
+          onChange={(v) => setTab(v as 'pdfs' | 'sheets')}
+          items={[
+            { id: 'pdfs', label: 'Links de PDF', count: pdfResult?.total },
+            { id: 'sheets', label: 'Planilhas importadas', count: stats.count },
+          ]}
+        />
       </div>
 
-      <div className="card mb-4 flex flex-col gap-3 p-4 md:flex-row md:items-center">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome do arquivo ou responsável..." className="field-input pl-10" aria-label="Buscar importações" />
-        </div>
-        <select value={status} onChange={(e) => setStatus(e.target.value as ImportStatus | '')} className="field-input md:w-48" aria-label="Filtrar por status">
-          <option value="">Todos os status</option>
-          <option value="completed">Concluídas</option>
-          <option value="processing">Processando</option>
-          <option value="failed">Com falha</option>
-        </select>
-        {hasFilters && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setSearch('')
-              setStatus('')
-            }}
-          >
-            Limpar filtros
-          </Button>
-        )}
-      </div>
+      {tab === 'pdfs' ? (
+        <>
+          <div className="card mb-4 flex flex-col gap-3 p-4 md:flex-row md:items-center">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                value={pdfSearch}
+                onChange={(e) => setPdfSearch(e.target.value)}
+                placeholder="Buscar tabela PDF por título, construtora, cidade ou autor..."
+                className="field-input pl-10"
+                aria-label="Buscar links de PDF"
+              />
+            </div>
+            {pdfSearch && (
+              <Button variant="ghost" size="sm" onClick={() => setPdfSearch('')}>
+                Limpar busca
+              </Button>
+            )}
+          </div>
 
-      <DataTable
-        columns={columns}
-        data={result?.data ?? []}
-        rowKey={(row) => row.id}
-        loading={loading}
-        empty={
-          <EmptyState
-            icon={<FileSpreadsheet className="h-7 w-7" />}
-            title={hasFilters ? 'Nenhuma importação encontrada' : 'Nenhuma planilha importada ainda'}
-            description={
-              hasFilters
-                ? 'Tente ajustar a busca ou o filtro de status.'
-                : 'Use o assistente de importação para cadastrar vários imóveis de uma só vez a partir de um arquivo XLSX, CSV ou XML.'
-            }
-            action={
-              hasFilters ? (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setSearch('')
-                    setStatus('')
-                  }}
-                >
-                  Limpar filtros
+          {selectedPdfIds.size > 0 && (
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50/70 px-4 py-3">
+              <p className="text-sm font-semibold text-navy-900">
+                {selectedPdfIds.size} link{selectedPdfIds.size === 1 ? '' : 's'} de PDF selecionado{selectedPdfIds.size === 1 ? '' : 's'}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="ghost" size="sm" onClick={() => setSelectedPdfIds(new Set())}>
+                  Limpar seleção
                 </Button>
-              ) : (
-                <div className="flex flex-wrap justify-center gap-2">
-                  <Button
-                    variant="outline"
-                    leftIcon={<FileText className="h-4 w-4" />}
-                    onClick={() => {
-                      setWizardMode('pdf')
-                      setWizardOpen(true)
-                    }}
-                  >
-                    Importar PDF
-                  </Button>
+                <Button variant="danger" size="sm" leftIcon={<Trash className="h-4 w-4" />} onClick={() => setBulkDeletePdfOpen(true)}>
+                  Apagar selecionados ({selectedPdfIds.size})
+                </Button>
+              </div>
+            </div>
+          )}
+
+          <DataTable
+            columns={pdfColumns}
+            data={pdfRows}
+            rowKey={(row) => row.id}
+            loading={pdfLoading}
+            empty={
+              <EmptyState
+                icon={<Link2 className="h-7 w-7" />}
+                title={pdfSearch ? 'Nenhum link de PDF encontrado' : 'Nenhum link de PDF cadastrado'}
+                description="Cadastre o link externo do PDF (Google Drive, site da construtora, etc.) para que ele seja aberto sem carregar arquivos no servidor."
+                action={
                   <Button
                     variant="accent"
-                    leftIcon={<Upload className="h-4 w-4" />}
+                    leftIcon={<Link2 className="h-4 w-4" />}
                     onClick={() => {
-                      setWizardMode('default')
-                      setWizardOpen(true)
+                      setEditingPdf(null)
+                      setPdfModalOpen(true)
                     }}
                   >
-                    Importar planilha
+                    Cadastrar link PDF
                   </Button>
-                </div>
-              )
+                }
+              />
+            }
+            footer={
+              pdfResult && pdfResult.total > 0 ? (
+                <Pagination
+                  page={pdfPage}
+                  totalPages={Math.max(1, pdfResult.totalPages)}
+                  total={pdfResult.total}
+                  pageSize={pdfPageSize}
+                  onPageChange={setPdfPage}
+                  onPageSizeChange={(size) => {
+                    setPdfPageSize(size)
+                    setPdfPage(1)
+                  }}
+                  itemLabel="links de PDF"
+                />
+              ) : undefined
             }
           />
-        }
-        footer={
-          result && result.total > 0 ? (
-            <Pagination
-              page={page}
-              totalPages={Math.max(1, result.totalPages)}
-              total={result.total}
-              pageSize={pageSize}
-              onPageChange={setPage}
-              onPageSizeChange={(size) => {
-                setPageSize(size)
-                setPage(1)
-              }}
-              itemLabel="importações"
-            />
-          ) : undefined
-        }
+        </>
+      ) : (
+        <>
+          <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard label="Importações realizadas" value={stats.count} icon={<FileUp className="h-5 w-5" />} tone="navy" hint="Arquivos processados" />
+            <StatCard label="Imóveis importados" value={stats.importedRows} icon={<FileSpreadsheet className="h-5 w-5" />} tone="green" hint="Total criado via planilha" />
+            <StatCard label="Duplicados ignorados" value={stats.duplicateRows} icon={<FileSpreadsheet className="h-5 w-5" />} tone="orange" hint="Códigos já existentes" />
+            <StatCard label="Linhas com erro" value={stats.invalidRows} icon={<FileSpreadsheet className="h-5 w-5" />} tone="red" hint="Rejeitadas na validação" />
+          </div>
+
+          <div className="card mb-4 flex flex-col gap-3 p-4 md:flex-row md:items-center">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar por nome do arquivo ou responsável..." className="field-input pl-10" aria-label="Buscar importações" />
+            </div>
+            <select value={status} onChange={(e) => setStatus(e.target.value as ImportStatus | '')} className="field-input md:w-48" aria-label="Filtrar por status">
+              <option value="">Todos os status</option>
+              <option value="completed">Concluídas</option>
+              <option value="processing">Processando</option>
+              <option value="failed">Com falha</option>
+            </select>
+            {hasFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearch('')
+                  setStatus('')
+                }}
+              >
+                Limpar filtros
+              </Button>
+            )}
+          </div>
+
+          <DataTable
+            columns={columns}
+            data={result?.data ?? []}
+            rowKey={(row) => row.id}
+            loading={loading}
+            empty={
+              <EmptyState
+                icon={<FileSpreadsheet className="h-7 w-7" />}
+                title={hasFilters ? 'Nenhuma importação encontrada' : 'Nenhuma planilha importada ainda'}
+                description={
+                  hasFilters
+                    ? 'Tente ajustar a busca ou o filtro de status.'
+                    : 'Use o assistente de importação para cadastrar vários imóveis de uma só vez a partir de um arquivo XLSX, CSV ou XML.'
+                }
+                action={
+                  hasFilters ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setSearch('')
+                        setStatus('')
+                      }}
+                    >
+                      Limpar filtros
+                    </Button>
+                  ) : (
+                    <Button variant="accent" leftIcon={<Upload className="h-4 w-4" />} onClick={() => setWizardOpen(true)}>
+                      Importar planilha
+                    </Button>
+                  )
+                }
+              />
+            }
+            footer={
+              result && result.total > 0 ? (
+                <Pagination
+                  page={page}
+                  totalPages={Math.max(1, result.totalPages)}
+                  total={result.total}
+                  pageSize={pageSize}
+                  onPageChange={setPage}
+                  onPageSizeChange={(size) => {
+                    setPageSize(size)
+                    setPage(1)
+                  }}
+                  itemLabel="importações"
+                />
+              ) : undefined
+            }
+          />
+        </>
+      )}
+
+      <PdfLinkModal
+        open={pdfModalOpen}
+        onClose={() => {
+          setPdfModalOpen(false)
+          setEditingPdf(null)
+        }}
+        item={editingPdf}
+        onSaved={() => reloadPdfs()}
       />
 
       <ImportWizard
         open={wizardOpen}
         onClose={() => setWizardOpen(false)}
         fixedCompanyId={scope === 'master' ? undefined : (session?.companyId ?? null)}
-        initialMode={wizardMode}
         onImported={() => reload()}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deletingPdf)}
+        onClose={() => setDeletingPdf(null)}
+        onConfirm={confirmDeleteSinglePdf}
+        loading={pdfBusy}
+        title="Excluir link de PDF"
+        message={`Tem certeza que deseja excluir o link "${deletingPdf?.title ?? ''}"?`}
+        confirmLabel="Excluir link"
+      />
+
+      <ConfirmDialog
+        open={bulkDeletePdfOpen}
+        onClose={() => setBulkDeletePdfOpen(false)}
+        onConfirm={confirmBulkDeletePdfs}
+        loading={pdfBusy}
+        title="Apagar links de PDF selecionados"
+        message={`Tem certeza que deseja apagar ${selectedPdfIds.size} link(s) de PDF selecionado(s)?`}
+        confirmLabel={`Apagar ${selectedPdfIds.size} link(s)`}
       />
 
       <Modal

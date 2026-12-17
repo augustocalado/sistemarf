@@ -111,5 +111,6 @@ export const IMPORT_COLUMNS: readonly ImportColumnDef[] = [
   { key: 'developer', label: 'Incorporadora' },
   { key: 'development', label: 'Empreendimento' },
   { key: 'status', label: 'Disponibilidade' },
+  { key: 'pdfUrl', label: 'Link do PDF' },
   { key: 'images', label: 'Foto do imóvel' },
 ] as const

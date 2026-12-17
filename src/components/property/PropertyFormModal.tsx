@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Lock as LockIcon, Save } from 'lucide-react'
+import { Link2, Lock as LockIcon, Save } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input, Select, Textarea } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
@@ -12,6 +12,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
+import { isValidHttpUrl, normalizeExternalUrl } from '@/services/imports/pdfTableService'
 import { propertyService } from '@/services/properties/propertyService'
 import type { Property, PropertyPurpose, PropertyStatus, PropertyType } from '@/types'
 import { parseNumberInput } from '@/utils/format'
@@ -52,6 +53,9 @@ const schema = z.object({
   ownerName: z.string(),
   ownerContact: z.string(),
   description: z.string().trim().min(20, 'Descreva o imóvel com pelo menos 20 caracteres'),
+  pdfUrl: z
+    .string()
+    .refine((v) => v.trim() === '' || isValidHttpUrl(v), 'Informe um link válido (ex.: https://...)'),
   images: z.string(),
   features: z.string(),
 })
@@ -83,6 +87,7 @@ function emptyValues(companyId: string): FormValues {
     ownerName: '',
     ownerContact: '',
     description: '',
+    pdfUrl: '',
     images: '',
     features: '',
   }
@@ -113,6 +118,7 @@ function toFormValues(p: Property): FormValues {
     ownerName: p.ownerName,
     ownerContact: p.ownerContact ?? '',
     description: p.description,
+    pdfUrl: p.pdfUrl ?? '',
     images: p.images.join('\n'),
     features: p.features.join(', '),
   }
@@ -212,6 +218,7 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
           bathrooms: num(values.bathrooms),
           parking: num(values.parking),
           status: values.status as PropertyStatus,
+          pdfUrl: values.pdfUrl.trim() ? normalizeExternalUrl(values.pdfUrl) : undefined,
           images: values.images
             .split(/\n+/)
             .map((s) => s.trim())
@@ -327,6 +334,15 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
             <h4 className="section-title mb-3">Descrição e mídia</h4>
             <div className="grid gap-4">
               <Textarea label="Descrição do imóvel" required placeholder="Destaque os principais diferenciais do imóvel, localização e condições." error={errors.description?.message} {...register('description')} />
+              <Input
+                label="Link do PDF / Tabela (URL)"
+                type="url"
+                leftIcon={<Link2 className="h-4 w-4" />}
+                placeholder="https://drive.google.com/... ou https://construtora.com.br/tabela.pdf"
+                hint="Opcional: cadastre o link do PDF para abrir externamente sem carregar arquivos no servidor."
+                error={errors.pdfUrl?.message}
+                {...register('pdfUrl')}
+              />
               <Textarea label="Fotos (URLs)" placeholder={'https://.../foto1.jpg\nhttps://.../foto2.jpg'} hint="Uma URL por linha. A primeira imagem será a foto principal do card." error={errors.images?.message} {...register('images')} />
               <Input label="Diferenciais" placeholder="Varanda gourmet, Piscina, Portaria 24h" hint="Separe os itens por vírgula." error={errors.features?.message} {...register('features')} />
             </div>

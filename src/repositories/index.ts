@@ -14,6 +14,7 @@ import type {
   ImportRepository,
   NotificationRepository,
   PaymentRepository,
+  PdfTableRepository,
   PlanRepository,
   PropertyRepository,
   SearchHistoryRepository,
@@ -30,6 +31,7 @@ import {
   MockImportRepository,
   MockNotificationRepository,
   MockPaymentRepository,
+  MockPdfTableRepository,
   MockPlanRepository,
   MockPropertyRepository,
   MockSearchHistoryRepository,
@@ -46,6 +48,7 @@ import {
   SupabaseImportRepository,
   SupabaseNotificationRepository,
   SupabasePaymentRepository,
+  SupabasePdfTableRepository,
   SupabasePlanRepository,
   SupabasePropertyRepository,
   SupabaseSearchHistoryRepository,
@@ -64,6 +67,7 @@ export interface Repositories {
   subscriptions: SubscriptionRepository
   payments: PaymentRepository
   imports: ImportRepository
+  pdfTables: PdfTableRepository
   favorites: FavoriteRepository
   searchHistory: SearchHistoryRepository
   auditLogs: AuditLogRepository
@@ -84,6 +88,7 @@ export const repositories: Repositories = useSupabase
       subscriptions: new SupabaseSubscriptionRepository(),
       payments: new SupabasePaymentRepository(),
       imports: new SupabaseImportRepository(),
+      pdfTables: new SupabasePdfTableRepository(),
       favorites: new SupabaseFavoriteRepository(),
       searchHistory: new SupabaseSearchHistoryRepository(),
       auditLogs: new SupabaseAuditLogRepository(),
@@ -100,6 +105,7 @@ export const repositories: Repositories = useSupabase
       subscriptions: new MockSubscriptionRepository(),
       payments: new MockPaymentRepository(),
       imports: new MockImportRepository(),
+      pdfTables: new MockPdfTableRepository(),
       favorites: new MockFavoriteRepository(),
       searchHistory: new MockSearchHistoryRepository(),
       auditLogs: new MockAuditLogRepository(),

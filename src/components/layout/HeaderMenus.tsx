@@ -18,7 +18,7 @@ import {
 import { Avatar, SmartImage } from '@/components/ui/Misc'
 import { EmptyState, Spinner } from '@/components/ui/Feedback'
 import { NAVIGATION } from '@/config/navigation'
-import { ROLE_HOME, ROLE_LABELS } from '@/config/app'
+import { ROLE_LABELS } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useDebounce } from '@/hooks/useDebounce'
@@ -233,12 +233,12 @@ export function UserMenu() {
               type="button"
               onClick={() => {
                 setOpen(false)
-                navigate(ROLE_HOME[session.role])
+                navigate('/')
               }}
               className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-navy-800 transition hover:bg-navy-50"
             >
               <House className="h-4 w-4 text-slate-400" />
-              Ir para o início
+              Ver página inicial (Vitrine)
             </button>
           </div>
           <div className="border-t border-line p-1.5">

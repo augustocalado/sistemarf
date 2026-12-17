@@ -26,6 +26,7 @@ import type {
   Favorite,
   PaginatedResult,
   Payment,
+  PdfTableLink,
   Plan,
   PriceHistory,
   Property,
@@ -51,6 +52,8 @@ import type {
   NotificationRepository,
   PaymentQuery,
   PaymentRepository,
+  PdfTableQuery,
+  PdfTableRepository,
   PlanQuery,
   PlanRepository,
   PropertyQuery,
@@ -163,6 +166,14 @@ export class SupabasePaymentRepository implements PaymentRepository {
 export class SupabaseImportRepository implements ImportRepository {
   async list(_query?: ImportQuery): Promise<PaginatedResult<PropertyImport>> { return notConfigured('ImportRepository.list') }
   async create(_data: Omit<PropertyImport, 'id' | 'createdAt'>): Promise<PropertyImport> { return notConfigured('ImportRepository.create') }
+}
+
+export class SupabasePdfTableRepository implements PdfTableRepository {
+  async list(_query?: PdfTableQuery): Promise<PaginatedResult<PdfTableLink>> { return notConfigured('PdfTableRepository.list') }
+  async getById(_id: string): Promise<PdfTableLink | null> { return notConfigured('PdfTableRepository.getById') }
+  async create(_data: Omit<PdfTableLink, 'id' | 'createdAt'>): Promise<PdfTableLink> { return notConfigured('PdfTableRepository.create') }
+  async update(_id: string, _data: Partial<PdfTableLink>): Promise<PdfTableLink> { return notConfigured('PdfTableRepository.update') }
+  async remove(_id: string): Promise<void> { return notConfigured('PdfTableRepository.remove') }
 }
 
 export class SupabaseFavoriteRepository implements FavoriteRepository {

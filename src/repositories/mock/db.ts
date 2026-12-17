@@ -9,6 +9,7 @@ import type {
   Developer,
   Favorite,
   Payment,
+  PdfTableLink,
   Plan,
   PriceHistory,
   Property,
@@ -28,6 +29,7 @@ import {
   seedImports,
   seedNotifications,
   seedPayments,
+  seedPdfTables,
   seedPlans,
   seedPriceHistory,
   seedProperties,
@@ -54,13 +56,14 @@ export interface Database {
   favorites: Favorite[]
   searchHistory: SearchHistory[]
   imports: PropertyImport[]
+  pdfTables: PdfTableLink[]
   auditLogs: AuditLog[]
   priceHistory: PriceHistory[]
   notifications: AppNotification[]
 }
 
 const STORAGE_KEY = `${env.storagePrefix}:db:v1`
-const SCHEMA_VERSION = 3
+const SCHEMA_VERSION = 4
 
 function createSeedDatabase(): Database {
   return {
@@ -77,6 +80,7 @@ function createSeedDatabase(): Database {
     favorites: structuredClone(seedFavorites),
     searchHistory: structuredClone(seedSearchHistory),
     imports: structuredClone(seedImports),
+    pdfTables: structuredClone(seedPdfTables),
     auditLogs: structuredClone(seedAuditLogs),
     priceHistory: structuredClone(seedPriceHistory),
     notifications: structuredClone(seedNotifications),

@@ -132,9 +132,26 @@ export interface Property {
   parking: number
   status: PropertyStatus
   images: string[]
+  /** Link externo para o PDF do imóvel ou tabela de vendas (sem upload no servidor) */
+  pdfUrl?: string
   features: string[]
   createdAt: string
   updatedAt: string
+}
+
+export interface PdfTableLink {
+  id: string
+  title: string
+  pdfUrl: string
+  builderName?: string
+  developmentName?: string
+  city?: string
+  state?: string
+  notes?: string
+  companyId: string | null
+  createdByUserId: string
+  createdByName: string
+  createdAt: string
 }
 
 export interface Typology {
@@ -263,7 +280,7 @@ export interface SearchHistory {
 /* Importação, auditoria e histórico                                   */
 /* ------------------------------------------------------------------ */
 
-export type ImportFileType = 'xlsx' | 'csv' | 'xml' | 'pdf'
+export type ImportFileType = 'xlsx' | 'csv' | 'xml'
 export type ImportStatus = 'completed' | 'processing' | 'failed'
 
 export interface PropertyImport {

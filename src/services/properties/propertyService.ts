@@ -286,6 +286,33 @@ export const propertyService = {
     await auditService.log(actor, 'property.delete', 'properties', `Excluiu o imóvel ${current.code} — ${current.title}`, id)
   },
 
+  async removeMany(ids: string[], actor: Session): Promise<{ deletedCount: number; skippedCount: number }> {
+    let deletedCount = 0
+    let skippedCount = 0
+    const deletedCodes: string[] = []
+
+    for (const id of ids) {
+      const current = await repositories.properties.getById(id)
+      if (!current || !canManageProperty(actor, current)) {
+        skippedCount += 1
+        continue
+      }
+      await repositories.properties.remove(id)
+      deletedCount += 1
+      deletedCodes.push(current.code)
+    }
+
+    if (deletedCount > 0) {
+      await auditService.log(
+        actor,
+        'property.bulk_delete',
+        'properties',
+        `Excluiu ${deletedCount} imóvel(is) em lote: ${deletedCodes.slice(0, 8).join(', ')}${deletedCodes.length > 8 ? '...' : ''}`,
+      )
+    }
+    return { deletedCount, skippedCount }
+  },
+
   async updateStatus(id: string, status: Property['status'], actor: Session): Promise<void> {
     const current = await repositories.properties.getById(id)
     if (!current) throw new Error('Imóvel não encontrado.')

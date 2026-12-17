@@ -4,6 +4,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { ROLE_HOME } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
 import { LoginPage } from '@/pages/auth/LoginPage'
+import { HomePage } from '@/pages/public/HomePage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
 import { AuditLogsPage } from '@/pages/master/AuditLogsPage'
 import { BrokersPage } from '@/pages/master/BrokersPage'
@@ -64,8 +65,8 @@ function RequireRole({ role }: { role: Role }) {
   return <Outlet />
 }
 
-/** A rota raiz leva cada perfil para o seu painel. */
-function RootRedirect() {
+/** Acesso ao painel administrativo: leva ao painel do perfil logado ou ao login. */
+function AdminRedirect() {
   const { session, initializing } = useAuth()
   if (initializing) return <FullScreenLoader />
   return <Navigate to={session ? ROLE_HOME[session.role] : '/login'} replace />
@@ -74,7 +75,8 @@ function RootRedirect() {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<RootRedirect />} />
+      <Route path="/" element={<HomePage />} />
+      <Route path="/admin" element={<AdminRedirect />} />
       <Route path="/login" element={<LoginPage />} />
 
       <Route element={<RequireAuth />}>

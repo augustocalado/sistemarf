@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { BedDouble, Bath, Car, Heart, MapPin, Maximize, MessageCircle } from 'lucide-react'
+import { BedDouble, Bath, Car, FileText, Heart, MapPin, Maximize, MessageCircle } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { SmartImage } from '@/components/ui/Misc'
 import { PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
@@ -132,6 +132,19 @@ export function PropertyCard({ property, isFavorite = false, onToggleFavorite, s
           >
             Ver detalhes
           </Link>
+          {property.pdfUrl && (
+            <a
+              href={property.pdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-10 items-center justify-center gap-1 rounded-xl border border-line bg-white px-2.5 text-xs font-semibold text-navy-800 transition hover:border-accent-400 hover:text-accent-600"
+              aria-label="Abrir PDF do imóvel"
+              title="Abrir PDF"
+            >
+              <FileText className="h-4 w-4" />
+              PDF
+            </a>
+          )}
           <button
             type="button"
             onClick={() => openWhatsApp(shareText)}

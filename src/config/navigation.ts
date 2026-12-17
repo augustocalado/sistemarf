@@ -57,7 +57,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
         { to: '/master/imoveis', label: 'Imóveis', icon: House, permission: 'master.properties', keywords: 'imoveis carteira cadastro' },
         { to: '/master/empreendimentos', label: 'Empreendimentos', icon: Layers, permission: 'master.developments', keywords: 'lancamentos predios' },
         { to: '/master/construtoras', label: 'Construtoras', icon: Building, permission: 'master.builders', keywords: 'incorporadoras construtoras' },
-        { to: '/master/importacoes', label: 'Importações', icon: FileSpreadsheet, permission: 'master.imports', keywords: 'planilhas xlsx csv xml' },
+        { to: '/master/importacoes', label: 'Tabelas e PDFs', icon: FileSpreadsheet, permission: 'master.imports', keywords: 'planilhas xlsx csv xml pdf links tabelas' },
       ],
     },
     {
@@ -83,7 +83,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
       items: [
         { to: '/corretor/dashboard', label: 'Meu painel', icon: LayoutDashboard, permission: 'broker.dashboard', end: true, keywords: 'dashboard inicio' },
         { to: '/corretor/imoveis', label: 'Meus imóveis', icon: House, permission: 'broker.properties', keywords: 'imoveis cadastro carteira' },
-        { to: '/corretor/importacao', label: 'Importar tabelas', icon: FileSpreadsheet, permission: 'broker.imports', keywords: 'tabelas planilhas importacao xlsx csv xml' },
+        { to: '/corretor/importacao', label: 'Tabelas e PDFs', icon: FileSpreadsheet, permission: 'broker.imports', keywords: 'tabelas pdf links planilhas importacao xlsx csv xml' },
         { to: '/corretor/busca', label: 'Buscar imóveis', icon: Search, permission: 'broker.search', keywords: 'pesquisa filtros imoveis' },
       ],
     },
@@ -107,7 +107,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
       items: [
         { to: '/imobiliaria/equipe', label: 'Equipe', icon: Users, permission: 'company.team', keywords: 'corretores equipe membros' },
         { to: '/imobiliaria/imoveis', label: 'Meus imóveis', icon: House, permission: 'company.properties', keywords: 'imoveis carteira cadastro' },
-        { to: '/imobiliaria/importacao', label: 'Importar planilha', icon: FileSpreadsheet, permission: 'company.imports', keywords: 'importacao xlsx csv xml' },
+        { to: '/imobiliaria/importacao', label: 'Tabelas e PDFs', icon: FileSpreadsheet, permission: 'company.imports', keywords: 'importacao xlsx csv xml tabelas pdf links' },
         { to: '/imobiliaria/relatorios', label: 'Relatórios', icon: ChartColumn, permission: 'company.reports', keywords: 'relatorios utilizacao' },
       ],
     },

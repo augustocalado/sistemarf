@@ -10,6 +10,7 @@ import type {
   Favorite,
   PaginatedResult,
   Payment,
+  PdfTableLink,
   Plan,
   PriceHistory,
   Property,
@@ -36,6 +37,8 @@ import type {
   PageParams,
   PaymentQuery,
   PaymentRepository,
+  PdfTableQuery,
+  PdfTableRepository,
   PlanQuery,
   PlanRepository,
   PropertyQuery,
@@ -698,6 +701,57 @@ export class MockImportRepository implements ImportRepository {
       const created: PropertyImport = { ...data, id: uid('imp'), createdAt: nowIso() }
       db.imports.unshift(created)
       return created
+    })
+  }
+}
+
+export class MockPdfTableRepository implements PdfTableRepository {
+  async list(query: PdfTableQuery = {}): Promise<PaginatedResult<PdfTableLink>> {
+    await delay(140)
+    const filtered = getDb().pdfTables.filter((item) => {
+      if (query.companyId && item.companyId !== query.companyId) return false
+      if (query.createdByUserId && item.createdByUserId !== query.createdByUserId) return false
+      return matchSearch(query.search, [
+        item.title,
+        item.builderName,
+        item.developmentName,
+        item.city,
+        item.state,
+        item.createdByName,
+      ])
+    })
+    return paginate(filtered, query.sortBy ? query : { ...query, sortBy: 'createdAt', sortDir: 'desc' })
+  }
+
+  async getById(id: string): Promise<PdfTableLink | null> {
+    await delay(80)
+    return getDb().pdfTables.find((item) => item.id === id) ?? null
+  }
+
+  async create(data: Omit<PdfTableLink, 'id' | 'createdAt'>): Promise<PdfTableLink> {
+    await delay(200)
+    return mutateDb((db) => {
+      const created: PdfTableLink = { ...data, id: uid('pdf'), createdAt: nowIso() }
+      db.pdfTables.unshift(created)
+      return created
+    })
+  }
+
+  async update(id: string, data: Partial<PdfTableLink>): Promise<PdfTableLink> {
+    await delay(200)
+    return mutateDb((db) => {
+      const index = db.pdfTables.findIndex((item) => item.id === id)
+      if (index < 0) throw notFound('Tabela PDF', id)
+      const updated = { ...db.pdfTables[index], ...data, id }
+      db.pdfTables[index] = updated
+      return updated
+    })
+  }
+
+  async remove(id: string): Promise<void> {
+    await delay(150)
+    mutateDb((db) => {
+      db.pdfTables = db.pdfTables.filter((item) => item.id !== id)
     })
   }
 }

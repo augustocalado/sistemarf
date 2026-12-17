@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Eye, FileSpreadsheet, FileText, House, Pencil, Plus, Search, Trash } from 'lucide-react'
+import { Eye, FileSpreadsheet, FileText, House, Link2, Pencil, Plus, Search, Trash } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button, buttonStyles } from '@/components/ui/Button'
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable'
@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/ui/Feedback'
 import { ConfirmDialog } from '@/components/ui/Modal'
 import { PageHeader, SmartImage } from '@/components/ui/Misc'
 import { PropertyStatusBadge } from '@/components/ui/StatusBadges'
-import { ImportWizard } from '@/components/imports/ImportWizard'
+import { PdfLinkModal } from '@/components/imports/PdfLinkModal'
 import { PropertyFormModal } from '@/components/property/PropertyFormModal'
 import { PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
 import { canManageProperty } from '@/config/permissions'
@@ -36,9 +36,11 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
   const [pageSize, setPageSize] = useState(8)
   const [sort, setSort] = useState<{ by: string; dir: 'asc' | 'desc' }>({ by: 'createdAt', dir: 'desc' })
   const [formOpen, setFormOpen] = useState(false)
-  const [pdfWizardOpen, setPdfWizardOpen] = useState(false)
+  const [pdfLinkOpen, setPdfLinkOpen] = useState(false)
   const [editing, setEditing] = useState<Property | null>(null)
   const [deleting, setDeleting] = useState<PropertyView | null>(null)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
   const [busy, setBusy] = useState(false)
 
   const companyId = scope === 'company' ? (session?.companyId ?? undefined) : undefined
@@ -105,6 +107,12 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
     try {
       await propertyService.remove(deleting.id, session)
       toast.success(`Imóvel ${deleting.code} excluído.`)
+      setSelectedIds((prev) => {
+        if (!prev.has(deleting.id)) return prev
+        const next = new Set(prev)
+        next.delete(deleting.id)
+        return next
+      })
       setDeleting(null)
       reload()
     } catch (error) {
@@ -114,7 +122,83 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
     }
   }
 
+  const confirmBulkDelete = async () => {
+    if (!session || selectedIds.size === 0) return
+    setBusy(true)
+    try {
+      const ids = [...selectedIds]
+      const { deletedCount } = await propertyService.removeMany(ids, session)
+      toast.success(`${deletedCount} imóvel(is) excluído(s) com sucesso.`)
+      setSelectedIds(new Set())
+      setBulkDeleteOpen(false)
+      reload()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível excluir os imóveis selecionados.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const pageRows = useMemo(() => result?.data ?? [], [result?.data])
+  const selectablePageRows = useMemo(
+    () => pageRows.filter((row) => session && canManageProperty(session, row)),
+    [pageRows, session],
+  )
+  const allPageSelected = selectablePageRows.length > 0 && selectablePageRows.every((r) => selectedIds.has(r.id))
+  const somePageSelected = selectablePageRows.some((r) => selectedIds.has(r.id)) && !allPageSelected
+
+  const toggleRow = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const toggleAllPage = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (allPageSelected) {
+        selectablePageRows.forEach((r) => next.delete(r.id))
+      } else {
+        selectablePageRows.forEach((r) => next.add(r.id))
+      }
+      return next
+    })
+  }
+
   const columns: Column<PropertyView>[] = [
+    {
+      key: 'select',
+      header: (
+        <input
+          type="checkbox"
+          checked={allPageSelected}
+          ref={(el) => {
+            if (el) el.indeterminate = somePageSelected
+          }}
+          disabled={selectablePageRows.length === 0}
+          onChange={toggleAllPage}
+          aria-label="Selecionar todos os imóveis desta página"
+          className="h-4 w-4 rounded border-slate-300 text-navy-900 accent-navy-900"
+        />
+      ),
+      render: (row) => {
+        const allowed = Boolean(session && canManageProperty(session, row))
+        return (
+          <input
+            type="checkbox"
+            checked={selectedIds.has(row.id)}
+            disabled={!allowed}
+            onChange={() => toggleRow(row.id)}
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Selecionar imóvel ${row.code}`}
+            className="h-4 w-4 rounded border-slate-300 text-navy-900 accent-navy-900 disabled:opacity-40"
+          />
+        )
+      },
+    },
     {
       key: 'title',
       header: 'Imóvel',
@@ -197,6 +281,18 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
       align: 'right',
       render: (row) => (
         <div className="flex items-center justify-end gap-1">
+          {row.pdfUrl && (
+            <a
+              href={row.pdfUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Abrir PDF"
+              aria-label={`Abrir PDF do imóvel ${row.code}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-accent-600 transition hover:bg-accent-50"
+            >
+              <FileText className="h-4 w-4" />
+            </a>
+          )}
           <Link
             to={`/imovel/${row.id}`}
             title="Ver página do imóvel"
@@ -244,19 +340,19 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
         }
         actions={
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" leftIcon={<FileText className="h-4 w-4" />} onClick={() => setPdfWizardOpen(true)}>
-              Importar PDF
+            <Button variant="outline" leftIcon={<Link2 className="h-4 w-4" />} onClick={() => setPdfLinkOpen(true)}>
+              Cadastrar link PDF
             </Button>
             {scope === 'broker' && (
               <Link to="/corretor/importacao" className={buttonStyles({ variant: 'outline' })}>
                 <FileSpreadsheet className="h-4 w-4" />
-                Importar tabela
+                Tabelas e PDFs
               </Link>
             )}
             {scope === 'company' && (
               <Link to="/imobiliaria/importacao" className={buttonStyles({ variant: 'outline' })}>
                 <FileSpreadsheet className="h-4 w-4" />
-                Importar tabela
+                Tabelas e PDFs
               </Link>
             )}
             <Button variant="accent" leftIcon={<Plus className="h-4 w-4" />} onClick={openCreate}>
@@ -317,6 +413,22 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
           </Button>
         )}
       </div>
+
+      {selectedIds.size > 0 && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-200 bg-red-50/70 px-4 py-3">
+          <p className="text-sm font-semibold text-navy-900">
+            {selectedIds.size} imóvel{selectedIds.size === 1 ? '' : 'is'} selecionado{selectedIds.size === 1 ? '' : 's'}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={() => setSelectedIds(new Set())}>
+              Limpar seleção
+            </Button>
+            <Button variant="danger" size="sm" leftIcon={<Trash className="h-4 w-4" />} onClick={() => setBulkDeleteOpen(true)}>
+              Apagar selecionados ({selectedIds.size})
+            </Button>
+          </div>
+        </div>
+      )}
 
       <DataTable
         columns={columns}
@@ -391,12 +503,12 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
         onSaved={() => reload()}
       />
 
-      <ImportWizard
-        open={pdfWizardOpen}
-        onClose={() => setPdfWizardOpen(false)}
-        fixedCompanyId={scope === 'master' ? undefined : (session?.companyId ?? null)}
-        initialMode="pdf"
-        onImported={() => reload()}
+      <PdfLinkModal
+        open={pdfLinkOpen}
+        onClose={() => setPdfLinkOpen(false)}
+        onSaved={() => {
+          toast.info('O link foi adicionado em Tabelas e PDFs.')
+        }}
       />
 
       <ConfirmDialog
@@ -407,6 +519,16 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
         title="Excluir imóvel"
         message={`Tem certeza que deseja excluir o imóvel ${deleting?.code ?? ''} — ${deleting?.title ?? ''}? O anúncio deixará de aparecer nas buscas e nos favoritos dos corretores.`}
         confirmLabel="Excluir imóvel"
+      />
+
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        onClose={() => setBulkDeleteOpen(false)}
+        onConfirm={confirmBulkDelete}
+        loading={busy}
+        title="Apagar imóveis selecionados"
+        message={`Tem certeza que deseja apagar ${selectedIds.size} imóvel(is) selecionado(s)? Esta ação não pode ser desfeita.`}
+        confirmLabel={`Apagar ${selectedIds.size} imóvel(is)`}
       />
     </div>
   )

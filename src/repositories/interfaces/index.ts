@@ -13,6 +13,7 @@ import type {
   Payment,
   PaymentMethod,
   PaymentStatus,
+  PdfTableLink,
   Plan,
   PriceHistory,
   Property,
@@ -77,6 +78,11 @@ export interface ImportQuery extends PageParams {
   companyId?: string
   userId?: string
   status?: ImportStatus | ''
+}
+
+export interface PdfTableQuery extends PageParams {
+  companyId?: string
+  createdByUserId?: string
 }
 
 export interface AuditQuery extends PageParams {
@@ -184,6 +190,14 @@ export interface PaymentRepository {
 export interface ImportRepository {
   list(query?: ImportQuery): Promise<PaginatedResult<PropertyImport>>
   create(data: Omit<PropertyImport, 'id' | 'createdAt'>): Promise<PropertyImport>
+}
+
+export interface PdfTableRepository {
+  list(query?: PdfTableQuery): Promise<PaginatedResult<PdfTableLink>>
+  getById(id: string): Promise<PdfTableLink | null>
+  create(data: Omit<PdfTableLink, 'id' | 'createdAt'>): Promise<PdfTableLink>
+  update(id: string, data: Partial<PdfTableLink>): Promise<PdfTableLink>
+  remove(id: string): Promise<void>
 }
 
 export interface FavoriteRepository {

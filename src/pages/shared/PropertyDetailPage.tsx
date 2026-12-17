@@ -12,6 +12,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  ExternalLink,
+  FileText,
   Heart,
   House,
   Layers,
@@ -434,6 +436,18 @@ export function PropertyDetailPage() {
               >
                 Compartilhar no WhatsApp
               </Button>
+              {property.pdfUrl && (
+                <a
+                  href={property.pdfUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-navy-200 bg-navy-50/70 px-4 text-sm font-semibold text-navy-900 transition hover:border-accent-400 hover:bg-accent-50 hover:text-accent-700"
+                >
+                  <FileText className="h-4.5 w-4.5" />
+                  Abrir PDF do imóvel
+                  <ExternalLink className="h-3.5 w-3.5 opacity-70" />
+                </a>
+              )}
               {isBroker ? (
                 <Button
                   className="w-full"

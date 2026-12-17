@@ -271,32 +271,7 @@ function parseXmlSample(): DemoDataset {
 export function getDemoDataset(type: ImportFileType): DemoDataset {
   if (type === 'csv') return buildCsvDataset()
   if (type === 'xlsx') return buildXlsxDataset()
-  if (type === 'xml') return parseXmlSample()
-  return buildPdfDemoDataset()
-}
-
-function buildPdfDemoDataset(): DemoDataset {
-  const headers = [
-    'codigo', 'titulo', 'tipo', 'finalidade', 'preco', 'cidade', 'bairro', 'estado',
-    'endereco', 'proprietario', 'contato_proprietario', 'metragem', 'dormitorios', 'suites', 'vagas',
-    'construtora', 'empreendimento', 'status', 'foto',
-  ]
-  const rows: string[][] = [
-    ['PDF-301', 'Apartamento frente mar 3 suítes', 'apartamento', 'venda', '2350000', 'Balneário Camboriú', 'Barra Sul', 'SC', 'Av. Atlântica, 3900 — Apto 1201', 'Ricardo Santos', '(47) 99111-2233', '142', '3', '3', '2', 'Construtora Atlântica', 'Residencial Vista Mar', 'disponivel', FALLBACK_IMAGES.apartamento[0]],
-    ['PDF-302', 'Cobertura Duplex Vista Parque', 'cobertura', 'lancamento', '3490000', 'Itajaí', 'Praia Brava', 'SC', 'Av. José Medeiros Vieira, 1450', 'Patrícia Lima', '(47) 99222-3344', '215', '4', '3', '3', 'Construtora Solaris', 'Solaris Residence', 'lancamento', FALLBACK_IMAGES.cobertura[0]],
-    ['PDF-303', 'Casa contemporânea com piscina', 'casa', 'venda', '1980000', 'Florianópolis', 'Jurerê', 'SC', 'Rua das Gaivotas, 520', 'Marcos Oliveira', '(48) 99333-4455', '260', '4', '2', '3', 'Grupo Terra Nova', '', 'disponivel', FALLBACK_IMAGES.casa[0]],
-  ]
-  return {
-    fileName: 'catalogo_imoveis_litoral.pdf',
-    fileType: 'pdf',
-    sizeKb: 420.5,
-    headers,
-    rows: rows.map((values, i) => ({
-      rowNumber: i + 1,
-      data: Object.fromEntries(headers.map((h, idx) => [h, values[idx] ?? ''])),
-    })),
-    rawPreview: rows.map((r) => `${r[0]} — ${r[1]} (${r[6]}, ${r[5]}/${r[7]}) · R$ ${r[4]}`).join('\n'),
-  }
+  return parseXmlSample()
 }
 
 /** Lê um arquivo CSV real do usuário (suporta separador ";" ou ","). */
@@ -358,6 +333,7 @@ const SYNONYMS: Record<string, string[]> = {
   developer: ['incorporadora'],
   development: ['empreendimento', 'nome do empreendimento'],
   status: ['status', 'disponibilidade', 'status de disponibilidade'],
+  pdfUrl: ['link do pdf', 'pdf', 'url pdf', 'link pdf', 'tabela pdf', 'link tabela'],
   images: ['foto', 'fotos', 'foto do imovel', 'imagem', 'imagens', 'url foto', 'url da foto'],
 }
 
@@ -541,6 +517,7 @@ async function buildPropertyInputs(rows: ValidatedRow[], companyId: string | nul
       parking: parseNumeric(m.parking) ?? 0,
       status: purpose === 'lancamento' ? 'lancamento' : parseStatus(m.status ?? ''),
       images: parsedImages.length > 0 ? parsedImages : (development?.images?.slice(0, 3) ?? FALLBACK_IMAGES[type] ?? FALLBACK_IMAGES.apartamento),
+      pdfUrl: m.pdfUrl && /^https?:\/\//i.test(m.pdfUrl.trim()) ? m.pdfUrl.trim() : undefined,
       features: ['Cadastro via importação', 'Portaria 24h', PROPERTY_PURPOSE_LABELS[purpose]],
     }
   })
