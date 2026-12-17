@@ -7,7 +7,6 @@ import {
   ArrowRight,
   BuildingComplex,
   ChartColumn,
-  CircleCheckBig,
   Eye,
   EyeOff,
   Heart,
@@ -418,8 +417,16 @@ export function LoginPage() {
             <LogoMark size={16} /> © 2026 Sistema FR · Imóveis na palma da sua mão.
           </span>
           <span className="mx-1.5">·</span>
-          <span className="inline-flex items-center gap-1">
-            <CircleCheckBig className="h-3 w-3 text-emerald-500" /> Nenhum dado real é utilizado
+          <span>
+            Sistema desenvolvido por{' '}
+            <a
+              href="https://arcdigital.com.br"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-semibold text-navy-700 transition hover:text-accent-600 hover:underline"
+            >
+              arcdigital.com.br
+            </a>
           </span>
         </footer>
       </main>

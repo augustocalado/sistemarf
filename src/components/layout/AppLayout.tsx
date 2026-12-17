@@ -31,7 +31,15 @@ export function AppLayout() {
           </div>
         </main>
         <footer className="border-t border-line px-4 py-4 text-center text-[11px] text-slate-400 sm:px-6">
-          © 2026 Sistema FR — Imóveis na palma da sua mão. Ambiente de demonstração com dados fictícios.
+          © 2026 Sistema FR — Imóveis na palma da sua mão. · Sistema desenvolvido por{' '}
+          <a
+            href="https://arcdigital.com.br"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="font-semibold text-navy-700 transition hover:text-accent-600 hover:underline"
+          >
+            arcdigital.com.br
+          </a>
         </footer>
       </div>
     </div>

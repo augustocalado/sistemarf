@@ -161,14 +161,6 @@ export function HomePage() {
           </nav>
 
           <div className="hidden items-center gap-2.5 md:flex">
-            {!session && (
-              <Link
-                to="/login"
-                className="inline-flex h-10 items-center rounded-xl px-3.5 text-sm font-semibold text-navy-700 transition hover:bg-navy-50"
-              >
-                Área do corretor
-              </Link>
-            )}
             <Link
               to={adminHref}
               className="inline-flex h-10 items-center gap-2 rounded-xl bg-navy-900 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-800 active:scale-[0.98]"
@@ -822,7 +814,17 @@ export function HomePage() {
           </div>
           <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-navy-300/80 sm:flex-row">
             <p>© {CURRENT_YEAR} Sistema FR. Todos os direitos reservados.</p>
-            <p>Plataforma para corretores, imobiliárias e construtoras parceiras.</p>
+            <p>
+              Sistema desenvolvido por{' '}
+              <a
+                href="https://arcdigital.com.br"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-accent-400 transition hover:text-accent-300 hover:underline"
+              >
+                arcdigital.com.br
+              </a>
+            </p>
           </div>
         </div>
       </footer>
