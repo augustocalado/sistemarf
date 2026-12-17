@@ -4,6 +4,7 @@ import { Mail, MapPin, Menu, Phone, ShieldCheck, X } from 'lucide-react'
 import { Logo } from '@/components/brand/Logo'
 import { APP_NAME, APP_SLOGAN, ROLE_HOME } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
+import { settingsService } from '@/services/settings/settingsService'
 import { cn } from '@/utils/cn'
 
 const CURRENT_YEAR = new Date().getFullYear()
@@ -22,7 +23,10 @@ export function PublicLayout() {
   const { session } = useAuth()
   const { pathname } = useLocation()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
+  const [siteSettings, setSiteSettings] = useState(() => settingsService.get())
   const adminHref = session ? ROLE_HOME[session.role] : '/admin'
+
+  useEffect(() => settingsService.subscribe(() => setSiteSettings(settingsService.get())), [])
 
   useEffect(() => {
     setMobileMenuOpen(false)
@@ -120,7 +124,7 @@ export function PublicLayout() {
             <div className="md:col-span-2">
               <Logo onDark size="lg" to="/" />
               <p className="mt-4 max-w-md text-xs leading-relaxed text-navy-200/80">
-                {APP_SLOGAN} Plataforma completa para divulgação de imóveis, lançamentos, tabelas em PDF e gestão de carteiras para corretores e imobiliárias.
+                {siteSettings.slogan || APP_SLOGAN} Plataforma completa para divulgação de imóveis, lançamentos, tabelas em PDF e gestão de carteiras para corretores e imobiliárias.
               </p>
             </div>
             <div>
@@ -163,21 +167,21 @@ export function PublicLayout() {
               <ul className="mt-3 space-y-2 text-xs text-navy-200/85">
                 <li className="flex items-center gap-2">
                   <Mail className="h-3.5 w-3.5 text-accent-400" />
-                  contato@portallitoraneo.com.br
+                  {siteSettings.supportEmail}
                 </li>
                 <li className="flex items-center gap-2">
                   <Phone className="h-3.5 w-3.5 text-accent-400" />
-                  (47) 3366-1200
+                  {siteSettings.supportPhone}
                 </li>
                 <li className="flex items-center gap-2">
                   <MapPin className="h-3.5 w-3.5 text-accent-400" />
-                  Balneário Camboriú · SC
+                  Atendimento em todo o litoral brasileiro
                 </li>
               </ul>
             </div>
           </div>
           <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-navy-300/80 sm:flex-row">
-            <p>© {CURRENT_YEAR} {APP_NAME}. Todos os direitos reservados.</p>
+            <p>© {CURRENT_YEAR} {siteSettings.platformName || APP_NAME}. Todos os direitos reservados.</p>
             <p>
               Sistema desenvolvido por{' '}
               <a

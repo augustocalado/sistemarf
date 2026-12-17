@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Calendar, CheckCircle2, Clock, ExternalLink, House, ImagePlus, Megaphone, Pencil, Plus, Search, Trash, Wallet } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
@@ -39,6 +39,7 @@ interface BannerFormState {
   propertyId: string
   targetUrl: string
   clientName: string
+  selectedPackageId: string
   amountPaid: string
   startsAt: string
   endsAt: string
@@ -46,7 +47,22 @@ interface BannerFormState {
   order: string
 }
 
+function addDaysToDateInput(baseDate: string, days: number): string {
+  const match = baseDate.trim().match(/^(\d{4})-(\d{2})-(\d{2})$/)
+  const d = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date()
+  d.setDate(d.getDate() + Math.max(1, days))
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const day = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${day}`
+}
+
 function emptyBannerForm(): BannerFormState {
+  const packages = settingsService.get().bannerPackages.filter((p) => p.active && p.days > 0)
+  const firstPkg = packages[0]
+  const startsAt = getLocalDateString(0)
   return {
     title: '',
     subtitle: '',
@@ -55,9 +71,10 @@ function emptyBannerForm(): BannerFormState {
     propertyId: '',
     targetUrl: '',
     clientName: '',
-    amountPaid: '',
-    startsAt: getLocalDateString(0),
-    endsAt: getLocalDateString(30),
+    selectedPackageId: firstPkg?.id ?? 'custom',
+    amountPaid: firstPkg && firstPkg.price > 0 ? String(firstPkg.price) : '',
+    startsAt,
+    endsAt: addDaysToDateInput(startsAt, firstPkg?.days ?? 30),
     active: true,
     order: '1',
   }
@@ -72,6 +89,7 @@ function toBannerForm(banner: PromotionalBanner): BannerFormState {
     propertyId: banner.propertyId ?? '',
     targetUrl: banner.targetUrl ?? '',
     clientName: banner.clientName,
+    selectedPackageId: 'custom',
     amountPaid: banner.amountPaid !== undefined ? String(banner.amountPaid) : '',
     startsAt: banner.startsAt.slice(0, 10),
     endsAt: banner.endsAt.slice(0, 10),
@@ -84,6 +102,9 @@ export function BannersPage() {
   const { session } = useAuth()
   const { toast } = useToast()
   const imageInputRef = useRef<HTMLInputElement | null>(null)
+  const [siteSettings, setSiteSettings] = useState(() => settingsService.get())
+  useEffect(() => settingsService.subscribe(() => setSiteSettings(settingsService.get())), [])
+  const bannerPackages = siteSettings.bannerPackages
 
   const [search, setSearch] = useState('')
   const [slotFilter, setSlotFilter] = useState<BannerSlot | ''>('')
@@ -325,9 +346,8 @@ export function BannersPage() {
             <Wallet className="h-4 w-4 text-accent-500" />
             Valores exibidos para corretores e imobiliárias:
           </span>
-          {settingsService
-            .get()
-            .bannerPackages.filter((p) => p.active)
+          {bannerPackages
+            .filter((p) => p.active)
             .map((pkg) => (
               <span key={pkg.id} className="rounded-full border border-line bg-white px-2.5 py-1 font-semibold text-navy-800">
                 {pkg.label}: {pkg.price > 0 ? formatCurrency(pkg.price) : 'Sob consulta'}
@@ -558,14 +578,30 @@ export function BannersPage() {
               onChange={(e) => setForm((prev) => ({ ...prev, clientName: e.target.value }))}
               placeholder="Nome do cliente ou imobiliária"
             />
-            <Input
-              label="Valor contratado (R$)"
-              type="number"
-              min={0}
-              step="0.01"
-              value={form.amountPaid}
-              onChange={(e) => setForm((prev) => ({ ...prev, amountPaid: e.target.value }))}
-              placeholder="Ex.: 299"
+            <Select
+              label="Quantos dias contratados"
+              value={form.selectedPackageId}
+              onChange={(e) => {
+                const pkgId = e.target.value
+                const pkg = bannerPackages.find((p) => p.id === pkgId)
+                if (pkg) {
+                  setForm((prev) => ({
+                    ...prev,
+                    selectedPackageId: pkg.id,
+                    endsAt: addDaysToDateInput(prev.startsAt, pkg.days),
+                    amountPaid: pkg.price > 0 ? String(pkg.price) : prev.amountPaid,
+                  }))
+                } else {
+                  setForm((prev) => ({ ...prev, selectedPackageId: 'custom' }))
+                }
+              }}
+              options={[
+                ...bannerPackages.map((pkg) => ({
+                  value: pkg.id,
+                  label: pkg.price > 0 ? `${pkg.label} — ${formatCurrency(pkg.price)}` : `${pkg.label} — Sob consulta`,
+                })),
+                { value: 'custom', label: 'Personalizado (informar datas/valor)' },
+              ]}
             />
             <Input
               label="Ordem de exibição"
@@ -577,20 +613,37 @@ export function BannersPage() {
             />
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <Input
               label="Data de início"
               type="date"
               required
               value={form.startsAt}
-              onChange={(e) => setForm((prev) => ({ ...prev, startsAt: e.target.value }))}
+              onChange={(e) => {
+                const nextStart = e.target.value
+                const pkg = bannerPackages.find((p) => p.id === form.selectedPackageId)
+                setForm((prev) => ({
+                  ...prev,
+                  startsAt: nextStart,
+                  endsAt: pkg ? addDaysToDateInput(nextStart, pkg.days) : prev.endsAt,
+                }))
+              }}
             />
             <Input
               label="Data de término"
               type="date"
               required
               value={form.endsAt}
-              onChange={(e) => setForm((prev) => ({ ...prev, endsAt: e.target.value }))}
+              onChange={(e) => setForm((prev) => ({ ...prev, endsAt: e.target.value, selectedPackageId: 'custom' }))}
+            />
+            <Input
+              label="Valor (R$ automático)"
+              type="number"
+              min={0}
+              step="0.01"
+              value={form.amountPaid}
+              onChange={(e) => setForm((prev) => ({ ...prev, amountPaid: e.target.value }))}
+              placeholder="Automático pelo período"
             />
           </div>
 

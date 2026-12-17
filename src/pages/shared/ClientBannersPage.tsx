@@ -38,8 +38,6 @@ const PAYMENT_STATUS_META: Record<BannerPaymentStatus, { label: string; tone: Ba
   pago: { label: 'Pago e liberado', tone: 'green' },
 }
 
-const PIX_KEY_PLACEHOLDER = 'contato@portallitoraneo.com.br'
-
 export function ClientBannersPage() {
   const { session } = useAuth()
   const { toast } = useToast()
@@ -133,7 +131,7 @@ export function ClientBannersPage() {
           `• Período: ${selectedPackage.label}`,
           'Não sei criar a arte e gostaria de falar com vocês para produzirmos o banner.',
         ].join('\n')
-    openWhatsApp(message)
+    openWhatsApp(message, settings.supportPhone)
   }
 
   const handleSubmitRequest = async (e: React.FormEvent) => {
@@ -393,7 +391,7 @@ export function ClientBannersPage() {
                 <strong>1. Faça o pedido</strong> escolhendo o espaço nas páginas e se precisa de criação de arte.
               </li>
               <li>
-                <strong>2. Realize o Pix</strong> para a chave <strong className="text-navy-900">{PIX_KEY_PLACEHOLDER}</strong> (ou solicite o link de pagamento pelo WhatsApp) e clique em <strong>Informar pagamento</strong>.
+                <strong>2. Realize o Pix</strong> para a chave <strong className="text-navy-900">{settings.supportEmail}</strong> (ou solicite o link de pagamento pelo WhatsApp) e clique em <strong>Informar pagamento</strong>.
               </li>
               <li>
                 <strong>3. Ativação pelo Admin:</strong> assim que confirmarmos o pagamento no painel master, ativamos seu banner exatamente no local selecionado!

@@ -8,6 +8,7 @@ import { APP_NAME, APP_SLOGAN } from '@/config/app'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
 import { bannerService } from '@/services/banners/bannerService'
+import { settingsService } from '@/services/settings/settingsService'
 import { applySeoMeta } from '@/utils/seo'
 import { openWhatsApp } from '@/utils/share'
 
@@ -35,6 +36,9 @@ interface SubmittedContact {
 export function PublicContactPage() {
   const [searchParams] = useSearchParams()
   const { toast } = useToast()
+  const [siteSettings, setSiteSettings] = useState(() => settingsService.get())
+  useEffect(() => settingsService.subscribe(() => setSiteSettings(settingsService.get())), [])
+
   const initialSubjectParam = searchParams.get('assunto')
   const defaultSubject = SUBJECT_OPTIONS.some((o) => o.value === initialSubjectParam) ? initialSubjectParam! : 'imovel'
 
@@ -129,7 +133,7 @@ export function PublicContactPage() {
     ]
       .filter(Boolean)
       .join('\n')
-    openWhatsApp(text)
+    openWhatsApp(text, siteSettings.supportPhone)
   }
 
   return (
@@ -251,7 +255,7 @@ export function PublicContactPage() {
                   </span>
                   <div>
                     <p className="text-xs font-bold text-navy-900 uppercase">E-mail comercial</p>
-                    <p>contato@portallitoraneo.com.br</p>
+                    <p>{siteSettings.supportEmail}</p>
                   </div>
                 </li>
                 <li className="flex items-start gap-3">
@@ -260,7 +264,7 @@ export function PublicContactPage() {
                   </span>
                   <div>
                     <p className="text-xs font-bold text-navy-900 uppercase">Telefone e WhatsApp</p>
-                    <p>(47) 3366-1200</p>
+                    <p>{siteSettings.supportPhone}</p>
                   </div>
                 </li>
                 <li className="flex items-start gap-3">
