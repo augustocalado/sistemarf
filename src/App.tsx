@@ -27,6 +27,7 @@ import { CompanyProfilePage } from '@/pages/company/CompanyProfilePage'
 import { TeamPage } from '@/pages/company/TeamPage'
 import { DevelopmentDetailPage } from '@/pages/shared/DevelopmentDetailPage'
 import { ImportsPage } from '@/pages/shared/ImportsPage'
+import { MessagesPage } from '@/pages/shared/MessagesPage'
 import { PropertiesManagePage } from '@/pages/shared/PropertiesManagePage'
 import { PropertyDetailPage } from '@/pages/shared/PropertyDetailPage'
 import { ReportsPage } from '@/pages/shared/ReportsPage'
@@ -113,6 +114,7 @@ export default function App() {
             <Route path="busca" element={<SearchPage />} />
             <Route path="favoritos" element={<FavoritesPage />} />
             <Route path="historico" element={<HistoryPage />} />
+            <Route path="mensagens" element={<MessagesPage />} />
             <Route path="perfil" element={<ProfilePage />} />
             <Route path="assinatura" element={<SubscriptionPage holderType="user" />} />
           </Route>
@@ -125,6 +127,7 @@ export default function App() {
             <Route path="imoveis" element={<PropertiesManagePage scope="company" />} />
             <Route path="importacao" element={<ImportsPage scope="company" />} />
             <Route path="relatorios" element={<ReportsPage mode="company" />} />
+            <Route path="mensagens" element={<MessagesPage />} />
             <Route path="perfil" element={<CompanyProfilePage />} />
             <Route path="assinatura" element={<SubscriptionPage holderType="company" />} />
           </Route>

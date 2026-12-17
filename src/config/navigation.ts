@@ -9,6 +9,7 @@ import {
   House,
   Layers,
   LayoutDashboard,
+  Mail,
   Receipt,
   ScrollText,
   Search,
@@ -90,6 +91,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
     {
       title: 'Minha conta',
       items: [
+        { to: '/corretor/mensagens', label: 'Caixa de mensagens', icon: Mail, permission: 'broker.messages', keywords: 'mensagens comunicados avisos caixa' },
         { to: '/corretor/favoritos', label: 'Favoritos', icon: Heart, permission: 'broker.favorites', keywords: 'favoritos salvos' },
         { to: '/corretor/historico', label: 'Histórico de buscas', icon: Clock, permission: 'broker.history', keywords: 'historico pesquisas' },
         { to: '/corretor/perfil', label: 'Perfil profissional', icon: User, permission: 'broker.profile', keywords: 'perfil dados creci' },
@@ -112,8 +114,9 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
       ],
     },
     {
-      title: 'Conta',
+      title: 'Minha conta',
       items: [
+        { to: '/imobiliaria/mensagens', label: 'Caixa de mensagens', icon: Mail, permission: 'company.messages', keywords: 'mensagens comunicados avisos caixa' },
         { to: '/imobiliaria/perfil', label: 'Perfil empresarial', icon: BuildingComplex, permission: 'company.profile', keywords: 'perfil empresa cnpj' },
         { to: '/imobiliaria/assinatura', label: 'Assinatura', icon: Wallet, permission: 'company.subscription', keywords: 'assinatura plano pagamentos' },
       ],

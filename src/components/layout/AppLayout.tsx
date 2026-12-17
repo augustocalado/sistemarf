@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { Header } from './Header'
 import { Sidebar } from './Sidebar'
+import { UnreadAdminMessagesPopup } from '@/components/ui/UnreadAdminMessagesPopup'
 import { useLocalStorage } from '@/hooks/useLocalStorage'
 import { cn } from '@/utils/cn'
 
@@ -42,6 +43,7 @@ export function AppLayout() {
           </a>
         </footer>
       </div>
+      <UnreadAdminMessagesPopup />
     </div>
   )
 }

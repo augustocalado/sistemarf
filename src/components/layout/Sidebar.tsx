@@ -4,6 +4,8 @@ import { Logo } from '@/components/brand/Logo'
 import { NAVIGATION } from '@/config/navigation'
 import { can } from '@/config/permissions'
 import { useAuth } from '@/contexts/AuthContext'
+import { useQuery } from '@/hooks/useQuery'
+import { repositories } from '@/repositories'
 import { cn } from '@/utils/cn'
 
 interface SidebarProps {
@@ -15,7 +17,12 @@ interface SidebarProps {
 
 function SidebarContent({ collapsed, onToggleCollapse, onNavigate }: { collapsed: boolean; onToggleCollapse?: () => void; onNavigate?: () => void }) {
   const { session } = useAuth()
+  const { data: adminMessages } = useQuery(
+    () => (session && session.role !== 'master' ? repositories.adminMessages.listForUser(session.userId) : Promise.resolve([])),
+    [session?.userId, session?.role],
+  )
   if (!session) return null
+  const unreadMessagesCount = (adminMessages ?? []).filter((m) => !m.readBy.includes(session.userId)).length
   const sections = NAVIGATION[session.role]
     .map((section) => ({ ...section, items: section.items.filter((item) => can(session.role, item.permission)) }))
     .filter((section) => section.items.length > 0)
@@ -62,7 +69,12 @@ function SidebarContent({ collapsed, onToggleCollapse, onNavigate }: { collapsed
                       <>
                         {isActive && <span className="absolute top-1/2 left-0 h-5 w-1 -translate-y-1/2 rounded-r-full bg-accent-500" />}
                         <item.icon className={cn('h-[18px] w-[18px] shrink-0', isActive ? 'text-accent-400' : 'text-navy-200/80 group-hover:text-white')} />
-                        {!collapsed && <span className="truncate">{item.label}</span>}
+                        {!collapsed && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+                        {!collapsed && item.to.endsWith('/mensagens') && unreadMessagesCount > 0 && (
+                          <span className="rounded-full bg-accent-500 px-1.5 py-0.5 text-[10px] leading-none font-bold text-white">
+                            {unreadMessagesCount}
+                          </span>
+                        )}
                       </>
                     )}
                   </NavLink>

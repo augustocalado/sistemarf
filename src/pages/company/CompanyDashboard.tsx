@@ -20,7 +20,6 @@ import { Badge } from '@/components/ui/Badge'
 import { Button, buttonStyles } from '@/components/ui/Button'
 import { EmptyState, ErrorState, Skeleton } from '@/components/ui/Feedback'
 import { PageHeader, StatCard } from '@/components/ui/Misc'
-import { AdminMessagesBox } from '@/components/ui/AdminMessagesBox'
 import { PropertyAlertsBanner } from '@/components/ui/PropertyAlertsBanner'
 import { EntityStatusBadge, SubscriptionStatusBadge } from '@/components/ui/StatusBadges'
 import { PropertyCard } from '@/components/property/PropertyCard'
@@ -129,9 +128,6 @@ export function CompanyDashboard() {
           </div>
         </div>
       </section>
-
-      {/* Caixa de mensagens da administração */}
-      <AdminMessagesBox />
 
       {/* Indicadores */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
