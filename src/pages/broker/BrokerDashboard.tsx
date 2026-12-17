@@ -23,6 +23,7 @@ import { PageHeader, SmartImage, StatCard } from '@/components/ui/Misc'
 import { PropertyAlertsBanner } from '@/components/ui/PropertyAlertsBanner'
 import { DevelopmentStatusBadge } from '@/components/ui/StatusBadges'
 import { PropertyCard } from '@/components/property/PropertyCard'
+import { PropertyFormModal } from '@/components/property/PropertyFormModal'
 import { DEVELOPMENT_STATUS_LABELS } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
@@ -30,7 +31,7 @@ import { useDebounce } from '@/hooks/useDebounce'
 import { useQuery } from '@/hooks/useQuery'
 import { reportService } from '@/services/reports/reportService'
 import { propertyService, type PropertyView } from '@/services/properties/propertyService'
-import type { SearchHistory } from '@/types'
+import type { Property, SearchHistory } from '@/types'
 import { cn } from '@/utils/cn'
 import { downloadBrokerPropertiesExcel } from '@/utils/exportPropertiesExcel'
 import { firstName, formatCurrency, formatRelative } from '@/utils/format'
@@ -47,6 +48,7 @@ export function BrokerDashboard() {
   const [catalogPage, setCatalogPage] = useState(1)
   const [catalogPageSize, setCatalogPageSize] = useState(6)
   const [downloadingCreator, setDownloadingCreator] = useState(false)
+  const [editingProperty, setEditingProperty] = useState<Property | null>(null)
 
   const { data, loading, error, reload } = useQuery(async () => {
     if (!userId) return null
@@ -358,6 +360,7 @@ export function BrokerDashboard() {
                     property={property}
                     isFavorite={data?.favoriteIds.includes(property.id) ?? false}
                     onToggleFavorite={(p) => void toggleFavorite(p)}
+                    onEdit={(p) => setEditingProperty(p)}
                   />
                 ))}
               </div>
@@ -477,6 +480,16 @@ export function BrokerDashboard() {
           </section>
         </aside>
       </div>
+
+      <PropertyFormModal
+        open={Boolean(editingProperty)}
+        onClose={() => setEditingProperty(null)}
+        property={editingProperty}
+        onSaved={() => {
+          setEditingProperty(null)
+          reload()
+        }}
+      />
     </div>
   )
 }

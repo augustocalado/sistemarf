@@ -147,6 +147,26 @@ export const userService = {
     await auditService.log(actor, 'user.status', 'users', `${label.charAt(0).toUpperCase() + label.slice(1)} a conta de ${target.name}`, id)
   },
 
+  async setPasswordByAdmin(id: string, newPassword: string, actor: Session): Promise<void> {
+    if (!can(actor.role, 'master.users')) {
+      throw new Error('Somente o administrador do sistema pode alterar a senha de outros usuários.')
+    }
+    const sanitizedPassword = newPassword.trim()
+    if (sanitizedPassword.length < 6) {
+      throw new Error('A nova senha deve ter pelo menos 6 caracteres.')
+    }
+    const target = await repositories.users.getById(id)
+    if (!target) throw new Error('Usuário não encontrado.')
+    await repositories.users.update(id, { password: sanitizedPassword })
+    await auditService.log(
+      actor,
+      'user.password_reset',
+      'users',
+      `Redefiniu a senha de acesso de ${target.name} (${target.email})`,
+      id,
+    )
+  },
+
   async remove(id: string, actor: Session): Promise<void> {
     if (!can(actor.role, 'master.users')) throw new Error('Você não tem permissão para excluir usuários.')
     if (actor.userId === id) throw new Error('Você não pode excluir a sua própria conta.')

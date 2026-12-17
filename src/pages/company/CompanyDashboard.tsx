@@ -29,6 +29,7 @@ import { useQuery } from '@/hooks/useQuery'
 import { companyService } from '@/services/companies/companyService'
 import { propertyService } from '@/services/properties/propertyService'
 import { reportService } from '@/services/reports/reportService'
+import type { Property } from '@/types'
 import { firstName, formatCurrency, formatCurrencyCompact, pluralize } from '@/utils/format'
 
 export function CompanyDashboard() {
@@ -36,6 +37,7 @@ export function CompanyDashboard() {
   const navigate = useNavigate()
   const companyId = session?.companyId ?? ''
   const [formOpen, setFormOpen] = useState(false)
+  const [editingProperty, setEditingProperty] = useState<Property | null>(null)
 
   const { data, loading, error, reload } = useQuery(async () => {
     if (!companyId) return null
@@ -310,7 +312,15 @@ export function CompanyDashboard() {
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {recent.map((property) => (
-              <PropertyCard key={property.id} property={property} showFavorite={false} />
+              <PropertyCard
+                key={property.id}
+                property={property}
+                showFavorite={false}
+                onEdit={(p) => {
+                  setEditingProperty(p)
+                  setFormOpen(true)
+                }}
+              />
             ))}
           </div>
         )}
@@ -339,10 +349,15 @@ export function CompanyDashboard() {
 
       <PropertyFormModal
         open={formOpen}
-        onClose={() => setFormOpen(false)}
+        onClose={() => {
+          setFormOpen(false)
+          setEditingProperty(null)
+        }}
+        property={editingProperty}
         defaultCompanyId={companyId}
         onSaved={() => {
           setFormOpen(false)
+          setEditingProperty(null)
           reload()
         }}
       />

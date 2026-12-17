@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Ban, Eye, Search, ShieldCheck, Trash, UserCheck, UserRound, Users as UsersIcon, BuildingComplex } from 'lucide-react'
+import { Ban, Eye, KeyRound, Search, ShieldCheck, Trash, UserCheck, UserRound, Users as UsersIcon, BuildingComplex } from 'lucide-react'
+import { ResetPasswordModal, type ResetPasswordTarget } from '@/components/master/ResetPasswordModal'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable'
@@ -39,6 +40,7 @@ export function UsersPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(10)
   const [viewing, setViewing] = useState<UserView | null>(null)
+  const [resetTarget, setResetTarget] = useState<ResetPasswordTarget | null>(null)
   const [deleting, setDeleting] = useState<UserView | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -140,6 +142,15 @@ export function UsersPage() {
               className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-navy-50 hover:text-navy-800"
             >
               <Eye className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setResetTarget({ userId: row.id, name: row.name, email: row.email })}
+              title="Alterar senha do usuário"
+              aria-label={`Alterar senha de ${row.name}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-sky-50 hover:text-sky-700"
+            >
+              <KeyRound className="h-4 w-4" />
             </button>
             <button
               type="button"
@@ -245,7 +256,32 @@ export function UsersPage() {
         }
       />
 
-      <Modal open={Boolean(viewing)} onClose={() => setViewing(null)} size="md" title="Detalhes do usuário" footer={<Button variant="outline" onClick={() => setViewing(null)}>Fechar</Button>}>
+      <Modal
+        open={Boolean(viewing)}
+        onClose={() => setViewing(null)}
+        size="md"
+        title="Detalhes do usuário"
+        footer={
+          <>
+            {viewing && (
+              <Button
+                variant="primary"
+                leftIcon={<KeyRound className="h-4 w-4" />}
+                onClick={() => {
+                  const target = { userId: viewing.id, name: viewing.name, email: viewing.email }
+                  setViewing(null)
+                  setResetTarget(target)
+                }}
+              >
+                Redefinir senha
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => setViewing(null)}>
+              Fechar
+            </Button>
+          </>
+        }
+      >
         {viewing && (
           <div className="space-y-5">
             <div className="flex items-center gap-4">
@@ -296,6 +332,8 @@ export function UsersPage() {
         message={`Tem certeza que deseja excluir a conta de ${deleting?.name ?? ''}? O acesso à plataforma será removido imediatamente.`}
         confirmLabel="Excluir usuário"
       />
+
+      <ResetPasswordModal target={resetTarget} onClose={() => setResetTarget(null)} onSuccess={reload} />
     </div>
   )
 }

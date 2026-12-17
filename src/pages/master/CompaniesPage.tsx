@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Ban, BuildingComplex, CircleCheckBig, MapPin, Pencil, Plus, Search, Trash, Users } from 'lucide-react'
+import { Ban, BuildingComplex, CircleCheckBig, KeyRound, MapPin, Pencil, Plus, Search, Trash, Users } from 'lucide-react'
+import { ResetPasswordModal, type ResetPasswordTarget } from '@/components/master/ResetPasswordModal'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable'
@@ -61,10 +62,21 @@ export function CompaniesPage() {
   const [pageSize, setPageSize] = useState(10)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<CompanyView | null>(null)
+  const [resetTarget, setResetTarget] = useState<ResetPasswordTarget | null>(null)
   const [deleting, setDeleting] = useState<CompanyView | null>(null)
   const [busy, setBusy] = useState(false)
 
   const { data: plans } = useQuery(() => repositories.plans.list(), [])
+  const { data: companyUsers } = useQuery(() => repositories.users.list({ role: 'company', pageSize: 500 }), [])
+  const adminByCompanyId = useMemo(() => {
+    const map = new Map<string, { userId: string; name: string; email: string }>()
+    for (const u of companyUsers?.data ?? []) {
+      if (u.companyId && !map.has(u.companyId)) {
+        map.set(u.companyId, { userId: u.id, name: u.name, email: u.email })
+      }
+    }
+    return map
+  }, [companyUsers])
   const { data: result, loading, reload } = useQuery(
     () =>
       companyService.list({
@@ -242,37 +254,51 @@ export function CompaniesPage() {
       key: 'actions',
       header: 'Ações',
       align: 'right',
-      render: (row) => (
-        <div className="flex items-center justify-end gap-1">
-          <button
-            type="button"
-            onClick={() => toggleStatus(row)}
-            title={row.status === 'active' ? 'Suspender imobiliária' : 'Reativar imobiliária'}
-            aria-label={row.status === 'active' ? 'Suspender imobiliária' : 'Reativar imobiliária'}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-amber-50 hover:text-amber-600"
-          >
-            {row.status === 'active' ? <Ban className="h-4 w-4" /> : <CircleCheckBig className="h-4 w-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={() => openEdit(row)}
-            title="Editar imobiliária"
-            aria-label="Editar imobiliária"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-navy-50 hover:text-navy-800"
-          >
-            <Pencil className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setDeleting(row)}
-            title="Excluir imobiliária"
-            aria-label="Excluir imobiliária"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-red-50 hover:text-red-600"
-          >
-            <Trash className="h-4 w-4" />
-          </button>
-        </div>
-      ),
+      render: (row) => {
+        const adminTarget = adminByCompanyId.get(row.id)
+        return (
+          <div className="flex items-center justify-end gap-1">
+            <button
+              type="button"
+              onClick={() => toggleStatus(row)}
+              title={row.status === 'active' ? 'Suspender imobiliária' : 'Reativar imobiliária'}
+              aria-label={row.status === 'active' ? 'Suspender imobiliária' : 'Reativar imobiliária'}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-amber-50 hover:text-amber-600"
+            >
+              {row.status === 'active' ? <Ban className="h-4 w-4" /> : <CircleCheckBig className="h-4 w-4" />}
+            </button>
+            {adminTarget && (
+              <button
+                type="button"
+                onClick={() => setResetTarget(adminTarget)}
+                title={`Alterar senha de ${adminTarget.name}`}
+                aria-label={`Alterar senha da imobiliária ${row.name}`}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-sky-50 hover:text-sky-700"
+              >
+                <KeyRound className="h-4 w-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => openEdit(row)}
+              title="Editar imobiliária"
+              aria-label="Editar imobiliária"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-navy-50 hover:text-navy-800"
+            >
+              <Pencil className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleting(row)}
+              title="Excluir imobiliária"
+              aria-label="Excluir imobiliária"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-red-50 hover:text-red-600"
+            >
+              <Trash className="h-4 w-4" />
+            </button>
+          </div>
+        )
+      },
     },
   ]
 
@@ -408,6 +434,8 @@ export function CompaniesPage() {
         message={`Tem certeza que deseja excluir ${deleting?.name ?? ''}? Os vínculos da equipe serão desfeitos. Os imóveis cadastrados permanecerão na base, mas sem imobiliária ativa.`}
         confirmLabel="Excluir imobiliária"
       />
+
+      <ResetPasswordModal target={resetTarget} onClose={() => setResetTarget(null)} onSuccess={reload} />
     </div>
   )
 }

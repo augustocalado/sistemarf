@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Ban, Pencil, Plus, Search, Trash, UserCheck, UserRound } from 'lucide-react'
+import { Ban, KeyRound, Pencil, Plus, Search, Trash, UserCheck, UserRound } from 'lucide-react'
+import { ResetPasswordModal, type ResetPasswordTarget } from '@/components/master/ResetPasswordModal'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable'
@@ -60,6 +61,7 @@ export function BrokersPage() {
   const [pageSize, setPageSize] = useState(10)
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<UserView | null>(null)
+  const [resetTarget, setResetTarget] = useState<ResetPasswordTarget | null>(null)
   const [deleting, setDeleting] = useState<UserView | null>(null)
   const [busy, setBusy] = useState(false)
 
@@ -236,6 +238,15 @@ export function BrokersPage() {
           </button>
           <button
             type="button"
+            onClick={() => setResetTarget({ userId: row.id, name: row.name, email: row.email })}
+            title="Alterar senha do corretor"
+            aria-label={`Alterar senha de ${row.name}`}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-sky-50 hover:text-sky-700"
+          >
+            <KeyRound className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
             onClick={() => openEdit(row)}
             title="Editar corretor"
             aria-label="Editar corretor"
@@ -394,6 +405,8 @@ export function BrokersPage() {
         message={`Tem certeza que deseja excluir ${deleting?.name ?? ''}? O acesso e os favoritos vinculados a este corretor serão removidos. Esta ação não pode ser desfeita.`}
         confirmLabel="Excluir corretor"
       />
+
+      <ResetPasswordModal target={resetTarget} onClose={() => setResetTarget(null)} onSuccess={reload} />
     </div>
   )
 }

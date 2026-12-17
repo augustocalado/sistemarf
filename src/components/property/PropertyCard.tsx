@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BedDouble, Bath, Car, Download, FileSpreadsheet, FileText, Heart, MapPin, Maximize, MessageCircle, UserRound } from 'lucide-react'
+import { BedDouble, Bath, Car, Download, FileSpreadsheet, FileText, Heart, MapPin, Maximize, MessageCircle, Pencil, UserRound } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { SmartImage } from '@/components/ui/Misc'
 import { PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
+import { canManageProperty } from '@/config/permissions'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import type { PropertyView } from '@/services/properties/propertyService'
@@ -29,6 +30,7 @@ interface PropertyCardProps {
   property: PropertyView
   isFavorite?: boolean
   onToggleFavorite?: (property: PropertyView) => void
+  onEdit?: (property: PropertyView) => void
   showFavorite?: boolean
   showExcelDownloads?: boolean
 }
@@ -37,6 +39,7 @@ export function PropertyCard({
   property,
   isFavorite = false,
   onToggleFavorite,
+  onEdit,
   showFavorite = true,
   showExcelDownloads = true,
 }: PropertyCardProps) {
@@ -44,6 +47,7 @@ export function PropertyCard({
   const { toast } = useToast()
   const [downloadingSingle, setDownloadingSingle] = useState(false)
   const [downloadingBroker, setDownloadingBroker] = useState(false)
+  const canEdit = canManageProperty(session, property)
   const shareText = buildPropertyShareText(property)
 
   const handleDownloadSingle = async () => {
@@ -184,10 +188,22 @@ export function PropertyCard({
         <div className="mt-3.5 flex items-center gap-2">
           <Link
             to={`/imovel/${property.id}`}
-            className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-navy-900 px-4 text-sm font-semibold text-white transition hover:bg-navy-800 active:scale-[0.98]"
+            className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-navy-900 px-3 text-sm font-semibold text-white transition hover:bg-navy-800 active:scale-[0.98]"
           >
             Ver detalhes
           </Link>
+          {canEdit && onEdit && (
+            <button
+              type="button"
+              onClick={() => onEdit(property)}
+              title="Editar este imóvel"
+              aria-label={`Editar imóvel ${property.code}`}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-navy-200 bg-navy-50 px-3 text-xs font-bold text-navy-900 transition hover:border-navy-400 hover:bg-navy-100 active:scale-[0.98]"
+            >
+              <Pencil className="h-3.5 w-3.5" />
+              Editar
+            </button>
+          )}
           {property.pdfUrl && (
             <a
               href={property.pdfUrl}
