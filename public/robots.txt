@@ -6,4 +6,4 @@ Disallow: /master
 Disallow: /imobiliaria
 Disallow: /corretor
 
-Sitemap: https://portallitoraneo.vercel.app/sitemap.xml
+Sitemap: https://www.portalitoraneo.com.br/sitemap.xml

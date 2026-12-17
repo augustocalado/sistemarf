@@ -16,7 +16,7 @@ bucket_name = "sistemafr-media"
 [vars]
 BUCKET_NAME = "sistemafr-media"
 # Domínios autorizados no CORS (separados por vírgula). Em produção inclua seu domínio Vercel/customizado.
-ALLOWED_ORIGINS = "http://localhost:5173,https://portallitoraneo.vercel.app"
+ALLOWED_ORIGINS = "http://localhost:5173,https://www.portalitoraneo.com.br,https://portalitoraneo.com.br"
 
 # Opcional: URL pública do bucket R2 ou domínio CDN (ex.: https://cdn.portallitoraneo.com.br)
 # Se ficar vazio, o próprio Worker serve os arquivos em GET /files/<key>.

@@ -123,7 +123,7 @@ values (
     "logoUrl": "/logo-portal-litoraneo.jpg",
     "pwaIconUrl": "/pwa-icon.png",
     "pwaThemeColor": "#0b1f3c",
-    "canonicalBaseUrl": "https://portallitoraneo.vercel.app",
+    "canonicalBaseUrl": "https://www.portalitoraneo.com.br",
     "googleSiteVerification": "6i0TbYiG0JjsWnjB-1elu1qaIXCOx3crKOnpc0rZr_k",
     "defaultTrialDays": 14,
     "allowPublicSignup": true,
