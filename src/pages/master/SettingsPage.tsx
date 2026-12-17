@@ -33,7 +33,7 @@ const schema = z.object({
   logoUrl: z.string(),
   pwaIconUrl: z.string(),
   pwaThemeColor: z.string().trim().min(4, 'Informe uma cor hexadecimal'),
-  canonicalBaseUrl: z.string().trim().url('Informe uma URL válida (ex.: https://www.portalitoraneo.com.br)'),
+  canonicalBaseUrl: z.string().trim().url('Informe uma URL válida (ex.: https://www.portallitoraneo.com.br)'),
   googleSiteVerification: z.string().trim(),
   googleTagId: z.string().trim(),
   metaPixelId: z.string().trim(),
@@ -60,7 +60,7 @@ function toFormValues(s: PlatformSettings): FormValues {
     logoUrl: s.logoUrl || DEFAULT_LOGO_URL,
     pwaIconUrl: s.pwaIconUrl || DEFAULT_PWA_ICON_URL,
     pwaThemeColor: s.pwaThemeColor || '#0b1f3c',
-    canonicalBaseUrl: s.canonicalBaseUrl || 'https://www.portalitoraneo.com.br',
+    canonicalBaseUrl: s.canonicalBaseUrl || 'https://www.portallitoraneo.com.br',
     googleSiteVerification: s.googleSiteVerification || '',
     googleTagId: s.googleTagId || '',
     metaPixelId: s.metaPixelId || '',
@@ -397,7 +397,7 @@ export function SettingsPage() {
               <Input
                 label="Domínio oficial (Canonical URL)"
                 required
-                placeholder="https://www.portalitoraneo.com.br"
+                placeholder="https://www.portallitoraneo.com.br"
                 error={errors.canonicalBaseUrl?.message}
                 {...register('canonicalBaseUrl')}
               />

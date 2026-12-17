@@ -86,7 +86,7 @@ const DEFAULTS: PlatformSettings = {
   logoUrl: DEFAULT_LOGO_URL,
   pwaIconUrl: DEFAULT_PWA_ICON_URL,
   pwaThemeColor: '#0b1f3c',
-  canonicalBaseUrl: 'https://www.portalitoraneo.com.br',
+  canonicalBaseUrl: 'https://www.portallitoraneo.com.br',
   googleSiteVerification: '6i0TbYiG0JjsWnjB-1elu1qaIXCOx3crKOnpc0rZr_k',
   googleTagId: '',
   metaPixelId: '',
@@ -133,7 +133,7 @@ function loadSettingsFromStorage(): PlatformSettings {
       }
     }
     const parsed = JSON.parse(raw) as Partial<PlatformSettings>
-    if (parsed.canonicalBaseUrl && /vercel\.app/i.test(parsed.canonicalBaseUrl)) {
+    if (parsed.canonicalBaseUrl && /(vercel\.app|portalitoraneo\.com\.br)/i.test(parsed.canonicalBaseUrl)) {
       parsed.canonicalBaseUrl = DEFAULTS.canonicalBaseUrl
     }
     const regions = Array.isArray(parsed.coastalRegions) && parsed.coastalRegions.length > 0
