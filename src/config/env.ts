@@ -1,0 +1,21 @@
+/**
+ * Configuração de ambiente.
+ * No modo demonstração nenhuma variável do Supabase é necessária.
+ */
+export type DataProvider = 'mock' | 'supabase'
+
+const rawProvider = (import.meta.env.VITE_DATA_PROVIDER as string | undefined) ?? 'mock'
+
+export const env = {
+  appName: 'Sistema FR',
+  slogan: 'Imóveis na palma da sua mão.',
+  dataProvider: (rawProvider === 'supabase' ? 'supabase' : 'mock') as DataProvider,
+  supabaseUrl: (import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? '',
+  supabaseAnonKey: (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) ?? '',
+  isDemo: true,
+  storagePrefix: 'sistemafr',
+} as const
+
+export function isSupabaseConfigured(): boolean {
+  return Boolean(env.supabaseUrl && env.supabaseAnonKey)
+}

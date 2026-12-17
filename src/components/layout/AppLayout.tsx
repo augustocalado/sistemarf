@@ -1,0 +1,39 @@
+import { useEffect, useState } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
+import { Header } from './Header'
+import { Sidebar } from './Sidebar'
+import { useLocalStorage } from '@/hooks/useLocalStorage'
+import { cn } from '@/utils/cn'
+
+export function AppLayout() {
+  const [collapsed, setCollapsed] = useLocalStorage('sistemafr:sidebar-collapsed', false)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const location = useLocation()
+
+  useEffect(() => {
+    setMobileOpen(false)
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior })
+  }, [location.pathname])
+
+  return (
+    <div className="min-h-screen bg-surface">
+      <Sidebar
+        collapsed={collapsed}
+        mobileOpen={mobileOpen}
+        onCloseMobile={() => setMobileOpen(false)}
+        onToggleCollapse={() => setCollapsed((v) => !v)}
+      />
+      <div className={cn('flex min-h-screen flex-col transition-[padding] duration-200', collapsed ? 'lg:pl-[78px]' : 'lg:pl-[268px]')}>
+        <Header collapsed={collapsed} onOpenMobileNav={() => setMobileOpen(true)} onToggleCollapse={() => setCollapsed((v) => !v)} />
+        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto w-full max-w-[1440px] animate-fade-in">
+            <Outlet />
+          </div>
+        </main>
+        <footer className="border-t border-line px-4 py-4 text-center text-[11px] text-slate-400 sm:px-6">
+          © 2026 Sistema FR — Imóveis na palma da sua mão. Ambiente de demonstração com dados fictícios.
+        </footer>
+      </div>
+    </div>
+  )
+}

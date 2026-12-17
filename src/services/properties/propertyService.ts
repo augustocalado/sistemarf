@@ -1,0 +1,236 @@
+import { canManageProperty } from '@/config/permissions'
+import { repositories } from '@/repositories'
+import type { PropertyQuery } from '@/repositories'
+import type {
+  Development,
+  PaginatedResult,
+  PriceHistory,
+  Property,
+  SearchFilters,
+  SearchHistory,
+  Session,
+} from '@/types'
+import { auditService } from '@/services/audit/auditService'
+import { formatCurrency } from '@/utils/format'
+
+export interface PropertyView extends Property {
+  builderName: string
+  developerName: string
+  companyName: string
+  developmentName: string | null
+}
+
+export type PropertyInput = Omit<Property, 'id' | 'createdAt' | 'updatedAt'>
+
+export interface PropertyDetail {
+  property: PropertyView
+  development: Development | null
+  similar: PropertyView[]
+  priceHistory: PriceHistory[]
+}
+
+export interface FilterOptions {
+  cities: string[]
+  neighborhoods: string[]
+  builders: { id: string; name: string }[]
+  developers: { id: string; name: string }[]
+  developments: { id: string; name: string; city: string }[]
+  priceMax: number
+  areaMax: number
+}
+
+async function lookupMaps() {
+  const [builders, developers, companies, developments] = await Promise.all([
+    repositories.builders.listAll(),
+    repositories.developers.listAll(),
+    repositories.companies.listAll(),
+    repositories.developments.listAll(),
+  ])
+  return {
+    builders: new Map(builders.map((b) => [b.id, b.name])),
+    developers: new Map(developers.map((d) => [d.id, d.name])),
+    companies: new Map(companies.map((c) => [c.id, c.name])),
+    developments: new Map(developments.map((d) => [d.id, d.name])),
+    developmentsList: developments,
+    buildersList: builders,
+    developersList: developers,
+  }
+}
+
+async function enrich(properties: Property[]): Promise<PropertyView[]> {
+  const maps = await lookupMaps()
+  return properties.map((p) => ({
+    ...p,
+    builderName: maps.builders.get(p.builderId) ?? 'Construtora não informada',
+    developerName: p.developerId ? (maps.developers.get(p.developerId) ?? '—') : '—',
+    companyName: maps.companies.get(p.companyId) ?? 'Imobiliária não informada',
+    developmentName: p.developmentId ? (maps.developments.get(p.developmentId) ?? null) : null,
+  }))
+}
+
+export const propertyService = {
+  async search(query: PropertyQuery = {}): Promise<PaginatedResult<PropertyView>> {
+    const page = await repositories.properties.list(query)
+    return { ...page, data: await enrich(page.data) }
+  },
+
+  async listByIds(ids: string[]): Promise<PropertyView[]> {
+    const all = await repositories.properties.listAll()
+    const set = new Set(ids)
+    return enrich(all.filter((p) => set.has(p.id)))
+  },
+
+  async getDetail(id: string, _userId?: string): Promise<PropertyDetail | null> {
+    const property = await repositories.properties.getById(id)
+    if (!property) return null
+    const [view] = await enrich([property])
+    const maps = await lookupMaps()
+    const development = property.developmentId ? (maps.developmentsList.find((d) => d.id === property.developmentId) ?? null) : null
+    const all = await repositories.properties.listAll()
+    const similarRaw = all
+      .filter((p) => p.id !== id && (p.city === property.city || p.type === property.type) && p.status !== 'vendido')
+      .sort((a, b) => {
+        const scoreA = (a.city === property.city ? 2 : 0) + (a.type === property.type ? 1 : 0) + (a.developmentId === property.developmentId ? 3 : 0)
+        const scoreB = (b.city === property.city ? 2 : 0) + (b.type === property.type ? 1 : 0) + (b.developmentId === property.developmentId ? 3 : 0)
+        return scoreB - scoreA
+      })
+      .slice(0, 3)
+    const priceHistory = await repositories.properties.getPriceHistory(id)
+    return { property: view, development, similar: await enrich(similarRaw), priceHistory }
+  },
+
+  async getFilterOptions(): Promise<FilterOptions> {
+    const [all, maps] = await Promise.all([repositories.properties.listAll(), lookupMaps()])
+    return {
+      cities: [...new Set(all.map((p) => p.city))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+      neighborhoods: [...new Set(all.map((p) => p.neighborhood))].sort((a, b) => a.localeCompare(b, 'pt-BR')),
+      builders: maps.buildersList.map((b) => ({ id: b.id, name: b.name })).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')),
+      developers: maps.developersList.map((d) => ({ id: d.id, name: d.name })),
+      developments: maps.developmentsList.map((d) => ({ id: d.id, name: d.name, city: d.city })),
+      priceMax: Math.max(1_000_000, ...all.map((p) => p.price)),
+      areaMax: Math.max(100, ...all.map((p) => p.area)),
+    }
+  },
+
+  /**
+   * Cria ou atualiza um imóvel aplicando as regras de autorização:
+   * - master: qualquer imobiliária
+   * - imobiliária: somente a própria carteira
+   * - corretor: sem permissão de escrita
+   */
+  async save(input: PropertyInput, actor: Session, id?: string): Promise<Property> {
+    if (actor.role === 'broker') throw new Error('Corretores não têm permissão para cadastrar ou editar imóveis.')
+    const payload: PropertyInput = { ...input }
+    if (actor.role === 'company') {
+      if (!actor.companyId) throw new Error('Seu usuário não está vinculado a uma imobiliária.')
+      payload.companyId = actor.companyId
+    }
+    if (!payload.companyId) throw new Error('Selecione a imobiliária responsável pelo imóvel.')
+
+    if (id) {
+      const current = await repositories.properties.getById(id)
+      if (!current) throw new Error('Imóvel não encontrado.')
+      if (!canManageProperty(actor, current.companyId)) throw new Error('Você não tem permissão para editar este imóvel.')
+      if (actor.role === 'company' && payload.companyId !== current.companyId) {
+        throw new Error('Você só pode editar imóveis da sua imobiliária.')
+      }
+      const updated = await repositories.properties.update(id, payload)
+      if (current.price !== updated.price) {
+        await repositories.properties.addPriceHistory({
+          propertyId: id,
+          oldPrice: current.price,
+          newPrice: updated.price,
+          changedAt: new Date().toISOString(),
+          userId: actor.userId,
+          userName: actor.name,
+        })
+      }
+      await auditService.log(
+        actor,
+        'property.update',
+        'properties',
+        `Atualizou o imóvel ${updated.code} — ${updated.title}${current.price !== updated.price ? ` (preço: ${formatCurrency(current.price)} → ${formatCurrency(updated.price)})` : ''}`,
+        id,
+      )
+      return updated
+    }
+
+    const created = await repositories.properties.create(payload)
+    await auditService.log(actor, 'property.create', 'properties', `Cadastrou o imóvel ${created.code} — ${created.title}`, created.id)
+    return created
+  },
+
+  async remove(id: string, actor: Session): Promise<void> {
+    const current = await repositories.properties.getById(id)
+    if (!current) throw new Error('Imóvel não encontrado.')
+    if (!canManageProperty(actor, current.companyId)) throw new Error('Você não tem permissão para excluir este imóvel.')
+    await repositories.properties.remove(id)
+    await auditService.log(actor, 'property.delete', 'properties', `Excluiu o imóvel ${current.code} — ${current.title}`, id)
+  },
+
+  async updateStatus(id: string, status: Property['status'], actor: Session): Promise<void> {
+    const current = await repositories.properties.getById(id)
+    if (!current) throw new Error('Imóvel não encontrado.')
+    if (!canManageProperty(actor, current.companyId)) throw new Error('Você não tem permissão para alterar este imóvel.')
+    await repositories.properties.update(id, { status })
+    await auditService.log(actor, 'property.status', 'properties', `Alterou a disponibilidade do imóvel ${current.code} para ${status}`, id)
+  },
+
+  /* ------------------------- Favoritos ------------------------- */
+
+  async listFavoriteIds(userId: string): Promise<string[]> {
+    const favorites = await repositories.favorites.listByUser(userId)
+    return favorites.map((f) => f.propertyId)
+  },
+
+  async listFavorites(userId: string): Promise<{ property: PropertyView; favoritedAt: string }[]> {
+    const favorites = await repositories.favorites.listByUser(userId)
+    const views = await propertyService.listByIds(favorites.map((f) => f.propertyId))
+    const byId = new Map(views.map((v) => [v.id, v]))
+    return favorites
+      .filter((f) => byId.has(f.propertyId))
+      .map((f) => ({ property: byId.get(f.propertyId) as PropertyView, favoritedAt: f.createdAt }))
+  },
+
+  async toggleFavorite(userId: string, propertyId: string): Promise<boolean> {
+    const isFav = await repositories.favorites.isFavorite(userId, propertyId)
+    if (isFav) {
+      await repositories.favorites.remove(userId, propertyId)
+      return false
+    }
+    await repositories.favorites.add(userId, propertyId)
+    return true
+  },
+
+  /* --------------------- Histórico de buscas -------------------- */
+
+  async getHistory(userId: string, limit?: number): Promise<SearchHistory[]> {
+    return repositories.searchHistory.listByUser(userId, limit)
+  },
+
+  async recordSearch(userId: string, label: string, filters: SearchFilters, resultsCount: number): Promise<void> {
+    await repositories.searchHistory.add({ userId, label, filters, resultsCount })
+  },
+
+  async removeHistory(id: string): Promise<void> {
+    await repositories.searchHistory.remove(id)
+  },
+
+  async clearHistory(userId: string): Promise<void> {
+    await repositories.searchHistory.clear(userId)
+  },
+}
+
+/** Monta um rótulo legível para uma busca salva no histórico. */
+export function describeFilters(filters: SearchFilters): string {
+  const parts: string[] = []
+  if (filters.term) parts.push(`"${filters.term}"`)
+  if (filters.type) parts.push(filters.type.replace('_', ' '))
+  if (filters.purpose) parts.push(filters.purpose === 'lancamento' ? 'lançamentos' : filters.purpose === 'locacao' ? 'locação' : 'venda')
+  parts.push(filters.neighborhood ? `em ${filters.neighborhood}` : filters.city ? `em ${filters.city}` : filters.state ? `em ${filters.state}` : '')
+  if (filters.bedrooms) parts.push(`${filters.bedrooms}+ dormitórios`)
+  if (filters.priceMax) parts.push(`até ${formatCurrency(filters.priceMax)}`)
+  if (filters.priceMin && !filters.priceMax) parts.push(`a partir de ${formatCurrency(filters.priceMin)}`)
+  const label = parts.filter(Boolean).join(' ').trim()
+  return label ? label.charAt(0).toUpperCase() + label.slice(1) : 'Todos os imóveis'
+}

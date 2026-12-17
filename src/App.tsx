@@ -1,0 +1,133 @@
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
+import { LogoMark } from '@/components/brand/Logo'
+import { AppLayout } from '@/components/layout/AppLayout'
+import { ROLE_HOME } from '@/config/app'
+import { useAuth } from '@/contexts/AuthContext'
+import { LoginPage } from '@/pages/auth/LoginPage'
+import { NotFoundPage } from '@/pages/NotFoundPage'
+import { AuditLogsPage } from '@/pages/master/AuditLogsPage'
+import { BrokersPage } from '@/pages/master/BrokersPage'
+import { BuildersPage } from '@/pages/master/BuildersPage'
+import { CompaniesPage } from '@/pages/master/CompaniesPage'
+import { DevelopmentsPage } from '@/pages/master/DevelopmentsPage'
+import { MasterDashboard } from '@/pages/master/MasterDashboard'
+import { PaymentsPage } from '@/pages/master/PaymentsPage'
+import { PlansPage } from '@/pages/master/PlansPage'
+import { SettingsPage } from '@/pages/master/SettingsPage'
+import { SubscriptionsPage } from '@/pages/master/SubscriptionsPage'
+import { UsersPage } from '@/pages/master/UsersPage'
+import { BrokerDashboard } from '@/pages/broker/BrokerDashboard'
+import { FavoritesPage } from '@/pages/broker/FavoritesPage'
+import { HistoryPage } from '@/pages/broker/HistoryPage'
+import { ProfilePage } from '@/pages/broker/ProfilePage'
+import { SearchPage } from '@/pages/broker/SearchPage'
+import { CompanyDashboard } from '@/pages/company/CompanyDashboard'
+import { CompanyProfilePage } from '@/pages/company/CompanyProfilePage'
+import { TeamPage } from '@/pages/company/TeamPage'
+import { DevelopmentDetailPage } from '@/pages/shared/DevelopmentDetailPage'
+import { ImportsPage } from '@/pages/shared/ImportsPage'
+import { PropertiesManagePage } from '@/pages/shared/PropertiesManagePage'
+import { PropertyDetailPage } from '@/pages/shared/PropertyDetailPage'
+import { ReportsPage } from '@/pages/shared/ReportsPage'
+import { SubscriptionPage } from '@/pages/shared/SubscriptionPage'
+import type { Role } from '@/types'
+
+function FullScreenLoader() {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-surface">
+      <div className="animate-pulse">
+        <LogoMark size={52} />
+      </div>
+      <div className="text-center">
+        <p className="font-display text-lg font-extrabold text-navy-900">Sistema FR</p>
+        <p className="mt-1 text-xs font-medium text-slate-500">Carregando sua sessão...</p>
+      </div>
+    </div>
+  )
+}
+
+/** Exige sessão ativa; caso contrário, redireciona para o login. */
+function RequireAuth() {
+  const { session, initializing } = useAuth()
+  const location = useLocation()
+  if (initializing) return <FullScreenLoader />
+  if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  return <Outlet />
+}
+
+/** Exige um perfil específico; perfis diferentes voltam para a própria home. */
+function RequireRole({ role }: { role: Role }) {
+  const { session, initializing } = useAuth()
+  if (initializing) return <FullScreenLoader />
+  if (!session) return <Navigate to="/login" replace />
+  if (session.role !== role) return <Navigate to={ROLE_HOME[session.role]} replace />
+  return <Outlet />
+}
+
+/** A rota raiz leva cada perfil para o seu painel. */
+function RootRedirect() {
+  const { session, initializing } = useAuth()
+  if (initializing) return <FullScreenLoader />
+  return <Navigate to={session ? ROLE_HOME[session.role] : '/login'} replace />
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/" element={<RootRedirect />} />
+      <Route path="/login" element={<LoginPage />} />
+
+      <Route element={<RequireAuth />}>
+        <Route element={<AppLayout />}>
+          {/* Páginas compartilhadas entre os perfis autenticados */}
+          <Route path="/imovel/:id" element={<PropertyDetailPage />} />
+          <Route path="/empreendimento/:id" element={<DevelopmentDetailPage />} />
+
+          {/* Administrador Master */}
+          <Route path="/master" element={<RequireRole role="master" />}>
+            <Route index element={<Navigate to="/master/dashboard" replace />} />
+            <Route path="dashboard" element={<MasterDashboard />} />
+            <Route path="corretores" element={<BrokersPage />} />
+            <Route path="imobiliarias" element={<CompaniesPage />} />
+            <Route path="usuarios" element={<UsersPage />} />
+            <Route path="imoveis" element={<PropertiesManagePage scope="master" />} />
+            <Route path="empreendimentos" element={<DevelopmentsPage />} />
+            <Route path="construtoras" element={<BuildersPage />} />
+            <Route path="importacoes" element={<ImportsPage scope="master" />} />
+            <Route path="planos" element={<PlansPage />} />
+            <Route path="assinaturas" element={<SubscriptionsPage />} />
+            <Route path="pagamentos" element={<PaymentsPage />} />
+            <Route path="relatorios" element={<ReportsPage mode="master" />} />
+            <Route path="logs" element={<AuditLogsPage />} />
+            <Route path="configuracoes" element={<SettingsPage />} />
+          </Route>
+
+          {/* Corretor */}
+          <Route path="/corretor" element={<RequireRole role="broker" />}>
+            <Route index element={<Navigate to="/corretor/dashboard" replace />} />
+            <Route path="dashboard" element={<BrokerDashboard />} />
+            <Route path="busca" element={<SearchPage />} />
+            <Route path="favoritos" element={<FavoritesPage />} />
+            <Route path="historico" element={<HistoryPage />} />
+            <Route path="perfil" element={<ProfilePage />} />
+            <Route path="assinatura" element={<SubscriptionPage holderType="user" />} />
+          </Route>
+
+          {/* Imobiliária */}
+          <Route path="/imobiliaria" element={<RequireRole role="company" />}>
+            <Route index element={<Navigate to="/imobiliaria/dashboard" replace />} />
+            <Route path="dashboard" element={<CompanyDashboard />} />
+            <Route path="equipe" element={<TeamPage />} />
+            <Route path="imoveis" element={<PropertiesManagePage scope="company" />} />
+            <Route path="importacao" element={<ImportsPage scope="company" />} />
+            <Route path="relatorios" element={<ReportsPage mode="company" />} />
+            <Route path="perfil" element={<CompanyProfilePage />} />
+            <Route path="assinatura" element={<SubscriptionPage holderType="company" />} />
+          </Route>
+
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Route>
+    </Routes>
+  )
+}

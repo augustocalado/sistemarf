@@ -1,0 +1,428 @@
+import { useEffect, useState } from 'react'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import {
+  ArrowRight,
+  BuildingComplex,
+  ChartColumn,
+  CircleCheckBig,
+  Eye,
+  EyeOff,
+  Heart,
+  KeyRound,
+  MessageCircle,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  UserCheck,
+  Users,
+} from 'lucide-react'
+import { Logo, LogoMark } from '@/components/brand/Logo'
+import { Button } from '@/components/ui/Button'
+import { Input, Select } from '@/components/ui/Field'
+import { ROLE_HOME, ROLE_LABELS, BRAZILIAN_STATES } from '@/config/app'
+import { useAuth } from '@/contexts/AuthContext'
+import { useToast } from '@/contexts/ToastContext'
+import { useQuery } from '@/hooks/useQuery'
+import { repositories } from '@/repositories'
+import { cn } from '@/utils/cn'
+
+const DEMO_ACCOUNTS = [
+  {
+    id: 'usr_master',
+    role: 'master' as const,
+    name: 'Rafael Moura',
+    email: 'admin@sistemafr.com.br',
+    description: 'Acesso total à administração da plataforma',
+    icon: ShieldCheck,
+    tone: 'bg-navy-900 text-white',
+  },
+  {
+    id: 'usr_b1',
+    role: 'broker' as const,
+    name: 'Ana Beatriz Souza',
+    email: 'ana.souza@litoralprime.com.br',
+    description: 'Busca avançada, favoritos e assinatura',
+    icon: UserCheck,
+    tone: 'bg-accent-500 text-white',
+  },
+  {
+    id: 'usr_c1',
+    role: 'company' as const,
+    name: 'Patrícia Nogueira',
+    email: 'patricia@litoralprime.com.br',
+    description: 'Equipe, carteira de imóveis e importação',
+    icon: BuildingComplex,
+    tone: 'bg-emerald-600 text-white',
+  },
+]
+
+const FEATURES = [
+  { icon: Search, title: 'Pesquisa avançada', text: 'Filtre por cidade, bairro, preço, metragem, construtora e empreendimento.' },
+  { icon: Heart, title: 'Favoritos e histórico', text: 'Organize oportunidades e retome buscas anteriores em um clique.' },
+  { icon: MessageCircle, title: 'Compartilhamento no WhatsApp', text: 'Envie a ficha completa do imóvel para o cliente na hora.' },
+  { icon: ChartColumn, title: 'Gestão completa', text: 'Equipe, carteira, importação de planilhas, assinaturas e relatórios.' },
+]
+
+const loginSchema = z.object({
+  email: z.string().min(1, 'Informe seu e-mail').email('E-mail inválido'),
+  password: z.string().min(1, 'Informe sua senha'),
+})
+
+const signupSchema = z
+  .object({
+    role: z.enum(['broker', 'company']),
+    name: z.string().trim().min(3, 'Informe seu nome completo'),
+    email: z.string().min(1, 'Informe seu e-mail').email('E-mail inválido'),
+    phone: z.string().trim().min(10, 'Informe um telefone com DDD'),
+    city: z.string().trim().min(2, 'Informe a cidade'),
+    state: z.string().length(2, 'Selecione o estado'),
+    password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres'),
+    companyName: z.string(),
+    cnpj: z.string(),
+    planId: z.string().min(1, 'Selecione um plano'),
+  })
+  .superRefine((data, ctx) => {
+    if (data.role === 'company') {
+      if (data.companyName.trim().length < 3) ctx.addIssue({ code: 'custom', path: ['companyName'], message: 'Informe o nome da imobiliária' })
+      if (data.cnpj.replace(/\D/g, '').length !== 14) ctx.addIssue({ code: 'custom', path: ['cnpj'], message: 'CNPJ deve ter 14 dígitos (qualquer valor é aceito na demonstração)' })
+    }
+  })
+
+type LoginValues = z.infer<typeof loginSchema>
+type SignupValues = z.infer<typeof signupSchema>
+
+export function LoginPage() {
+  const { session, login, loginAs, signUp } = useAuth()
+  const { toast } = useToast()
+  const navigate = useNavigate()
+  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [showPassword, setShowPassword] = useState(false)
+  const [pendingDemo, setPendingDemo] = useState<string | null>(null)
+
+  const { data: plans } = useQuery(() => repositories.plans.list({ status: 'active' }), [])
+
+  const loginForm = useForm<LoginValues>({ resolver: zodResolver(loginSchema), defaultValues: { email: '', password: '' } })
+  const signupForm = useForm<SignupValues>({
+    resolver: zodResolver(signupSchema),
+    defaultValues: {
+      role: 'broker',
+      name: '',
+      email: '',
+      phone: '',
+      city: '',
+      state: 'SC',
+      password: '',
+      companyName: '',
+      cnpj: '',
+      planId: 'plan_pro',
+    },
+  })
+
+  const signupRole = signupForm.watch('role')
+
+  useEffect(() => {
+    if (mode === 'signup') {
+      signupForm.setValue('planId', signupRole === 'company' ? 'plan_pro' : 'plan_free')
+      signupForm.clearErrors('planId')
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signupRole, mode])
+
+  if (session) return <Navigate to={ROLE_HOME[session.role]} replace />
+
+  const onLogin = loginForm.handleSubmit(async (values) => {
+    try {
+      const next = await login(values)
+      toast.success(`Bem-vindo(a), ${next.name.split(' ')[0]}!`)
+      navigate(ROLE_HOME[next.role], { replace: true })
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível entrar.')
+    }
+  })
+
+  const onDemo = async (userId: string) => {
+    setPendingDemo(userId)
+    try {
+      const next = await loginAs(userId)
+      toast.success(`Você entrou como ${ROLE_LABELS[next.role]}: ${next.name}.`)
+      navigate(ROLE_HOME[next.role], { replace: true })
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível entrar com a conta de demonstração.')
+    } finally {
+      setPendingDemo(null)
+    }
+  }
+
+  const onSignup = signupForm.handleSubmit(async (values) => {
+    try {
+      const next = await signUp({
+        name: values.name,
+        email: values.email,
+        phone: values.phone,
+        password: values.password,
+        role: values.role,
+        city: values.city,
+        state: values.state,
+        companyName: values.role === 'company' ? values.companyName : undefined,
+        cnpj: values.role === 'company' ? values.cnpj : undefined,
+        planId: values.planId,
+      })
+      toast.success('Conta criada com sucesso! Sua assinatura já está configurada.')
+      navigate(ROLE_HOME[next.role], { replace: true })
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível criar a conta.')
+    }
+  })
+
+  const planOptions = (plans ?? [])
+    .filter((p) => (signupRole === 'company' ? p.id !== 'plan_free' : p.id === 'plan_free' || p.id === 'plan_pro'))
+    .map((p) => ({
+      value: p.id,
+      label: `${p.name} — ${p.priceMonthly === 0 ? 'grátis' : `R$ ${p.priceMonthly.toLocaleString('pt-BR')}/mês`}${p.trialDays > 0 && p.priceMonthly > 0 ? ` · ${p.trialDays} dias grátis` : ''}`,
+    }))
+
+  return (
+    <div className="flex min-h-screen bg-white">
+      {/* Painel de marca */}
+      <aside className="relative hidden w-[46%] max-w-[640px] flex-col justify-between overflow-hidden bg-navy-900 p-10 text-white lg:flex xl:p-14">
+        <div className="pointer-events-none absolute -top-32 -right-32 h-96 w-96 rounded-full bg-accent-500/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-40 -left-24 h-[420px] w-[420px] rounded-full bg-navy-500/30 blur-3xl" />
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.06]"
+          style={{ backgroundImage: 'radial-gradient(#fff 1px, transparent 1px)', backgroundSize: '22px 22px' }}
+        />
+
+        <div className="relative">
+          <Logo onDark size="lg" to="/login" />
+        </div>
+
+        <div className="relative">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-bold tracking-[0.12em] text-accent-300 uppercase ring-1 ring-white/10 ring-inset">
+            <Sparkles className="h-3.5 w-3.5" />
+            Plataforma imobiliária SaaS
+          </span>
+          <h1 className="mt-5 font-display text-4xl leading-[1.12] font-extrabold xl:text-[44px]">
+            Imóveis na palma
+            <br />
+            da <span className="text-accent-400">sua mão.</span>
+          </h1>
+          <p className="mt-4 max-w-md text-[15px] leading-relaxed text-navy-100/80">
+            Centralize lançamentos, carteiras de imobiliárias e corretores em um só lugar. Encontre, favorite e compartilhe o imóvel ideal com seus
+            clientes em segundos.
+          </p>
+
+          <ul className="mt-8 space-y-4">
+            {FEATURES.map((f) => (
+              <li key={f.title} className="flex items-start gap-3.5">
+                <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/10 text-accent-400 ring-1 ring-white/10 ring-inset">
+                  <f.icon className="h-4.5 w-4.5" />
+                </span>
+                <span>
+                  <span className="block text-sm font-bold text-white">{f.title}</span>
+                  <span className="mt-0.5 block text-[13px] leading-snug text-navy-100/70">{f.text}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="relative grid grid-cols-3 gap-4 border-t border-white/10 pt-6">
+          {[
+            { value: '3', label: 'Perfis de acesso' },
+            { value: '4', label: 'Planos comerciais' },
+            { value: '100%', label: 'Dados de demonstração' },
+          ].map((s) => (
+            <div key={s.label}>
+              <p className="font-display text-2xl font-extrabold text-white">{s.value}</p>
+              <p className="mt-0.5 text-[11px] font-medium text-navy-200/80">{s.label}</p>
+            </div>
+          ))}
+        </div>
+      </aside>
+
+      {/* Área do formulário */}
+      <main className="flex flex-1 flex-col overflow-y-auto">
+        <div className="flex items-center justify-between px-5 py-5 sm:px-8 lg:justify-end">
+          <div className="lg:hidden">
+            <Logo size="sm" to="/login" />
+          </div>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-50 px-3 py-1.5 text-[11px] font-bold text-accent-700 ring-1 ring-accent-200 ring-inset">
+            <Sparkles className="h-3.5 w-3.5" />
+            Ambiente de demonstração
+          </span>
+        </div>
+
+        <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center px-5 pb-10 sm:px-8">
+          <div className="mb-6 flex rounded-xl bg-slate-100 p-1">
+            {(['login', 'signup'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setMode(m)}
+                className={cn(
+                  'flex-1 rounded-lg py-2.5 text-sm font-semibold transition',
+                  mode === m ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-500 hover:text-navy-800',
+                )}
+              >
+                {m === 'login' ? 'Entrar' : 'Criar conta'}
+              </button>
+            ))}
+          </div>
+
+          {mode === 'login' ? (
+            <>
+              <div className="mb-6">
+                <h2 className="font-display text-[26px] font-extrabold text-navy-900">Acesse sua conta</h2>
+                <p className="mt-1.5 text-sm text-slate-500">Entre com suas credenciais ou use uma conta de demonstração.</p>
+              </div>
+
+              <form onSubmit={onLogin} className="space-y-4" noValidate>
+                <Input
+                  label="E-mail"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="voce@empresa.com.br"
+                  error={loginForm.formState.errors.email?.message}
+                  {...loginForm.register('email')}
+                />
+                <Input
+                  label="Senha"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  placeholder="Sua senha"
+                  error={loginForm.formState.errors.password?.message}
+                  rightSlot={
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      className="rounded-lg p-1.5 text-slate-400 transition hover:text-navy-800"
+                      aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
+                  }
+                  {...loginForm.register('password')}
+                />
+                <Button type="submit" variant="accent" size="lg" className="w-full" loading={loginForm.formState.isSubmitting} rightIcon={<ArrowRight className="h-4 w-4" />}>
+                  Entrar na plataforma
+                </Button>
+                <p className="flex items-center justify-center gap-1.5 text-xs text-slate-400">
+                  <KeyRound className="h-3.5 w-3.5" />
+                  Senha das contas de demonstração: <strong className="font-semibold text-slate-600">demo1234</strong>
+                </p>
+              </form>
+
+              <div className="my-6 flex items-center gap-3">
+                <span className="h-px flex-1 bg-line" />
+                <span className="text-[11px] font-bold tracking-[0.12em] text-slate-400 uppercase">Acesso rápido de demonstração</span>
+                <span className="h-px flex-1 bg-line" />
+              </div>
+
+              <div className="space-y-2.5">
+                {DEMO_ACCOUNTS.map((acc) => (
+                  <div key={acc.id} className="flex items-center gap-3 rounded-2xl border border-line bg-white p-3 transition hover:border-navy-200 hover:shadow-card">
+                    <span className={cn('flex h-11 w-11 shrink-0 items-center justify-center rounded-xl', acc.tone)}>
+                      <acc.icon className="h-5 w-5" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="flex items-center gap-1.5 text-sm font-bold text-navy-900">
+                        {ROLE_LABELS[acc.role]}
+                      </p>
+                      <p className="truncate text-xs text-slate-500">
+                        {acc.name} · {acc.description}
+                      </p>
+                    </div>
+                    <Button variant="outline" size="sm" loading={pendingDemo === acc.id} onClick={() => void onDemo(acc.id)}>
+                      Entrar
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="mb-5">
+                <h2 className="font-display text-[26px] font-extrabold text-navy-900">Crie sua conta</h2>
+                <p className="mt-1.5 text-sm text-slate-500">Comece agora. Planos pagos incluem período de teste gratuito.</p>
+              </div>
+
+              <form onSubmit={onSignup} className="space-y-4" noValidate>
+                <div>
+                  <span className="field-label">Você é</span>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {(
+                      [
+                        { value: 'broker', label: 'Corretor', icon: UserCheck },
+                        { value: 'company', label: 'Imobiliária', icon: Users },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => signupForm.setValue('role', opt.value)}
+                        className={cn(
+                          'flex items-center gap-2.5 rounded-xl border px-3.5 py-3 text-sm font-semibold transition',
+                          signupRole === opt.value ? 'border-navy-900 bg-navy-900 text-white shadow-sm' : 'border-line bg-white text-navy-800 hover:border-navy-300',
+                        )}
+                      >
+                        <opt.icon className="h-4.5 w-4.5" />
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <Input label="Nome completo" required placeholder="Seu nome" error={signupForm.formState.errors.name?.message} {...signupForm.register('name')} />
+                {signupRole === 'company' && (
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <Input label="Nome da imobiliária" required placeholder="Ex.: Litoral Prime Imobiliária" error={signupForm.formState.errors.companyName?.message} {...signupForm.register('companyName')} />
+                    <Input label="CNPJ" required placeholder="00.000.000/0000-00" error={signupForm.formState.errors.cnpj?.message} {...signupForm.register('cnpj')} />
+                  </div>
+                )}
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Input label="E-mail" type="email" required placeholder="voce@email.com" error={signupForm.formState.errors.email?.message} {...signupForm.register('email')} />
+                  <Input label="Telefone / WhatsApp" required placeholder="(47) 99999-0000" error={signupForm.formState.errors.phone?.message} {...signupForm.register('phone')} />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Input label="Cidade" required className="sm:col-span-2" placeholder="Ex.: Balneário Camboriú" error={signupForm.formState.errors.city?.message} {...signupForm.register('city')} />
+                  <Select label="Estado" required options={BRAZILIAN_STATES.map((uf) => ({ value: uf, label: uf }))} error={signupForm.formState.errors.state?.message} {...signupForm.register('state')} />
+                </div>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <Input
+                    label="Senha"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    placeholder="Mínimo de 6 caracteres"
+                    error={signupForm.formState.errors.password?.message}
+                    {...signupForm.register('password')}
+                  />
+                  <Select label="Plano" required options={planOptions} error={signupForm.formState.errors.planId?.message} {...signupForm.register('planId')} />
+                </div>
+
+                <Button type="submit" variant="accent" size="lg" className="w-full" loading={signupForm.formState.isSubmitting} rightIcon={<ArrowRight className="h-4 w-4" />}>
+                  Criar minha conta
+                </Button>
+                <p className="text-center text-[11px] leading-relaxed text-slate-400">
+                  Ao criar a conta você concorda com os termos de uso. Nenhum pagamento é processado no modo demonstração.
+                </p>
+              </form>
+            </>
+          )}
+        </div>
+
+        <footer className="px-5 pb-6 text-center text-[11px] text-slate-400 sm:px-8">
+          <span className="inline-flex items-center gap-1.5">
+            <LogoMark size={16} /> © 2026 Sistema FR · Imóveis na palma da sua mão.
+          </span>
+          <span className="mx-1.5">·</span>
+          <span className="inline-flex items-center gap-1">
+            <CircleCheckBig className="h-3 w-3 text-emerald-500" /> Nenhum dado real é utilizado
+          </span>
+        </footer>
+      </main>
+    </div>
+  )
+}

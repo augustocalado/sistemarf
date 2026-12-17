@@ -1,0 +1,305 @@
+import { useEffect, useMemo } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { Save } from 'lucide-react'
+import { Button } from '@/components/ui/Button'
+import { Input, Select, Textarea } from '@/components/ui/Field'
+import { Modal } from '@/components/ui/Modal'
+import { Spinner } from '@/components/ui/Feedback'
+import { BRAZILIAN_STATES, PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
+import { useAuth } from '@/contexts/AuthContext'
+import { useToast } from '@/contexts/ToastContext'
+import { useQuery } from '@/hooks/useQuery'
+import { repositories } from '@/repositories'
+import { propertyService } from '@/services/properties/propertyService'
+import type { Property, PropertyPurpose, PropertyStatus, PropertyType } from '@/types'
+import { parseNumberInput } from '@/utils/format'
+
+const optionalNumber = z.string().refine((v) => v.trim() === '' || (parseNumberInput(v) !== undefined && (parseNumberInput(v) ?? -1) >= 0), 'Número inválido')
+
+const schema = z.object({
+  code: z.string().trim().min(3, 'Informe o código (mín. 3 caracteres)'),
+  title: z.string().trim().min(5, 'O título deve ter pelo menos 5 caracteres'),
+  companyId: z.string(),
+  builderId: z.string().min(1, 'Selecione a construtora'),
+  developerId: z.string(),
+  developmentId: z.string(),
+  type: z.string().min(1, 'Selecione o tipo'),
+  purpose: z.string().min(1, 'Selecione a finalidade'),
+  status: z.string().min(1, 'Selecione a disponibilidade'),
+  price: z
+    .string()
+    .refine((v) => {
+      const n = parseNumberInput(v)
+      return n !== undefined && n > 0
+    }, 'Informe um valor maior que zero'),
+  condoFee: optionalNumber,
+  area: z
+    .string()
+    .refine((v) => {
+      const n = parseNumberInput(v)
+      return n !== undefined && n > 0
+    }, 'Informe a metragem'),
+  bedrooms: optionalNumber,
+  suites: optionalNumber,
+  bathrooms: optionalNumber,
+  parking: optionalNumber,
+  state: z.string().length(2, 'Selecione o estado'),
+  city: z.string().trim().min(2, 'Informe a cidade'),
+  neighborhood: z.string().trim().min(2, 'Informe o bairro'),
+  address: z.string().trim().min(3, 'Informe o endereço'),
+  description: z.string().trim().min(20, 'Descreva o imóvel com pelo menos 20 caracteres'),
+  images: z.string(),
+  features: z.string(),
+})
+
+type FormValues = z.infer<typeof schema>
+
+function emptyValues(companyId: string): FormValues {
+  return {
+    code: '',
+    title: '',
+    companyId,
+    builderId: '',
+    developerId: '',
+    developmentId: '',
+    type: 'apartamento',
+    purpose: 'venda',
+    status: 'disponivel',
+    price: '',
+    condoFee: '',
+    area: '',
+    bedrooms: '2',
+    suites: '1',
+    bathrooms: '2',
+    parking: '1',
+    state: 'SC',
+    city: '',
+    neighborhood: '',
+    address: '',
+    description: '',
+    images: '',
+    features: '',
+  }
+}
+
+function toFormValues(p: Property): FormValues {
+  return {
+    code: p.code,
+    title: p.title,
+    companyId: p.companyId,
+    builderId: p.builderId,
+    developerId: p.developerId ?? '',
+    developmentId: p.developmentId ?? '',
+    type: p.type,
+    purpose: p.purpose,
+    status: p.status,
+    price: String(p.price),
+    condoFee: p.condoFee !== undefined ? String(p.condoFee) : '',
+    area: String(p.area),
+    bedrooms: String(p.bedrooms),
+    suites: String(p.suites),
+    bathrooms: String(p.bathrooms),
+    parking: String(p.parking),
+    state: p.state,
+    city: p.city,
+    neighborhood: p.neighborhood,
+    address: p.address,
+    description: p.description,
+    images: p.images.join('\n'),
+    features: p.features.join(', '),
+  }
+}
+
+interface PropertyFormModalProps {
+  open: boolean
+  onClose: () => void
+  property?: Property | null
+  defaultCompanyId?: string
+  onSaved?: (property: Property) => void
+}
+
+export function PropertyFormModal({ open, onClose, property, defaultCompanyId, onSaved }: PropertyFormModalProps) {
+  const { session } = useAuth()
+  const { toast } = useToast()
+  const isEdit = Boolean(property)
+  const isMaster = session?.role === 'master'
+
+  const { data: options, loading: loadingOptions } = useQuery(
+    () =>
+      open
+        ? Promise.all([repositories.builders.listAll(), repositories.developers.listAll(), repositories.developments.listAll(), repositories.companies.listAll()]).then(
+            ([builders, developers, developments, companies]) => ({ builders, developers, developments, companies }),
+          )
+        : Promise.resolve(null),
+    [open],
+  )
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    formState: { errors, isSubmitting },
+  } = useForm<FormValues>({
+    resolver: zodResolver(schema),
+    defaultValues: emptyValues(defaultCompanyId ?? ''),
+  })
+
+  const selectedDevelopment = watch('developmentId')
+  const selectedBuilder = watch('builderId')
+
+  useEffect(() => {
+    if (!open) return
+    if (property) reset(toFormValues(property))
+    else reset(emptyValues(defaultCompanyId ?? (isMaster ? '' : (session?.companyId ?? ''))))
+  }, [open, property, defaultCompanyId, isMaster, session?.companyId, reset])
+
+  const companyOptions = useMemo(() => (options?.companies ?? []).map((c) => ({ value: c.id, label: c.name })), [options])
+  const builderOptions = useMemo(() => (options?.builders ?? []).map((b) => ({ value: b.id, label: b.name })), [options])
+  const developerOptions = useMemo(() => (options?.developers ?? []).map((d) => ({ value: d.id, label: d.name })), [options])
+  const developmentOptions = useMemo(
+    () =>
+      (options?.developments ?? [])
+        .filter((d) => !selectedBuilder || d.builderId === selectedBuilder || d.id === selectedDevelopment)
+        .map((d) => ({ value: d.id, label: `${d.name} — ${d.city}/${d.state}` })),
+    [options, selectedBuilder, selectedDevelopment],
+  )
+
+  const onSubmit = handleSubmit(async (values) => {
+    if (!session) return
+    if (isMaster && !values.companyId) {
+      toast.error('Selecione a imobiliária responsável pelo imóvel.')
+      return
+    }
+    try {
+      const num = (v: string) => parseNumberInput(v) ?? 0
+      const saved = await propertyService.save(
+        {
+          code: values.code.trim().toUpperCase(),
+          title: values.title.trim(),
+          description: values.description.trim(),
+          developmentId: values.developmentId || null,
+          builderId: values.builderId,
+          developerId: values.developerId || null,
+          companyId: values.companyId,
+          state: values.state,
+          city: values.city.trim(),
+          neighborhood: values.neighborhood.trim(),
+          address: values.address.trim(),
+          type: values.type as PropertyType,
+          purpose: values.purpose as PropertyPurpose,
+          price: num(values.price),
+          condoFee: values.condoFee.trim() ? num(values.condoFee) : undefined,
+          area: num(values.area),
+          bedrooms: num(values.bedrooms),
+          suites: num(values.suites),
+          bathrooms: num(values.bathrooms),
+          parking: num(values.parking),
+          status: values.status as PropertyStatus,
+          images: values.images
+            .split(/\n+/)
+            .map((s) => s.trim())
+            .filter(Boolean),
+          features: values.features
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean),
+        },
+        session,
+        property?.id,
+      )
+      toast.success(isEdit ? `Imóvel ${saved.code} atualizado com sucesso.` : `Imóvel ${saved.code} cadastrado com sucesso.`)
+      onSaved?.(saved)
+      onClose()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível salvar o imóvel.')
+    }
+  })
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      size="xl"
+      title={isEdit ? `Editar imóvel ${property?.code}` : 'Cadastrar novo imóvel'}
+      description="Preencha os dados abaixo. Campos com * são obrigatórios."
+      footer={
+        <>
+          <Button variant="outline" onClick={onClose} disabled={isSubmitting}>
+            Cancelar
+          </Button>
+          <Button type="submit" form="property-form" variant="accent" loading={isSubmitting} leftIcon={<Save className="h-4 w-4" />}>
+            {isEdit ? 'Salvar alterações' : 'Cadastrar imóvel'}
+          </Button>
+        </>
+      }
+    >
+      {loadingOptions && !options ? (
+        <div className="flex justify-center py-10">
+          <Spinner />
+        </div>
+      ) : (
+        <form id="property-form" onSubmit={onSubmit} className="space-y-6" noValidate>
+          <section>
+            <h4 className="section-title mb-3">Identificação</h4>
+            <div className="grid gap-4 sm:grid-cols-6">
+              <Input label="Código do imóvel" required className="uppercase" placeholder="Ex.: BC-1010" error={errors.code?.message} {...register('code')} />
+              <Input label="Título" required className="sm:col-span-5" placeholder="Ex.: Apartamento 3 dormitórios na Barra Sul" error={errors.title?.message} {...register('title')} />
+              <Select label="Tipo de imóvel" required className="sm:col-span-2" options={Object.entries(PROPERTY_TYPE_LABELS).map(([value, label]) => ({ value, label }))} error={errors.type?.message} {...register('type')} />
+              <Select label="Finalidade" required className="sm:col-span-2" options={Object.entries(PROPERTY_PURPOSE_LABELS).map(([value, label]) => ({ value, label }))} error={errors.purpose?.message} {...register('purpose')} />
+              <Select label="Disponibilidade" required className="sm:col-span-2" options={Object.entries(PROPERTY_STATUS_LABELS).map(([value, label]) => ({ value, label }))} error={errors.status?.message} {...register('status')} />
+            </div>
+          </section>
+
+          <section>
+            <h4 className="section-title mb-3">Localização</h4>
+            <div className="grid gap-4 sm:grid-cols-6">
+              <Select label="Estado" required className="sm:col-span-1" options={BRAZILIAN_STATES.map((uf) => ({ value: uf, label: uf }))} error={errors.state?.message} {...register('state')} />
+              <Input label="Cidade" required className="sm:col-span-2" placeholder="Ex.: Balneário Camboriú" error={errors.city?.message} {...register('city')} />
+              <Input label="Bairro" required className="sm:col-span-1" placeholder="Ex.: Barra Sul" error={errors.neighborhood?.message} {...register('neighborhood')} />
+              <Input label="Endereço" required className="sm:col-span-2" placeholder="Rua, número e complemento" error={errors.address?.message} {...register('address')} />
+            </div>
+          </section>
+
+          <section>
+            <h4 className="section-title mb-3">Valores e características</h4>
+            <div className="grid gap-4 sm:grid-cols-4">
+              <Input label={watch('purpose') === 'locacao' ? 'Valor do aluguel (R$)' : 'Valor de venda (R$)'} required type="number" min={0} step="any" placeholder="1450000" error={errors.price?.message} {...register('price')} />
+              <Input label="Condomínio (R$/mês)" type="number" min={0} step="any" placeholder="Opcional" error={errors.condoFee?.message} {...register('condoFee')} />
+              <Input label="Área privativa (m²)" required type="number" min={0} step="any" placeholder="92" error={errors.area?.message} {...register('area')} />
+              <Input label="Vagas de garagem" type="number" min={0} error={errors.parking?.message} {...register('parking')} />
+              <Input label="Dormitórios" type="number" min={0} error={errors.bedrooms?.message} {...register('bedrooms')} />
+              <Input label="Suítes" type="number" min={0} error={errors.suites?.message} {...register('suites')} />
+              <Input label="Banheiros" type="number" min={0} error={errors.bathrooms?.message} {...register('bathrooms')} />
+              {isMaster ? (
+                <Select label="Imobiliária responsável" required options={companyOptions} placeholder="Selecione..." error={errors.companyId?.message} {...register('companyId')} />
+              ) : (
+                <Input label="Imobiliária" value={companyOptions.find((c) => c.value === watch('companyId'))?.label ?? 'Sua imobiliária'} disabled readOnly />
+              )}
+            </div>
+          </section>
+
+          <section>
+            <h4 className="section-title mb-3">Construtora, incorporadora e empreendimento</h4>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Select label="Construtora" required options={builderOptions} placeholder="Selecione..." error={errors.builderId?.message} {...register('builderId')} />
+              <Select label="Incorporadora" options={developerOptions} placeholder="Nenhuma" error={errors.developerId?.message} {...register('developerId')} />
+              <Select label="Empreendimento" options={developmentOptions} placeholder="Sem empreendimento vinculado" error={errors.developmentId?.message} {...register('developmentId')} />
+            </div>
+          </section>
+
+          <section>
+            <h4 className="section-title mb-3">Descrição e mídia</h4>
+            <div className="grid gap-4">
+              <Textarea label="Descrição do imóvel" required placeholder="Destaque os principais diferenciais do imóvel, localização e condições." error={errors.description?.message} {...register('description')} />
+              <Textarea label="Fotos (URLs)" placeholder={'https://.../foto1.jpg\nhttps://.../foto2.jpg'} hint="Uma URL por linha. A primeira imagem será a foto principal do card." error={errors.images?.message} {...register('images')} />
+              <Input label="Diferenciais" placeholder="Varanda gourmet, Piscina, Portaria 24h" hint="Separe os itens por vírgula." error={errors.features?.message} {...register('features')} />
+            </div>
+          </section>
+        </form>
+      )}
+    </Modal>
+  )
+}

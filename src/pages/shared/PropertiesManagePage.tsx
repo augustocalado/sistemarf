@@ -1,0 +1,381 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Eye, House, Pencil, Plus, Search, Trash } from 'lucide-react'
+import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
+import { DataTable, Pagination, type Column } from '@/components/ui/DataTable'
+import { EmptyState } from '@/components/ui/Feedback'
+import { ConfirmDialog } from '@/components/ui/Modal'
+import { PageHeader, SmartImage } from '@/components/ui/Misc'
+import { PropertyStatusBadge } from '@/components/ui/StatusBadges'
+import { PropertyFormModal } from '@/components/property/PropertyFormModal'
+import { PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
+import { canManageProperty } from '@/config/permissions'
+import { useAuth } from '@/contexts/AuthContext'
+import { useToast } from '@/contexts/ToastContext'
+import { useDebounce } from '@/hooks/useDebounce'
+import { useQuery } from '@/hooks/useQuery'
+import { propertyService, type PropertyView } from '@/services/properties/propertyService'
+import type { Property, PropertyPurpose, PropertyStatus } from '@/types'
+import { formatCurrency, formatDate } from '@/utils/format'
+
+interface PropertiesManagePageProps {
+  scope: 'master' | 'company'
+}
+
+export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
+  const { session } = useAuth()
+  const { toast } = useToast()
+  const [search, setSearch] = useState('')
+  const debouncedSearch = useDebounce(search, 350)
+  const [status, setStatus] = useState<PropertyStatus | ''>('')
+  const [purpose, setPurpose] = useState<PropertyPurpose | ''>('')
+  const [city, setCity] = useState('')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(8)
+  const [sort, setSort] = useState<{ by: string; dir: 'asc' | 'desc' }>({ by: 'createdAt', dir: 'desc' })
+  const [formOpen, setFormOpen] = useState(false)
+  const [editing, setEditing] = useState<Property | null>(null)
+  const [deleting, setDeleting] = useState<PropertyView | null>(null)
+  const [busy, setBusy] = useState(false)
+
+  const companyId = scope === 'company' ? (session?.companyId ?? undefined) : undefined
+
+  const { data: filterOptions } = useQuery(() => propertyService.getFilterOptions(), [])
+  const { data: result, loading, reload } = useQuery(
+    () =>
+      propertyService.search({
+        companyId,
+        term: debouncedSearch || undefined,
+        status: status || undefined,
+        purpose: purpose || undefined,
+        city: city || undefined,
+        page,
+        pageSize,
+        sortBy: sort.by,
+        sortDir: sort.dir,
+      }),
+    [companyId, debouncedSearch, status, purpose, city, page, pageSize, sort.by, sort.dir],
+  )
+
+  useEffect(() => {
+    setPage(1)
+  }, [debouncedSearch, status, purpose, city])
+
+  const cities = useMemo(() => filterOptions?.cities ?? [], [filterOptions])
+
+  const openCreate = () => {
+    setEditing(null)
+    setFormOpen(true)
+  }
+
+  const openEdit = async (row: PropertyView) => {
+    const fresh = await propertyService.getDetail(row.id).then((d) => d?.property ?? null)
+    if (!fresh) {
+      toast.error('Não foi possível carregar o imóvel para edição.')
+      return
+    }
+    const { builderName: _b, developerName: _d, companyName: _c, developmentName: _dn, ...property } = fresh
+    void _b
+    void _d
+    void _c
+    void _dn
+    setEditing(property)
+    setFormOpen(true)
+  }
+
+  const handleSort = (key: string) => {
+    setSort((prev) => (prev.by === key ? { by: key, dir: prev.dir === 'asc' ? 'desc' : 'asc' } : { by: key, dir: 'asc' }))
+  }
+
+  const changeStatus = async (row: PropertyView, next: PropertyStatus) => {
+    if (!session) return
+    try {
+      await propertyService.updateStatus(row.id, next, session)
+      toast.success(`Disponibilidade de ${row.code} alterada para ${PROPERTY_STATUS_LABELS[next]}.`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível alterar a disponibilidade.')
+    }
+  }
+
+  const confirmDelete = async () => {
+    if (!session || !deleting) return
+    setBusy(true)
+    try {
+      await propertyService.remove(deleting.id, session)
+      toast.success(`Imóvel ${deleting.code} excluído.`)
+      setDeleting(null)
+      reload()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível excluir o imóvel.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const columns: Column<PropertyView>[] = [
+    {
+      key: 'title',
+      header: 'Imóvel',
+      render: (row) => (
+        <div className="flex items-center gap-3">
+          <SmartImage src={row.images[0]} alt={row.title} className="h-12 w-16 shrink-0 rounded-lg object-cover" />
+          <div className="min-w-0">
+            <p className="line-clamp-1 max-w-[260px] font-semibold text-navy-900" title={row.title}>
+              {row.title}
+            </p>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500">
+              <span className="font-bold text-navy-700">{row.code}</span>
+              <span>· {PROPERTY_TYPE_LABELS[row.type]}</span>
+              {scope === 'master' && <span className="truncate">· {row.companyName}</span>}
+            </p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'location',
+      header: 'Localização',
+      hideOnMobile: true,
+      render: (row) => (
+        <span className="text-[13px] text-slate-600">
+          {row.neighborhood}
+          <br />
+          <span className="text-xs text-slate-400">
+            {row.city}/{row.state}
+          </span>
+        </span>
+      ),
+    },
+    {
+      key: 'purpose',
+      header: 'Finalidade',
+      hideOnMobile: true,
+      render: (row) => <Badge tone={row.purpose === 'lancamento' ? 'orange' : row.purpose === 'locacao' ? 'purple' : 'navy'}>{PROPERTY_PURPOSE_LABELS[row.purpose]}</Badge>,
+    },
+    {
+      key: 'price',
+      header: 'Valor',
+      sortable: true,
+      align: 'right',
+      render: (row) => (
+        <div className="text-right">
+          <p className="font-semibold whitespace-nowrap text-navy-900">{formatCurrency(row.price)}</p>
+          <p className="text-xs whitespace-nowrap text-slate-400">
+            {row.area} m² · {row.bedrooms} dorm.
+          </p>
+        </div>
+      ),
+    },
+    {
+      key: 'status',
+      header: 'Disponibilidade',
+      render: (row) =>
+        session && canManageProperty(session, row.companyId) ? (
+          <select
+            value={row.status}
+            onChange={(e) => void changeStatus(row, e.target.value as PropertyStatus)}
+            className="rounded-lg border border-line bg-white px-2 py-1.5 text-xs font-semibold text-navy-800 outline-none focus:border-navy-500"
+            aria-label={`Alterar disponibilidade de ${row.code}`}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {Object.entries(PROPERTY_STATUS_LABELS).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <PropertyStatusBadge status={row.status} />
+        ),
+    },
+    { key: 'createdAt', header: 'Cadastro', hideOnMobile: true, render: (row) => <span className="text-xs whitespace-nowrap text-slate-500">{formatDate(row.createdAt)}</span> },
+    {
+      key: 'actions',
+      header: 'Ações',
+      align: 'right',
+      render: (row) => (
+        <div className="flex items-center justify-end gap-1">
+          <Link
+            to={`/imovel/${row.id}`}
+            title="Ver página do imóvel"
+            aria-label={`Ver página do imóvel ${row.code}`}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-navy-50 hover:text-navy-800"
+          >
+            <Eye className="h-4 w-4" />
+          </Link>
+          <button
+            type="button"
+            onClick={() => void openEdit(row)}
+            title="Editar imóvel"
+            aria-label={`Editar imóvel ${row.code}`}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-navy-50 hover:text-navy-800"
+          >
+            <Pencil className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setDeleting(row)}
+            title="Excluir imóvel"
+            aria-label={`Excluir imóvel ${row.code}`}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-red-50 hover:text-red-600"
+          >
+            <Trash className="h-4 w-4" />
+          </button>
+        </div>
+      ),
+    },
+  ]
+
+  const hasFilters = Boolean(debouncedSearch || status || purpose || city)
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={scope === 'master' ? 'Catálogo' : 'Gestão'}
+        title={scope === 'master' ? 'Imóveis' : 'Meus imóveis'}
+        subtitle={
+          scope === 'master'
+            ? 'Carteira completa de imóveis das imobiliárias. Cadastre, edite, altere a disponibilidade e acompanhe cada anúncio.'
+            : 'Gerencie a carteira de imóveis da sua imobiliária. Cadastre novos imóveis, atualize valores e disponibilidade.'
+        }
+        actions={
+          <Button variant="accent" leftIcon={<Plus className="h-4 w-4" />} onClick={openCreate}>
+            Novo imóvel
+          </Button>
+        }
+      />
+
+      <div className="card mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-12">
+        <div className="relative sm:col-span-2 lg:col-span-4">
+          <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Buscar por código, título, bairro..."
+            className="field-input pl-10"
+            aria-label="Buscar imóveis"
+          />
+        </div>
+        <select value={status} onChange={(e) => setStatus(e.target.value as PropertyStatus | '')} className="field-input lg:col-span-2" aria-label="Filtrar por disponibilidade">
+          <option value="">Disponibilidade</option>
+          {Object.entries(PROPERTY_STATUS_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <select value={purpose} onChange={(e) => setPurpose(e.target.value as PropertyPurpose | '')} className="field-input lg:col-span-2" aria-label="Filtrar por finalidade">
+          <option value="">Finalidade</option>
+          {Object.entries(PROPERTY_PURPOSE_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <select value={city} onChange={(e) => setCity(e.target.value)} className="field-input lg:col-span-2" aria-label="Filtrar por cidade">
+          <option value="">Todas as cidades</option>
+          {cities.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+        {hasFilters && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="lg:col-span-2"
+            onClick={() => {
+              setSearch('')
+              setStatus('')
+              setPurpose('')
+              setCity('')
+            }}
+          >
+            Limpar filtros
+          </Button>
+        )}
+      </div>
+
+      <DataTable
+        columns={columns}
+        data={result?.data ?? []}
+        rowKey={(row) => row.id}
+        loading={loading}
+        sort={sort}
+        onSortChange={handleSort}
+        empty={
+          hasFilters ? (
+            <EmptyState
+              icon={<Search className="h-7 w-7" />}
+              title="Nenhum imóvel encontrado"
+              description="Nenhum imóvel corresponde aos filtros aplicados. Tente ajustar os critérios de busca."
+              action={
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSearch('')
+                    setStatus('')
+                    setPurpose('')
+                    setCity('')
+                  }}
+                >
+                  Limpar filtros
+                </Button>
+              }
+            />
+          ) : (
+            <EmptyState
+              icon={<House className="h-7 w-7" />}
+              title="Nenhum imóvel cadastrado"
+              description="Cadastre o primeiro imóvel da carteira ou importe uma planilha com vários imóveis de uma só vez."
+              action={
+                <Button variant="accent" leftIcon={<Plus className="h-4 w-4" />} onClick={openCreate}>
+                  Cadastrar imóvel
+                </Button>
+              }
+            />
+          )
+        }
+        footer={
+          result && result.total > 0 ? (
+            <Pagination
+              page={page}
+              totalPages={Math.max(1, result.totalPages)}
+              total={result.total}
+              pageSize={pageSize}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size)
+                setPage(1)
+              }}
+              itemLabel="imóveis"
+            />
+          ) : undefined
+        }
+      />
+
+      <PropertyFormModal
+        open={formOpen}
+        onClose={() => {
+          setFormOpen(false)
+          setEditing(null)
+        }}
+        property={editing}
+        defaultCompanyId={scope === 'company' ? (session?.companyId ?? undefined) : undefined}
+        onSaved={() => reload()}
+      />
+
+      <ConfirmDialog
+        open={Boolean(deleting)}
+        onClose={() => setDeleting(null)}
+        onConfirm={confirmDelete}
+        loading={busy}
+        title="Excluir imóvel"
+        message={`Tem certeza que deseja excluir o imóvel ${deleting?.code ?? ''} — ${deleting?.title ?? ''}? O anúncio deixará de aparecer nas buscas e nos favoritos dos corretores.`}
+        confirmLabel="Excluir imóvel"
+      />
+    </div>
+  )
+}

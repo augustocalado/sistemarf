@@ -1,0 +1,275 @@
+import { Link, useNavigate } from 'react-router-dom'
+import {
+  ArrowRight,
+  BuildingComplex,
+  Clock,
+  House,
+  Layers,
+  Sparkles,
+  TrendingUp,
+  UserPlus,
+  UserRound,
+  Wallet,
+  TriangleExclamationPoint,
+} from 'lucide-react'
+import { GrowthLineChart, PlanPieChart, RevenueBarChart, HorizontalBarChart } from '@/components/charts/Charts'
+import { Badge } from '@/components/ui/Badge'
+import { Button } from '@/components/ui/Button'
+import { ErrorState, Skeleton } from '@/components/ui/Feedback'
+import { PageHeader, SmartImage, StatCard } from '@/components/ui/Misc'
+import { PropertyStatusBadge } from '@/components/ui/StatusBadges'
+import { PROPERTY_TYPE_LABELS } from '@/config/app'
+import { useAuth } from '@/contexts/AuthContext'
+import { useQuery } from '@/hooks/useQuery'
+import { repositories } from '@/repositories'
+import { reportService } from '@/services/reports/reportService'
+import { formatCurrency, formatRelative } from '@/utils/format'
+
+export function MasterDashboard() {
+  const { session } = useAuth()
+  const navigate = useNavigate()
+
+  const { data: metrics, loading, error, reload } = useQuery(() => reportService.getMasterMetrics(), [])
+  const { data: recentLogs } = useQuery(() => repositories.auditLogs.list({ pageSize: 6, sortBy: 'createdAt', sortDir: 'desc' }), [])
+
+  if (error) return <ErrorState message={error} onRetry={reload} />
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow="Administração master"
+        title={`Olá, ${session?.name.split(' ')[0] ?? 'administrador'} 👋`}
+        subtitle="Acompanhe os principais indicadores da plataforma em tempo real. Todos os números são simulados a partir dos dados de demonstração."
+        actions={
+          <>
+            <Button variant="outline" leftIcon={<TrendingUp className="h-4 w-4" />} onClick={() => navigate('/master/relatorios')}>
+              Ver relatórios
+            </Button>
+            <Button variant="accent" leftIcon={<Sparkles className="h-4 w-4" />} onClick={() => navigate('/master/planos')}>
+              Gerenciar planos
+            </Button>
+          </>
+        }
+      />
+
+      {/* Indicadores principais */}
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores principais">
+        <StatCard
+          label="Corretores cadastrados"
+          value={metrics ? metrics.totalBrokers : '—'}
+          icon={<UserRound className="h-5 w-5" />}
+          hint={metrics ? `+${metrics.newUsersLast30Days} novos usuários em 30 dias` : undefined}
+          trend={{ value: '8,4%', positive: true }}
+          tone="navy"
+          loading={loading && !metrics}
+          onClick={() => navigate('/master/corretores')}
+        />
+        <StatCard
+          label="Imobiliárias"
+          value={metrics ? metrics.totalCompanies : '—'}
+          icon={<BuildingComplex className="h-5 w-5" />}
+          hint="Empresas ativas na plataforma"
+          trend={{ value: '1 nova no mês', positive: true }}
+          tone="orange"
+          loading={loading && !metrics}
+          onClick={() => navigate('/master/imobiliarias')}
+        />
+        <StatCard
+          label="Imóveis cadastrados"
+          value={metrics ? metrics.totalProperties : '—'}
+          icon={<House className="h-5 w-5" />}
+          hint={metrics ? `${metrics.totalDevelopments} empreendimentos vinculados` : undefined}
+          tone="blue"
+          loading={loading && !metrics}
+          onClick={() => navigate('/master/imoveis')}
+        />
+        <StatCard
+          label="Receita mensal recorrente"
+          value={metrics ? formatCurrency(metrics.monthlyRevenue) : '—'}
+          icon={<Wallet className="h-5 w-5" />}
+          hint="Assinaturas ativas (anuais rateadas)"
+          trend={{ value: '11,2%', positive: true }}
+          tone="green"
+          loading={loading && !metrics}
+          onClick={() => navigate('/master/assinaturas')}
+        />
+      </section>
+
+      <section className="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Indicadores secundários">
+        <StatCard
+          label="Assinaturas ativas"
+          value={metrics ? metrics.activeSubscriptions : '—'}
+          icon={<Sparkles className="h-5 w-5" />}
+          hint="Planos pagos e gratuitos em dia"
+          tone="navy"
+          loading={loading && !metrics}
+          onClick={() => navigate('/master/assinaturas')}
+        />
+        <StatCard
+          label="Assinaturas vencidas"
+          value={metrics ? metrics.overdueSubscriptions : '—'}
+          icon={<TriangleExclamationPoint className="h-5 w-5" />}
+          hint="Requerem cobrança ou regularização"
+          tone="red"
+          loading={loading && !metrics}
+          onClick={() => navigate('/master/assinaturas')}
+        />
+        <StatCard
+          label="Novos usuários (30 dias)"
+          value={metrics ? metrics.newUsersLast30Days : '—'}
+          icon={<UserPlus className="h-5 w-5" />}
+          hint="Corretores e imobiliárias"
+          tone="purple"
+          loading={loading && !metrics}
+          onClick={() => navigate('/master/usuarios')}
+        />
+        <StatCard
+          label="Empreendimentos"
+          value={metrics ? metrics.totalDevelopments : '—'}
+          icon={<Layers className="h-5 w-5" />}
+          hint="Lançamentos, obras e prontos"
+          tone="orange"
+          loading={loading && !metrics}
+          onClick={() => navigate('/master/empreendimentos')}
+        />
+      </section>
+
+      {/* Gráficos */}
+      <section className="mt-6 grid gap-5 xl:grid-cols-3">
+        <div className="card p-5 xl:col-span-2">
+          <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="section-title">Receita x meta mensal</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Pagamentos confirmados nos últimos 6 meses (valores simulados).</p>
+            </div>
+            <Badge tone="navy">Últimos 6 meses</Badge>
+          </div>
+          {metrics ? <RevenueBarChart data={metrics.revenueByMonth} /> : <Skeleton className="h-[280px] w-full" />}
+        </div>
+
+        <div className="card p-5">
+          <div className="mb-2">
+            <h2 className="section-title">Assinaturas por plano</h2>
+            <p className="mt-0.5 text-xs text-slate-500">Distribuição dos planos em vigor.</p>
+          </div>
+          {metrics ? (
+            metrics.planDistribution.length > 0 ? (
+              <PlanPieChart data={metrics.planDistribution} />
+            ) : (
+              <p className="py-16 text-center text-sm text-slate-500">Nenhuma assinatura ativa.</p>
+            )
+          ) : (
+            <Skeleton className="h-[300px] w-full" />
+          )}
+        </div>
+      </section>
+
+      <section className="mt-5 grid gap-5 xl:grid-cols-3">
+        <div className="card p-5 xl:col-span-2">
+          <div className="mb-4">
+            <h2 className="section-title">Crescimento da rede</h2>
+            <p className="mt-0.5 text-xs text-slate-500">Evolução de corretores e imobiliárias cadastrados.</p>
+          </div>
+          {metrics ? <GrowthLineChart data={metrics.brokerageGrowth} /> : <Skeleton className="h-[280px] w-full" />}
+        </div>
+        <div className="card p-5">
+          <div className="mb-3">
+            <h2 className="section-title">Imóveis por estado</h2>
+            <p className="mt-0.5 text-xs text-slate-500">Concentração geográfica da carteira.</p>
+          </div>
+          {metrics ? (
+            <HorizontalBarChart
+              data={metrics.propertiesByState.map((item) => ({ name: item.state, value: item.total }))}
+              color="#f97316"
+              height={200}
+            />
+          ) : (
+            <Skeleton className="h-[240px] w-full" />
+          )}
+        </div>
+      </section>
+
+      {/* Tabelas inferiores */}
+      <section className="mt-5 grid gap-5 xl:grid-cols-5">
+        <div className="card overflow-hidden xl:col-span-3">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+            <div>
+              <h2 className="section-title">Imóveis recentes</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Últimos imóveis cadastrados na plataforma.</p>
+            </div>
+            <Link to="/master/imoveis" className="inline-flex items-center gap-1 text-xs font-bold text-navy-700 hover:text-accent-600">
+              Ver todos <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          {!metrics ? (
+            <div className="space-y-3 p-5">
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-14 w-full" />
+              ))}
+            </div>
+          ) : metrics.recentProperties.length === 0 ? (
+            <p className="px-5 py-10 text-center text-sm text-slate-500">Nenhum imóvel cadastrado ainda.</p>
+          ) : (
+            <ul className="divide-y divide-line/70">
+              {metrics.recentProperties.slice(0, 5).map((p) => (
+                <li key={p.id}>
+                  <Link to={`/imovel/${p.id}`} className="flex items-center gap-3.5 px-5 py-3 transition hover:bg-navy-50/40">
+                    <SmartImage src={p.images[0]} alt={p.title} className="h-13 w-18 shrink-0 rounded-lg object-cover" />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-navy-900">{p.title}</p>
+                      <p className="mt-0.5 truncate text-xs text-slate-500">
+                        {p.code} · {PROPERTY_TYPE_LABELS[p.type]} · {p.neighborhood}, {p.city}/{p.state}
+                      </p>
+                    </div>
+                    <div className="hidden text-right sm:block">
+                      <p className="text-sm font-bold text-navy-900">{formatCurrency(p.price)}</p>
+                      <p className="mt-0.5 text-[11px] text-slate-400">{formatRelative(p.createdAt)}</p>
+                    </div>
+                    <PropertyStatusBadge status={p.status} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="card overflow-hidden xl:col-span-2">
+          <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+            <div>
+              <h2 className="section-title">Atividades recentes</h2>
+              <p className="mt-0.5 text-xs text-slate-500">Últimos registros de auditoria.</p>
+            </div>
+            <Link to="/master/logs" className="inline-flex items-center gap-1 text-xs font-bold text-navy-700 hover:text-accent-600">
+              Ver logs <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+          {!recentLogs ? (
+            <div className="space-y-3 p-5">
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-12 w-full" />
+              ))}
+            </div>
+          ) : recentLogs.data.length === 0 ? (
+            <p className="px-5 py-10 text-center text-sm text-slate-500">Nenhuma atividade registrada.</p>
+          ) : (
+            <ul className="divide-y divide-line/70">
+              {recentLogs.data.map((log) => (
+                <li key={log.id} className="flex items-start gap-3 px-5 py-3.5">
+                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-navy-50 text-navy-700">
+                    <Clock className="h-4 w-4" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13px] leading-snug text-navy-800">{log.description}</p>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      {log.userName} · {formatRelative(log.createdAt)}
+                    </p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
+    </div>
+  )
+}

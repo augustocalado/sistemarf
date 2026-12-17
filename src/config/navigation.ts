@@ -1,0 +1,120 @@
+import {
+  Building,
+  BuildingComplex,
+  ChartColumn,
+  Clock,
+  CreditCard,
+  FileSpreadsheet,
+  Heart,
+  House,
+  Layers,
+  LayoutDashboard,
+  Receipt,
+  ScrollText,
+  Search,
+  Settings,
+  User,
+  UserCheck,
+  Users,
+  Wallet,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import type { Role } from '@/types'
+import type { Permission } from './permissions'
+
+export interface NavItem {
+  to: string
+  label: string
+  icon: LucideIcon
+  permission: Permission
+  end?: boolean
+  /** Itens marcados aparecem também na pesquisa rápida */
+  keywords?: string
+}
+
+export interface NavSection {
+  title: string
+  items: NavItem[]
+}
+
+export const NAVIGATION: Record<Role, NavSection[]> = {
+  master: [
+    {
+      title: 'Visão geral',
+      items: [{ to: '/master/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'master.dashboard', end: true, keywords: 'indicadores receita mrr gráficos' }],
+    },
+    {
+      title: 'Plataforma',
+      items: [
+        { to: '/master/corretores', label: 'Corretores', icon: UserCheck, permission: 'master.users', keywords: 'corretores creci autonomos' },
+        { to: '/master/imobiliarias', label: 'Imobiliárias', icon: BuildingComplex, permission: 'master.companies', keywords: 'empresas imobiliarias' },
+        { to: '/master/usuarios', label: 'Usuários', icon: Users, permission: 'master.users', keywords: 'contas acessos perfis' },
+      ],
+    },
+    {
+      title: 'Catálogo',
+      items: [
+        { to: '/master/imoveis', label: 'Imóveis', icon: House, permission: 'master.properties', keywords: 'imoveis carteira cadastro' },
+        { to: '/master/empreendimentos', label: 'Empreendimentos', icon: Layers, permission: 'master.developments', keywords: 'lancamentos predios' },
+        { to: '/master/construtoras', label: 'Construtoras', icon: Building, permission: 'master.builders', keywords: 'incorporadoras construtoras' },
+        { to: '/master/importacoes', label: 'Importações', icon: FileSpreadsheet, permission: 'master.imports', keywords: 'planilhas xlsx csv xml' },
+      ],
+    },
+    {
+      title: 'Financeiro',
+      items: [
+        { to: '/master/planos', label: 'Planos', icon: CreditCard, permission: 'master.plans', keywords: 'planos preços mensalidades' },
+        { to: '/master/assinaturas', label: 'Assinaturas', icon: Wallet, permission: 'master.subscriptions', keywords: 'assinaturas mensalidades' },
+        { to: '/master/pagamentos', label: 'Pagamentos', icon: Receipt, permission: 'master.payments', keywords: 'pagamentos faturas cobrancas' },
+      ],
+    },
+    {
+      title: 'Gestão',
+      items: [
+        { to: '/master/relatorios', label: 'Relatórios', icon: ChartColumn, permission: 'master.reports', keywords: 'relatorios indicadores' },
+        { to: '/master/logs', label: 'Logs de atividades', icon: ScrollText, permission: 'master.audit', keywords: 'auditoria logs historico' },
+        { to: '/master/configuracoes', label: 'Configurações', icon: Settings, permission: 'master.settings', keywords: 'configuracoes preferencias' },
+      ],
+    },
+  ],
+  broker: [
+    {
+      title: 'Principal',
+      items: [
+        { to: '/corretor/dashboard', label: 'Meu painel', icon: LayoutDashboard, permission: 'broker.dashboard', end: true, keywords: 'dashboard inicio' },
+        { to: '/corretor/busca', label: 'Buscar imóveis', icon: Search, permission: 'broker.search', keywords: 'pesquisa filtros imoveis' },
+      ],
+    },
+    {
+      title: 'Minha conta',
+      items: [
+        { to: '/corretor/favoritos', label: 'Favoritos', icon: Heart, permission: 'broker.favorites', keywords: 'favoritos salvos' },
+        { to: '/corretor/historico', label: 'Histórico de buscas', icon: Clock, permission: 'broker.history', keywords: 'historico pesquisas' },
+        { to: '/corretor/perfil', label: 'Perfil profissional', icon: User, permission: 'broker.profile', keywords: 'perfil dados creci' },
+        { to: '/corretor/assinatura', label: 'Minha assinatura', icon: Wallet, permission: 'broker.subscription', keywords: 'assinatura plano pagamentos' },
+      ],
+    },
+  ],
+  company: [
+    {
+      title: 'Principal',
+      items: [{ to: '/imobiliaria/dashboard', label: 'Dashboard', icon: LayoutDashboard, permission: 'company.dashboard', end: true, keywords: 'indicadores equipe carteira' }],
+    },
+    {
+      title: 'Gestão',
+      items: [
+        { to: '/imobiliaria/equipe', label: 'Equipe', icon: Users, permission: 'company.team', keywords: 'corretores equipe membros' },
+        { to: '/imobiliaria/imoveis', label: 'Meus imóveis', icon: House, permission: 'company.properties', keywords: 'imoveis carteira cadastro' },
+        { to: '/imobiliaria/importacao', label: 'Importar planilha', icon: FileSpreadsheet, permission: 'company.imports', keywords: 'importacao xlsx csv xml' },
+        { to: '/imobiliaria/relatorios', label: 'Relatórios', icon: ChartColumn, permission: 'company.reports', keywords: 'relatorios utilizacao' },
+      ],
+    },
+    {
+      title: 'Conta',
+      items: [
+        { to: '/imobiliaria/perfil', label: 'Perfil empresarial', icon: BuildingComplex, permission: 'company.profile', keywords: 'perfil empresa cnpj' },
+        { to: '/imobiliaria/assinatura', label: 'Assinatura', icon: Wallet, permission: 'company.subscription', keywords: 'assinatura plano pagamentos' },
+      ],
+    },
+  ],
+}

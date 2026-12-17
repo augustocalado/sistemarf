@@ -1,0 +1,170 @@
+import { env } from '@/config/env'
+import type {
+  AppNotification,
+  AuditLog,
+  Builder,
+  Company,
+  CompanyMember,
+  Development,
+  Developer,
+  Favorite,
+  Payment,
+  Plan,
+  PriceHistory,
+  Property,
+  PropertyImport,
+  SearchHistory,
+  Subscription,
+  User,
+} from '@/types'
+import {
+  seedAuditLogs,
+  seedBuilders,
+  seedCompanies,
+  seedCompanyMembers,
+  seedDevelopers,
+  seedDevelopments,
+  seedFavorites,
+  seedImports,
+  seedNotifications,
+  seedPayments,
+  seedPlans,
+  seedPriceHistory,
+  seedProperties,
+  seedSearchHistory,
+  seedSubscriptions,
+  seedUsers,
+} from './seed'
+
+/**
+ * "Banco de dados" local do modo demonstração.
+ * Persistido em localStorage e substituído, na etapa 2, pelos repositórios Supabase.
+ */
+export interface Database {
+  users: User[]
+  companies: Company[]
+  companyMembers: CompanyMember[]
+  builders: Builder[]
+  developers: Developer[]
+  developments: Development[]
+  properties: Property[]
+  plans: Plan[]
+  subscriptions: Subscription[]
+  payments: Payment[]
+  favorites: Favorite[]
+  searchHistory: SearchHistory[]
+  imports: PropertyImport[]
+  auditLogs: AuditLog[]
+  priceHistory: PriceHistory[]
+  notifications: AppNotification[]
+}
+
+const STORAGE_KEY = `${env.storagePrefix}:db:v1`
+const SCHEMA_VERSION = 1
+
+function createSeedDatabase(): Database {
+  return {
+    users: structuredClone(seedUsers),
+    companies: structuredClone(seedCompanies),
+    companyMembers: structuredClone(seedCompanyMembers),
+    builders: structuredClone(seedBuilders),
+    developers: structuredClone(seedDevelopers),
+    developments: structuredClone(seedDevelopments),
+    properties: structuredClone(seedProperties),
+    plans: structuredClone(seedPlans),
+    subscriptions: structuredClone(seedSubscriptions),
+    payments: structuredClone(seedPayments),
+    favorites: structuredClone(seedFavorites),
+    searchHistory: structuredClone(seedSearchHistory),
+    imports: structuredClone(seedImports),
+    auditLogs: structuredClone(seedAuditLogs),
+    priceHistory: structuredClone(seedPriceHistory),
+    notifications: structuredClone(seedNotifications),
+  }
+}
+
+interface StoredShape {
+  version: number
+  db: Database
+}
+
+let cache: Database | null = null
+const listeners = new Set<() => void>()
+
+function hasStorage(): boolean {
+  try {
+    return typeof window !== 'undefined' && Boolean(window.localStorage)
+  } catch {
+    return false
+  }
+}
+
+function loadFromStorage(): Database | null {
+  if (!hasStorage()) return null
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as StoredShape
+    if (parsed.version !== SCHEMA_VERSION || !parsed.db) return null
+    return parsed.db
+  } catch {
+    return null
+  }
+}
+
+function persist(db: Database): void {
+  if (!hasStorage()) return
+  try {
+    const payload: StoredShape = { version: SCHEMA_VERSION, db }
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload))
+  } catch {
+    // Armazenamento indisponível (modo privado, cota etc.) — mantém apenas em memória.
+  }
+}
+
+function emit(): void {
+  listeners.forEach((listener) => listener())
+}
+
+export function getDb(): Database {
+  if (!cache) {
+    cache = loadFromStorage() ?? createSeedDatabase()
+  }
+  return cache
+}
+
+/** Executa uma alteração e persiste. Dispara atualização para os hooks inscritos. */
+export function mutateDb<T>(mutator: (db: Database) => T): T {
+  const db = getDb()
+  const result = mutator(db)
+  persist(db)
+  emit()
+  return result
+}
+
+export function resetDb(): Database {
+  cache = createSeedDatabase()
+  persist(cache)
+  emit()
+  return cache
+}
+
+export function subscribeDb(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => listeners.delete(listener)
+}
+
+/** Simula latência de rede para que estados de carregamento sejam visíveis. */
+export function delay(ms = 180): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+if (hasStorage()) {
+  // Mantém abas sincronizadas
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORAGE_KEY) {
+      cache = loadFromStorage() ?? createSeedDatabase()
+      emit()
+    }
+  })
+}

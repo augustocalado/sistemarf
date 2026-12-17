@@ -1,0 +1,422 @@
+/**
+ * Tipagem centralizada do Sistema FR.
+ * Espelha o futuro schema do Supabase (snake_case nas tabelas, camelCase na aplicação).
+ */
+
+export type Role = 'master' | 'broker' | 'company'
+
+export type EntityStatus = 'active' | 'pending' | 'suspended'
+
+export interface PaginatedResult<T> {
+  data: T[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+/* ------------------------------------------------------------------ */
+/* Usuários e empresas                                                 */
+/* ------------------------------------------------------------------ */
+
+export interface User {
+  id: string
+  name: string
+  email: string
+  phone: string
+  role: Role
+  /** Registro profissional (CRECI) — usado por corretores */
+  creci?: string
+  /** Especialidade declarada pelo corretor */
+  specialty?: string
+  bio?: string
+  /** Vínculo com uma imobiliária (company_members) */
+  companyId?: string | null
+  city: string
+  state: string
+  status: EntityStatus
+  planId?: string | null
+  createdAt: string
+  lastAccessAt?: string
+  /** Apenas no modo demonstração — nunca será armazenado assim em produção */
+  password?: string
+}
+
+export interface Company {
+  id: string
+  name: string
+  cnpj: string
+  email: string
+  phone: string
+  city: string
+  state: string
+  address: string
+  description?: string
+  status: EntityStatus
+  planId: string | null
+  createdAt: string
+}
+
+export interface CompanyMember {
+  id: string
+  companyId: string
+  userId: string
+  role: 'admin' | 'broker'
+  joinedAt: string
+}
+
+export interface Builder {
+  id: string
+  name: string
+  cnpj: string
+  email: string
+  phone: string
+  city: string
+  state: string
+  website?: string
+  description?: string
+  status: EntityStatus
+  createdAt: string
+}
+
+export type Developer = Builder
+
+/* ------------------------------------------------------------------ */
+/* Imóveis e empreendimentos                                           */
+/* ------------------------------------------------------------------ */
+
+export type PropertyType =
+  | 'apartamento'
+  | 'casa'
+  | 'cobertura'
+  | 'studio'
+  | 'sobrado'
+  | 'terreno'
+  | 'sala_comercial'
+  | 'galpao'
+
+export type PropertyPurpose = 'venda' | 'lancamento' | 'locacao'
+
+export type PropertyStatus = 'disponivel' | 'reservado' | 'vendido' | 'lancamento'
+
+export interface Property {
+  id: string
+  code: string
+  title: string
+  description: string
+  developmentId: string | null
+  builderId: string
+  developerId: string | null
+  companyId: string
+  state: string
+  city: string
+  neighborhood: string
+  address: string
+  type: PropertyType
+  purpose: PropertyPurpose
+  price: number
+  /** Valor de condomínio mensal (quando aplicável) */
+  condoFee?: number
+  area: number
+  bedrooms: number
+  suites: number
+  bathrooms: number
+  parking: number
+  status: PropertyStatus
+  images: string[]
+  features: string[]
+  createdAt: string
+  updatedAt: string
+}
+
+export interface Typology {
+  id: string
+  name: string
+  area: number
+  bedrooms: number
+  suites: number
+  parking: number
+  price: number
+}
+
+export type DevelopmentStatus = 'lancamento' | 'em_obras' | 'pronto' | 'entregue'
+
+export interface Development {
+  id: string
+  name: string
+  builderId: string
+  developerId: string | null
+  address: string
+  city: string
+  state: string
+  neighborhood: string
+  description: string
+  images: string[]
+  floorPlans: string[]
+  typologies: Typology[]
+  status: DevelopmentStatus
+  deliveryDate?: string
+  createdAt: string
+}
+
+/* ------------------------------------------------------------------ */
+/* Planos, assinaturas e pagamentos                                    */
+/* ------------------------------------------------------------------ */
+
+export interface Plan {
+  id: string
+  name: string
+  description: string
+  priceMonthly: number
+  priceYearly: number
+  users: number
+  propertyLimit: number
+  features: string[]
+  trialDays: number
+  status: 'active' | 'inactive'
+  highlighted?: boolean
+  order: number
+}
+
+export type SubscriptionStatus = 'active' | 'trial' | 'past_due' | 'canceled'
+export type BillingCycle = 'monthly' | 'yearly'
+
+export interface Subscription {
+  id: string
+  planId: string
+  holderType: 'user' | 'company'
+  holderId: string
+  status: SubscriptionStatus
+  cycle: BillingCycle
+  startedAt: string
+  renewsAt: string
+  amount: number
+  createdAt: string
+}
+
+export type PaymentStatus = 'paid' | 'pending' | 'failed' | 'refunded'
+export type PaymentMethod = 'pix' | 'credit_card' | 'boleto'
+
+export interface Payment {
+  id: string
+  subscriptionId: string
+  holderId: string
+  holderName: string
+  description: string
+  amount: number
+  status: PaymentStatus
+  method: PaymentMethod
+  dueDate: string
+  paidAt?: string
+  invoiceNumber: string
+}
+
+/* ------------------------------------------------------------------ */
+/* Interações do corretor                                              */
+/* ------------------------------------------------------------------ */
+
+export interface Favorite {
+  id: string
+  userId: string
+  propertyId: string
+  createdAt: string
+}
+
+export interface SearchFilters {
+  term?: string
+  state?: string
+  city?: string
+  neighborhood?: string
+  type?: PropertyType | ''
+  purpose?: PropertyPurpose | ''
+  priceMin?: number
+  priceMax?: number
+  bedrooms?: number
+  suites?: number
+  parking?: number
+  areaMin?: number
+  areaMax?: number
+  builderId?: string
+  developerId?: string
+  developmentId?: string
+  status?: PropertyStatus | ''
+}
+
+export interface SearchHistory {
+  id: string
+  userId: string
+  label: string
+  filters: SearchFilters
+  resultsCount: number
+  createdAt: string
+}
+
+/* ------------------------------------------------------------------ */
+/* Importação, auditoria e histórico                                   */
+/* ------------------------------------------------------------------ */
+
+export type ImportFileType = 'xlsx' | 'csv' | 'xml'
+export type ImportStatus = 'completed' | 'processing' | 'failed'
+
+export interface PropertyImport {
+  id: string
+  fileName: string
+  fileType: ImportFileType
+  rows: number
+  validRows: number
+  duplicateRows: number
+  invalidRows: number
+  importedRows: number
+  status: ImportStatus
+  userId: string
+  userName: string
+  companyId: string | null
+  mapping: Record<string, string>
+  createdAt: string
+}
+
+export interface AuditLog {
+  id: string
+  userId: string
+  userName: string
+  action: string
+  entity: string
+  entityId?: string
+  description: string
+  createdAt: string
+  ip: string
+}
+
+export interface PriceHistory {
+  id: string
+  propertyId: string
+  oldPrice: number
+  newPrice: number
+  changedAt: string
+  userId: string
+  userName: string
+}
+
+export interface AppNotification {
+  id: string
+  /** null = visível para todos os perfis */
+  role: Role | null
+  title: string
+  message: string
+  type: 'info' | 'success' | 'warning'
+  createdAt: string
+  href?: string
+  readBy: string[]
+}
+
+/* ------------------------------------------------------------------ */
+/* Importação — linhas e mapeamento                                    */
+/* ------------------------------------------------------------------ */
+
+export interface ImportColumn {
+  key: string
+  label: string
+  required?: boolean
+}
+
+export interface ImportRow {
+  rowNumber: number
+  data: Record<string, string>
+}
+
+export interface ImportValidationRow {
+  rowNumber: number
+  data: Record<string, string>
+  status: 'valid' | 'duplicate' | 'invalid'
+  errors: string[]
+}
+
+/* ------------------------------------------------------------------ */
+/* Autenticação e sessão                                               */
+/* ------------------------------------------------------------------ */
+
+export interface Session {
+  userId: string
+  name: string
+  email: string
+  role: Role
+  companyId?: string | null
+  loggedAt: string
+  provider: 'demo'
+}
+
+export interface AuthCredentials {
+  email: string
+  password: string
+}
+
+export interface SignUpPayload {
+  name: string
+  email: string
+  phone: string
+  password: string
+  role: Extract<Role, 'broker' | 'company'>
+  city: string
+  state: string
+  companyName?: string
+  cnpj?: string
+  planId?: string
+}
+
+/* ------------------------------------------------------------------ */
+/* Dashboards                                                          */
+/* ------------------------------------------------------------------ */
+
+export interface MasterMetrics {
+  totalBrokers: number
+  totalCompanies: number
+  totalProperties: number
+  totalDevelopments: number
+  activeSubscriptions: number
+  overdueSubscriptions: number
+  monthlyRevenue: number
+  newUsersLast30Days: number
+  recentProperties: Property[]
+  revenueByMonth: { month: string; receita: number; meta: number }[]
+  brokerageGrowth: { month: string; corretores: number; imobiliarias: number }[]
+  propertiesByState: { state: string; total: number }[]
+  planDistribution: { name: string; value: number; color: string }[]
+}
+
+export interface BrokerMetrics {
+  availableProperties: number
+  favoritesCount: number
+  searchesCount: number
+  featuredDevelopments: Development[]
+  recentProperties: Property[]
+  recentSearches: SearchHistory[]
+}
+
+export interface CompanyMetrics {
+  teamCount: number
+  activeProperties: number
+  reservedProperties: number
+  soldProperties: number
+  totalPortfolioValue: number
+  propertiesByCity: { city: string; total: number }[]
+  teamPerformance: { name: string; favorites: number; searches: number }[]
+  importsCount: number
+}
+
+/* ------------------------------------------------------------------ */
+/* Relatórios                                                          */
+/* ------------------------------------------------------------------ */
+
+export type ReportPeriod = '30d' | '90d' | '12m'
+
+export interface ReportSummary {
+  period: ReportPeriod
+  newUsers: number
+  newProperties: number
+  newSubscriptions: number
+  revenue: number
+  conversionRate: number
+  revenueSeries: { label: string; receita: number; novasAssinaturas: number }[]
+  usersByRole: { name: string; value: number; color: string }[]
+  topCities: { city: string; properties: number; avgPrice: number }[]
+}
