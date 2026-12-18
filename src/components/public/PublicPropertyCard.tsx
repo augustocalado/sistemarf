@@ -6,6 +6,7 @@ import { PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS }
 import type { PropertyView } from '@/services/properties/propertyService'
 import { formatArea, formatCurrency } from '@/utils/format'
 import { buildPropertyShareText, openWhatsApp } from '@/utils/share'
+import { buildPublicPropertyPath } from '@/utils/slug'
 
 const STATUS_TONES: Record<string, BadgeTone> = {
   disponivel: 'green',
@@ -21,9 +22,10 @@ const PURPOSE_TONES: Record<string, BadgeTone> = {
 }
 
 export function PublicPropertyCard({ property }: { property: PropertyView }) {
+  const detailPath = buildPublicPropertyPath(property)
   return (
     <article className="card group flex flex-col overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-pop">
-      <Link to={`/anuncio/${property.id}`} className="relative block aspect-[16/10] overflow-hidden bg-navy-100">
+      <Link to={detailPath} className="relative block aspect-[16/10] overflow-hidden bg-navy-100">
         <SmartImage
           src={property.images[0]}
           alt={property.title}
@@ -48,7 +50,7 @@ export function PublicPropertyCard({ property }: { property: PropertyView }) {
       </Link>
 
       <div className="flex flex-1 flex-col p-5">
-        <Link to={`/anuncio/${property.id}`} className="hover:text-accent-600">
+        <Link to={detailPath} className="hover:text-accent-600">
           <h3 className="line-clamp-2 text-base leading-snug font-bold text-navy-900" title={property.title}>
             {property.title}
           </h3>
@@ -104,7 +106,7 @@ export function PublicPropertyCard({ property }: { property: PropertyView }) {
 
         <div className="mt-4 flex items-center gap-2">
           <Link
-            to={`/anuncio/${property.id}`}
+            to={detailPath}
             className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-navy-900 px-4 text-sm font-semibold text-white transition hover:bg-navy-800 active:scale-[0.98]"
           >
             Ver detalhes

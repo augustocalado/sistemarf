@@ -14,8 +14,10 @@ import { repositories } from '@/repositories'
 import { bannerService } from '@/services/banners/bannerService'
 import { developmentService } from '@/services/developments/developmentService'
 import { propertyService } from '@/services/properties/propertyService'
+import { settingsService } from '@/services/settings/settingsService'
 import type { PropertyPurpose, PropertyType } from '@/types'
 import { formatCurrency } from '@/utils/format'
+import { buildHomeJsonLd } from '@/utils/schema'
 import { applySeoMeta } from '@/utils/seo'
 
 const HERO_IMAGE =
@@ -142,36 +144,15 @@ export function HomePage() {
 
   useEffect(() => {
     const topCities = (catalogMeta?.cities ?? []).slice(0, 8).join(', ')
-    const origin = window.location.origin
+    const settings = settingsService.get()
+    const base = (settings.canonicalBaseUrl || window.location.origin).replace(/\/+$/, '')
     return applySeoMeta({
       title: `${APP_NAME} — ${APP_SLOGAN}`,
       description: topCities
         ? `Imóveis à venda, locação e lançamentos em todas as cidades do litoral brasileiro, incluindo ${topCities}, Santos, Praia Grande e Cubatão no ${APP_NAME}.`
         : `${APP_NAME} — ${APP_SLOGAN} Imóveis em todas as cidades do litoral brasileiro.`,
-      jsonLd: [
-        {
-          '@context': 'https://schema.org',
-          '@type': 'RealEstateAgent',
-          name: APP_NAME,
-          url: origin,
-          areaServed: (catalogMeta?.cities ?? []).map((cityName) => ({
-            '@type': 'City',
-            name: cityName,
-            url: `${origin}/imoveis?cidade=${encodeURIComponent(cityName)}`,
-          })),
-        },
-        {
-          '@context': 'https://schema.org',
-          '@type': 'WebSite',
-          name: APP_NAME,
-          url: origin,
-          potentialAction: {
-            '@type': 'SearchAction',
-            target: `${origin}/imoveis?term={search_term_string}`,
-            'query-input': 'required name=search_term_string',
-          },
-        },
-      ],
+      canonicalPath: '/',
+      jsonLd: buildHomeJsonLd(base, catalogMeta?.cities ?? [], settings),
     })
   }, [catalogMeta?.cities])
 

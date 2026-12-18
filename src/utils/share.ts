@@ -1,9 +1,11 @@
 import { formatArea, formatCurrency } from './format'
+import { buildPublicPropertyPath } from './slug'
 
 interface ShareableProperty {
   id: string
   code: string
   title: string
+  type?: string
   city: string
   neighborhood: string
   state: string
@@ -26,7 +28,7 @@ export function buildPropertyShareText(p: ShareableProperty, siteUrl = window.lo
     `📐 ${formatArea(p.area)}${p.bedrooms ? ` · ${p.bedrooms} dorm.` : ''}${p.suites ? ` (${p.suites} suítes)` : ''}${p.parking ? ` · ${p.parking} vaga(s)` : ''}`,
     `🔖 Código: ${p.code}`,
     '',
-    `Link do anúncio: ${siteUrl}/anuncio/${p.id}`,
+    `Link do anúncio: ${siteUrl}${buildPublicPropertyPath(p)}`,
   ]
   return lines.join('\n')
 }

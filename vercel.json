@@ -22,12 +22,6 @@
       ]
     },
     {
-      "source": "/sitemap.xml",
-      "headers": [
-        { "key": "Content-Type", "value": "application/xml; charset=utf-8" }
-      ]
-    },
-    {
       "source": "/robots.txt",
       "headers": [
         { "key": "Content-Type", "value": "text/plain; charset=utf-8" }
@@ -36,7 +30,30 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!assets/|robots\\.txt|sitemap\\.xml|manifest\\.webmanifest|sw\\.js|favicon\\.svg|icons\\.svg|pwa-icon\\.png|apple-touch-icon\\.png|logo-portal-litoraneo\\.jpg).*)",
+      "source": "/sitemap.xml",
+      "destination": "/api/sitemap"
+    },
+    {
+      "source": "/llms.txt",
+      "destination": "/api/llms"
+    },
+    {
+      "source": "/llms-full.txt",
+      "destination": "/api/llms?full=1"
+    },
+    {
+      "source": "/anuncio/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|bingbot|oai-searchbot|chatgpt-user|gptbot|perplexitybot|claudebot|anthropic-ai|google-extended|applebot|whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|telegrambot|slackbot|discordbot|duckduckbot|yandexbot).*"
+        }
+      ],
+      "destination": "/api/anuncio?slug=:slug"
+    },
+    {
+      "source": "/((?!api/|assets/|robots\\.txt|sitemap\\.xml|llms\\.txt|llms-full\\.txt|manifest\\.webmanifest|sw\\.js|favicon\\.svg|icons\\.svg|pwa-icon\\.png|pwa-icon-192\\.png|pwa-icon-512\\.png|pwa-icon-maskable-512\\.png|apple-touch-icon\\.png|logo-portal-litoraneo\\.jpg).*)",
       "destination": "/index.html"
     }
   ]

@@ -1,4 +1,81 @@
+# Portal Litorâneo — Controle de indexação para buscadores e IAs
+# Páginas públicas de imóveis, lançamentos, cidades e planos são 100% liberadas.
+# Áreas administrativas e de login são estritamente bloqueadas.
+
 User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /master
+Disallow: /imobiliaria
+Disallow: /corretor
+Disallow: /api/
+
+User-agent: Googlebot
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /master
+Disallow: /imobiliaria
+Disallow: /corretor
+
+User-agent: Bingbot
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /master
+Disallow: /imobiliaria
+Disallow: /corretor
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /master
+Disallow: /imobiliaria
+Disallow: /corretor
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /master
+Disallow: /imobiliaria
+Disallow: /corretor
+
+User-agent: GPTBot
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /master
+Disallow: /imobiliaria
+Disallow: /corretor
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /master
+Disallow: /imobiliaria
+Disallow: /corretor
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /master
+Disallow: /imobiliaria
+Disallow: /corretor
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /admin
+Disallow: /login
+Disallow: /master
+Disallow: /imobiliaria
+Disallow: /corretor
+
+User-agent: Applebot
 Allow: /
 Disallow: /admin
 Disallow: /login
@@ -7,3 +84,6 @@ Disallow: /imobiliaria
 Disallow: /corretor
 
 Sitemap: https://www.portallitoraneo.com.br/sitemap.xml
+# Guia estruturado para IAs (ChatGPT, Gemini, Perplexity, Claude):
+# https://www.portallitoraneo.com.br/llms.txt
+# https://www.portallitoraneo.com.br/llms-full.txt

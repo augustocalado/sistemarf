@@ -10,6 +10,7 @@ import { settingsService } from '@/services/settings/settingsService'
 import type { BillingCycle, Plan } from '@/types'
 import { cn } from '@/utils/cn'
 import { formatCurrency } from '@/utils/format'
+import { buildPlansFaqJsonLd } from '@/utils/schema'
 import { applySeoMeta } from '@/utils/seo'
 
 function suggestedRoleForPlan(plan: Plan): 'broker' | 'company' {
@@ -27,6 +28,8 @@ export function PublicPlansPage() {
     return applySeoMeta({
       title: `Planos para Corretores e Imobiliárias | ${APP_NAME}`,
       description: `Conheça os planos do ${APP_NAME} para corretores autônomos, imobiliárias e construtoras. Comece grátis ou teste os planos profissionais.`,
+      canonicalPath: '/planos',
+      jsonLd: buildPlansFaqJsonLd(),
     })
   }, [])
 

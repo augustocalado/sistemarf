@@ -7,6 +7,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useQuery } from '@/hooks/useQuery'
 import { bannerService } from '@/services/banners/bannerService'
 import { settingsService } from '@/services/settings/settingsService'
+import { buildAboutFaqJsonLd } from '@/utils/schema'
 import { applySeoMeta } from '@/utils/seo'
 
 export function PublicAboutPage() {
@@ -21,6 +22,8 @@ export function PublicAboutPage() {
     return applySeoMeta({
       title: `Sobre | ${APP_NAME}`,
       description: `${APP_NAME} — ${APP_SLOGAN} ${siteSettings.aboutLead}`,
+      canonicalPath: '/sobre',
+      jsonLd: buildAboutFaqJsonLd(),
     })
   }, [siteSettings.aboutLead])
 

@@ -30,9 +30,12 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useQuery } from '@/hooks/useQuery'
 import { bannerService } from '@/services/banners/bannerService'
 import { propertyService } from '@/services/properties/propertyService'
+import { settingsService } from '@/services/settings/settingsService'
 import { formatArea, formatCurrency } from '@/utils/format'
+import { buildPropertyJsonLd } from '@/utils/schema'
 import { applySeoMeta } from '@/utils/seo'
 import { buildPropertyShareText, openWhatsApp } from '@/utils/share'
+import { buildPublicPropertyPath, extractPropertyIdFromParam } from '@/utils/slug'
 
 const PURPOSE_TONES: Record<string, BadgeTone> = {
   venda: 'navy',
@@ -41,7 +44,8 @@ const PURPOSE_TONES: Record<string, BadgeTone> = {
 }
 
 export function PublicPropertyDetailPage() {
-  const { id = '' } = useParams<{ id: string }>()
+  const { id: rawParam = '' } = useParams<{ id: string }>()
+  const id = extractPropertyIdFromParam(rawParam)
   const { session } = useAuth()
   const [imageIndex, setImageIndex] = useState(0)
 
@@ -52,29 +56,23 @@ export function PublicPropertyDetailPage() {
   useEffect(() => {
     if (!data?.property) return
     const p = data.property
+    const base = (settingsService.get().canonicalBaseUrl || window.location.origin).replace(/\/+$/, '')
+    const canonicalPath = buildPublicPropertyPath(p)
+    const featuresPreview = p.features.slice(0, 5).join(', ')
+    const desc = [
+      `${PROPERTY_PURPOSE_LABELS[p.purpose]} · ${PROPERTY_TYPE_LABELS[p.type]} em ${p.neighborhood}, ${p.city}/${p.state}.`,
+      `${formatCurrency(p.price)}${p.purpose === 'locacao' ? '/mês' : ''}, ${formatArea(p.area)}${p.bedrooms > 0 ? `, ${p.bedrooms} dormitório(s)` : ''}${p.parking > 0 ? `, ${p.parking} vaga(s)` : ''}.`,
+      featuresPreview ? `Diferenciais: ${featuresPreview}.` : '',
+    ]
+      .filter(Boolean)
+      .join(' ')
+
     return applySeoMeta({
-      title: `${p.title} — ${p.neighborhood}, ${p.city} | ${APP_NAME}`,
-      description: `${PROPERTY_PURPOSE_LABELS[p.purpose]} · ${PROPERTY_TYPE_LABELS[p.type]} em ${p.neighborhood}, ${p.city}/${p.state}. ${p.bedrooms} dormitório(s), ${formatArea(p.area)}.`,
-      image: p.images[0],
-      jsonLd: {
-        '@context': 'https://schema.org',
-        '@type': 'RealEstateListing',
-        name: p.title,
-        description: p.description,
-        image: p.images[0],
-        offers: {
-          '@type': 'Offer',
-          price: p.price,
-          priceCurrency: 'BRL',
-          availability: p.status === 'disponivel' ? 'https://schema.org/InStock' : 'https://schema.org/LimitedAvailability',
-        },
-        address: {
-          '@type': 'PostalAddress',
-          addressLocality: p.city,
-          addressRegion: p.state,
-          addressCountry: 'BR',
-        },
-      },
+      title: `${p.title} em ${p.neighborhood}, ${p.city}/${p.state} | ${APP_NAME}`,
+      description: desc,
+      canonicalPath,
+      image: p.images.find((u) => u.startsWith('http://') || u.startsWith('https://')),
+      jsonLd: buildPropertyJsonLd(p, base),
     })
   }, [data])
 
@@ -112,7 +110,34 @@ export function PublicPropertyDetailPage() {
   const shareText = buildPropertyShareText(property)
 
   return (
-    <div className="mx-auto max-w-7xl space-y-8 px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-slate-500">
+        <Link to="/" className="hover:text-accent-600 hover:underline">
+          Início
+        </Link>
+        <span>/</span>
+        <Link to="/imoveis" className="hover:text-accent-600 hover:underline">
+          Imóveis
+        </Link>
+        <span>/</span>
+        <Link to={`/imoveis?cidade=${encodeURIComponent(property.city)}`} className="hover:text-accent-600 hover:underline">
+          {property.city}
+        </Link>
+        {property.neighborhood && (
+          <>
+            <span>/</span>
+            <Link
+              to={`/imoveis?cidade=${encodeURIComponent(property.city)}&bairro=${encodeURIComponent(property.neighborhood)}`}
+              className="hover:text-accent-600 hover:underline"
+            >
+              {property.neighborhood}
+            </Link>
+          </>
+        )}
+        <span>/</span>
+        <span className="truncate font-semibold text-navy-900">{property.code}</span>
+      </nav>
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/imoveis"
