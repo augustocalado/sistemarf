@@ -239,7 +239,7 @@ export const reportService = {
       usersByRole: [
         { name: 'Corretores', value: users.filter((u) => u.role === 'broker').length, color: '#0b1f3c' },
         { name: 'Imobiliárias', value: companies.length, color: '#f97316' },
-        { name: 'Administradores', value: users.filter((u) => u.role === 'master').length, color: '#94b0d6' },
+        { name: 'Administradores', value: users.filter((u) => u.role === 'master' || u.role === 'admin').length, color: '#94b0d6' },
       ],
       topCities: [...cityMap.entries()]
         .map(([city, v]) => ({ city, properties: v.count, avgPrice: Math.round(v.sum / Math.max(1, v.count)) }))

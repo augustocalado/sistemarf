@@ -191,7 +191,7 @@ export const propertyService = {
     const maps = await lookupMaps()
     const hidden = isPropertyHiddenBySubscription(property, maps)
     const viewer = viewerId ? maps.users.get(viewerId) : undefined
-    const canBypass = viewer?.role === 'master' || (viewerId && property.createdByUserId === viewerId)
+    const canBypass = viewer?.role === 'master' || viewer?.role === 'admin' || (viewerId && property.createdByUserId === viewerId)
     if (hidden && !canBypass) return null
     const [view] = await enrich([property], viewerId)
     const development = property.developmentId ? (maps.developmentsList.find((d) => d.id === property.developmentId) ?? null) : null
@@ -241,7 +241,7 @@ export const propertyService = {
       if (!current) throw new Error('Imóvel não encontrado.')
       if (!canManageProperty(actor, current)) throw new Error('Somente quem cadastrou este imóvel pode alterá-lo.')
 
-      const maxAllowed = actor.role === 'master' ? photoLimit : Math.max(photoLimit, current.images.length)
+      const maxAllowed = actor.role === 'master' || actor.role === 'admin' ? photoLimit : Math.max(photoLimit, current.images.length)
       if (payload.images.length > maxAllowed) {
         throw new Error(`Seu plano (${planName}) permite até ${photoLimit} foto(s) por imóvel.`)
       }

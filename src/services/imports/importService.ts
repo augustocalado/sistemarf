@@ -551,8 +551,9 @@ export const importService = {
     if (!hasImportPerm || !can(actor.role, 'property.create')) {
       throw new Error('Você não tem permissão para importar tabelas de imóveis.')
     }
-    const targetCompanyId = actor.role === 'master' ? companyId || null : actor.companyId ?? null
-    if (actor.role === 'master' && !targetCompanyId) {
+    const isAdminOrMaster = actor.role === 'master' || actor.role === 'admin'
+    const targetCompanyId = isAdminOrMaster ? companyId || null : actor.companyId ?? null
+    if (isAdminOrMaster && !targetCompanyId) {
       throw new Error('Selecione a imobiliária de destino antes de importar.')
     }
     if (actor.role === 'company') {

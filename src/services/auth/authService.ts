@@ -179,105 +179,37 @@ export const authService = {
       if (!isSupabaseConfigured()) {
         throw new Error('Cadastro indisponível no momento.')
       }
-      const sb = getSupabaseClient()
-      const { data: authData, error: authError } = await sb.auth.signUp({
-        email,
-        password: payload.password,
-        options: {
-          data: {
-            name: payload.name,
-            role: payload.role,
-          },
-        },
-      })
-      if (authError || !authData.user) {
-        throw new Error(authError?.message || 'Não foi possível criar a conta no Supabase Auth.')
-      }
-      if (!authData.session) {
-        throw new Error('Conta criada! Verifique seu e-mail para confirmar o cadastro antes de fazer login.')
-      }
 
-      let companyId: string | null = null
-      if (payload.role === 'company') {
-        if (!payload.companyName || !payload.cnpj) throw new Error('Informe o nome e o CNPJ da imobiliária.')
-        const company = await repositories.companies.create({
-          name: payload.companyName,
-          cnpj: payload.cnpj,
+      // Usa a Edge Function `public-signup` para criar o usuário já confirmado (sem erro de limite de e-mail SMTP)
+      const response = await fetch(`${env.supabaseUrl}/functions/v1/public-signup`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          apikey: env.supabaseAnonKey,
+        },
+        body: JSON.stringify({
+          name: payload.name,
           email,
           phone: payload.phone,
+          password: payload.password,
+          role: payload.role,
           city: payload.city,
           state: payload.state,
-          address: '',
-          status: 'active',
-          planId: payload.planId ?? 'plan_pro',
-        })
-        companyId = company.id
+          companyName: payload.companyName,
+          cnpj: payload.cnpj,
+          planId: payload.planId,
+        }),
+      })
+
+      const result = (await response.json().catch(() => ({}))) as { ok?: boolean; userId?: string; error?: string }
+      if (!response.ok || !result.ok) {
+        throw new Error(result.error || 'Não foi possível concluir o cadastro.')
       }
 
-      const existingProfile = await repositories.users.findByEmail(email)
-      let user: User
-      if (existingProfile) {
-        await sb.from('users').update({ auth_user_id: authData.user.id }).eq('id', existingProfile.id)
-        user = await repositories.users.update(existingProfile.id, {
-          name: payload.name,
-          phone: payload.phone,
-          city: payload.city,
-          state: payload.state,
-          companyId: companyId ?? existingProfile.companyId,
-        })
-      } else {
-        const { data: inserted, error: insertError } = await sb
-          .from('users')
-          .insert({
-            id: authData.user.id,
-            auth_user_id: authData.user.id,
-            name: payload.name,
-            email,
-            phone: payload.phone,
-            role: payload.role,
-            company_id: companyId,
-            city: payload.city,
-            state: payload.state,
-            status: 'active',
-            plan_id: payload.role === 'broker' ? (payload.planId ?? 'plan_free') : null,
-          })
-          .select('*')
-          .single()
-        if (insertError || !inserted) {
-          throw new Error(insertError?.message || 'Erro ao salvar perfil do usuário.')
-        }
-        user = (await repositories.users.getById(authData.user.id)) as User
-      }
-
-      if (companyId) {
-        await repositories.companies.addMember({ companyId, userId: user.id, role: 'admin' })
-      }
-
-      const planId = payload.planId ?? (payload.role === 'company' ? 'plan_pro' : 'plan_free')
-      const plan = await repositories.plans.getById(planId)
-      if (plan) {
-        const now = new Date()
-        const isPaid = plan.priceMonthly > 0
-        const trialDays = plan.trialDays > 0 ? plan.trialDays : 0
-        const status: Subscription['status'] = isPaid && trialDays > 0 ? 'trial' : 'active'
-        const holderType = payload.role === 'company' ? 'company' : 'user'
-        const holderId = payload.role === 'company' ? (companyId as string) : user.id
-        await repositories.subscriptions.create({
-          planId: plan.id,
-          holderType,
-          holderId,
-          status,
-          cycle: 'monthly',
-          startedAt: now.toISOString(),
-          renewsAt: addDays(getReferenceDate(), status === 'trial' ? trialDays : 30),
-          amount: plan.priceMonthly,
-        })
-      }
-
-      const session = buildSession(user, 'supabase')
-      persistSession(session)
+      // Autentica imediatamente o novo usuário recém-criado
+      const session = await this.login({ email, password: payload.password })
       await auditService
-        .log(session, 'auth.signup', 'users', `Criou conta como ${payload.role === 'company' ? 'imobiliária' : 'corretor'}`, user.id)
+        .log(session, 'auth.signup', 'users', `Criou conta como ${payload.role === 'company' ? 'imobiliária' : 'corretor'}`, session.userId)
         .catch(() => undefined)
       return session
     }

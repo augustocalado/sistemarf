@@ -82,6 +82,18 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
       ],
     },
   ],
+  admin: [
+    {
+      title: 'Cadastros e moderação',
+      items: [
+        { to: '/master/imoveis', label: 'Imóveis', icon: House, permission: 'master.properties', keywords: 'imoveis carteira cadastro' },
+        { to: '/master/empreendimentos', label: 'Empreendimentos', icon: Layers, permission: 'master.developments', keywords: 'lancamentos predios' },
+        { to: '/master/construtoras', label: 'Construtoras', icon: Building, permission: 'master.builders', keywords: 'incorporadoras construtoras' },
+        { to: '/master/banners', label: 'Banners', icon: Megaphone, permission: 'master.banners', keywords: 'banners anuncios publicidade home destaque' },
+        { to: '/master/importacoes', label: 'Tabelas e PDFs', icon: FileSpreadsheet, permission: 'master.imports', keywords: 'planilhas xlsx csv xml pdf links tabelas' },
+      ],
+    },
+  ],
   broker: [
     {
       title: 'Principal',

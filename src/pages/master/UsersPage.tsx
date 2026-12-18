@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Ban, Eye, House, KeyRound, Search, ShieldCheck, Trash, UserCheck, UserRound, Users as UsersIcon, BuildingComplex } from 'lucide-react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { Ban, BuildingComplex, Eye, EyeOff, House, KeyRound, Plus, Search, Shield, ShieldCheck, Trash, UserCheck, UserRound, Users as UsersIcon } from 'lucide-react'
 import { ResetPasswordModal, type ResetPasswordTarget } from '@/components/master/ResetPasswordModal'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable'
 import { EmptyState } from '@/components/ui/Feedback'
+import { Input, Select } from '@/components/ui/Field'
 import { ConfirmDialog, Modal } from '@/components/ui/Modal'
 import { Avatar, PageHeader } from '@/components/ui/Misc'
 import { EntityStatusBadge } from '@/components/ui/StatusBadges'
-import { ROLE_LABELS } from '@/config/app'
+import { BRAZILIAN_STATES, ROLE_LABELS } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useDebounce } from '@/hooks/useDebounce'
@@ -16,18 +20,61 @@ import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
 import { userService, type UserView } from '@/services/users/userService'
 import type { EntityStatus, Role } from '@/types'
-import { formatDate, formatDateTime } from '@/utils/format'
+import { formatDate, formatDateTime, maskCnpj, maskPhone } from '@/utils/format'
 
 const ROLE_TONES: Record<Role, BadgeTone> = {
   master: 'navy',
+  admin: 'blue',
   broker: 'orange',
   company: 'green',
 }
 
 const ROLE_ICONS: Record<Role, typeof UserRound> = {
   master: ShieldCheck,
+  admin: Shield,
   broker: UserRound,
   company: BuildingComplex,
+}
+
+const createUserSchema = z
+  .object({
+    role: z.enum(['admin', 'broker', 'company']),
+    name: z.string().trim().min(3, 'Informe o nome completo (mín. 3 caracteres)'),
+    email: z.string().trim().email('Informe um e-mail válido'),
+    password: z.string().trim().min(6, 'A senha deve ter pelo menos 6 caracteres'),
+    phone: z.string().trim(),
+    city: z.string().trim().min(2, 'Informe a cidade'),
+    state: z.string().length(2, 'Selecione a UF'),
+    creci: z.string().trim(),
+    companyName: z.string().trim(),
+    cnpj: z.string().trim(),
+    planId: z.string(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.role === 'company') {
+      if (data.companyName.length < 3) {
+        ctx.addIssue({ code: 'custom', path: ['companyName'], message: 'Informe o nome da imobiliária' })
+      }
+      if (data.cnpj.replace(/\D/g, '').length !== 14) {
+        ctx.addIssue({ code: 'custom', path: ['cnpj'], message: 'Informe um CNPJ válido com 14 dígitos' })
+      }
+    }
+  })
+
+type CreateUserValues = z.infer<typeof createUserSchema>
+
+const EMPTY_CREATE_VALUES: CreateUserValues = {
+  role: 'admin',
+  name: '',
+  email: '',
+  password: '',
+  phone: '',
+  city: 'Santos',
+  state: 'SP',
+  creci: '',
+  companyName: '',
+  cnpj: '',
+  planId: 'plan_free',
 }
 
 export function UsersPage() {
@@ -42,7 +89,11 @@ export function UsersPage() {
   const [viewing, setViewing] = useState<UserView | null>(null)
   const [resetTarget, setResetTarget] = useState<ResetPasswordTarget | null>(null)
   const [deleting, setDeleting] = useState<UserView | null>(null)
+  const [createOpen, setCreateOpen] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
+
+  const { data: plans } = useQuery(() => repositories.plans.list({ status: 'active' }), [])
 
   const { data: result, loading, reload } = useQuery(
     () =>
@@ -62,10 +113,10 @@ export function UsersPage() {
     setPage(1)
   }, [debouncedSearch, role, status])
 
-  const { data: summary } = useQuery(
+  const { data: summary, reload: reloadSummary } = useQuery(
     async () => {
       const [all, subs] = await Promise.all([repositories.users.list({ pageSize: 1000 }), repositories.subscriptions.listAll()])
-      const byRole = { master: 0, broker: 0, company: 0 }
+      const byRole: Record<Role, number> = { master: 0, admin: 0, broker: 0, company: 0 }
       all.data.forEach((u) => {
         byRole[u.role] += 1
       })
@@ -73,6 +124,50 @@ export function UsersPage() {
     },
     [],
   )
+
+  const createForm = useForm<CreateUserValues>({
+    resolver: zodResolver(createUserSchema),
+    defaultValues: EMPTY_CREATE_VALUES,
+  })
+  const createRole = createForm.watch('role')
+
+  const refreshAll = () => {
+    reload()
+    reloadSummary()
+  }
+
+  const openCreateModal = () => {
+    createForm.reset(EMPTY_CREATE_VALUES)
+    setShowPassword(false)
+    setCreateOpen(true)
+  }
+
+  const onCreateSubmit = createForm.handleSubmit(async (values) => {
+    if (!session) return
+    try {
+      const created = await userService.createUserByMaster(
+        {
+          name: values.name,
+          email: values.email,
+          password: values.password,
+          role: values.role,
+          phone: values.phone,
+          city: values.city,
+          state: values.state,
+          creci: values.role === 'broker' ? values.creci || undefined : undefined,
+          companyName: values.role === 'company' ? values.companyName : undefined,
+          cnpj: values.role === 'company' ? values.cnpj : undefined,
+          planId: values.role === 'admin' ? null : values.planId || (values.role === 'company' ? 'plan_empresa' : 'plan_free'),
+        },
+        session,
+      )
+      toast.success(`Usuário ${created.name} (${ROLE_LABELS[created.role]}) criado e liberado para login.`)
+      setCreateOpen(false)
+      refreshAll()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível cadastrar o usuário.')
+    }
+  })
 
   const viewers = useMemo(() => result?.data ?? [], [result])
 
@@ -82,6 +177,7 @@ export function UsersPage() {
     try {
       await userService.setStatus(user.id, next, session)
       toast.success(next === 'active' ? `Acesso de ${user.name} reativado.` : `Acesso de ${user.name} suspenso.`)
+      refreshAll()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível alterar o status.')
     }
@@ -94,13 +190,20 @@ export function UsersPage() {
       await userService.remove(deleting.id, session)
       toast.success(`Usuário ${deleting.name} excluído.`)
       setDeleting(null)
-      reload()
+      refreshAll()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível excluir o usuário.')
     } finally {
       setBusy(false)
     }
   }
+
+  const planOptions = (plans ?? [])
+    .filter((p) => (createRole === 'company' ? p.id !== 'plan_free' : true))
+    .map((p) => ({
+      value: p.id,
+      label: `${p.name} — ${p.priceMonthly === 0 ? 'grátis' : `R$ ${p.priceMonthly.toLocaleString('pt-BR')}/mês`}`,
+    }))
 
   const columns: Column<UserView>[] = [
     {
@@ -121,7 +224,11 @@ export function UsersPage() {
       key: 'company',
       header: 'Vínculo',
       hideOnMobile: true,
-      render: (row) => <span className="text-xs text-slate-600">{row.companyName ?? (row.role === 'master' ? 'Plataforma' : 'Autônomo')}</span>,
+      render: (row) => (
+        <span className="text-xs text-slate-600">
+          {row.companyName ?? (row.role === 'master' ? 'Plataforma (Master)' : row.role === 'admin' ? 'Moderação e Cadastros' : 'Autônomo')}
+        </span>
+      ),
     },
     {
       key: 'propertiesCount',
@@ -196,15 +303,20 @@ export function UsersPage() {
       <PageHeader
         eyebrow="Plataforma"
         title="Usuários"
-        subtitle="Todos os acessos da plataforma: administradores, corretores e administradores de imobiliárias."
+        subtitle="Gerencie todos os acessos da plataforma: administradores de moderação, corretores e imobiliárias."
+        actions={
+          <Button variant="accent" leftIcon={<Plus className="h-4 w-4" />} onClick={openCreateModal}>
+            Novo usuário
+          </Button>
+        }
       />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-4">
+      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {[
           { label: 'Total de contas', value: summary?.total, icon: UsersIcon, tone: 'bg-navy-50 text-navy-800' },
+          { label: 'Administradores', value: summary ? summary.byRole.master + summary.byRole.admin : undefined, icon: Shield, tone: 'bg-sky-50 text-sky-600' },
           { label: 'Corretores', value: summary?.byRole.broker, icon: UserRound, tone: 'bg-accent-50 text-accent-600' },
           { label: 'Imobiliárias', value: summary?.byRole.company, icon: BuildingComplex, tone: 'bg-emerald-50 text-emerald-600' },
-          { label: 'Assinaturas ativas', value: summary?.activeSubs, icon: ShieldCheck, tone: 'bg-sky-50 text-sky-600' },
         ].map((item) => (
           <div key={item.label} className="card flex items-center gap-3 p-4">
             <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${item.tone}`}>
@@ -229,9 +341,10 @@ export function UsersPage() {
             aria-label="Buscar usuários"
           />
         </div>
-        <select value={role} onChange={(e) => setRole(e.target.value as Role | '')} className="field-input md:w-48" aria-label="Filtrar por perfil">
+        <select value={role} onChange={(e) => setRole(e.target.value as Role | '')} className="field-input md:w-52" aria-label="Filtrar por perfil">
           <option value="">Todos os perfis</option>
           <option value="master">Administrador Master</option>
+          <option value="admin">Administrador (moderação)</option>
           <option value="broker">Corretor</option>
           <option value="company">Imobiliária</option>
         </select>
@@ -266,6 +379,145 @@ export function UsersPage() {
           ) : undefined
         }
       />
+
+      {/* Modal de criação de usuário (Admin não master / Corretor / Imobiliária) */}
+      <Modal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        size="lg"
+        title="Cadastrar novo usuário"
+        description="A conta é criada diretamente no Supabase Auth já confirmada e pronta para login."
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setCreateOpen(false)} disabled={createForm.formState.isSubmitting}>
+              Cancelar
+            </Button>
+            <Button type="submit" form="create-user-form" variant="accent" loading={createForm.formState.isSubmitting} leftIcon={<Plus className="h-4 w-4" />}>
+              Criar usuário
+            </Button>
+          </>
+        }
+      >
+        <form id="create-user-form" onSubmit={onCreateSubmit} className="space-y-4" noValidate>
+          <Select
+            label="Perfil de acesso"
+            required
+            options={[
+              { value: 'admin', label: 'Administrador (não master — apenas cadastros e moderação)' },
+              { value: 'broker', label: 'Corretor' },
+              { value: 'company', label: 'Imobiliária' },
+            ]}
+            error={createForm.formState.errors.role?.message}
+            {...createForm.register('role')}
+          />
+
+          {createRole === 'admin' && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50/70 px-3.5 py-3 text-xs leading-relaxed text-sky-900">
+              <Shield className="mt-0.5 h-4 w-4 shrink-0 text-sky-600" />
+              <span>
+                <strong>Escopo restrito (não master):</strong> este administrador poderá gerenciar apenas{' '}
+                <strong>Imóveis, Empreendimentos, Construtoras, Banners e Importações/PDFs</strong>. Não terá acesso a
+                Usuários, Corretores, Imobiliárias, Planos, Financeiro, Relatórios, Logs ou Configurações.
+              </span>
+            </div>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Nome completo"
+              required
+              placeholder="Ex.: Mariana Alves"
+              error={createForm.formState.errors.name?.message}
+              {...createForm.register('name')}
+            />
+            <Input
+              label="E-mail de login"
+              type="email"
+              required
+              placeholder="usuario@portallitoraneo.com.br"
+              error={createForm.formState.errors.email?.message}
+              {...createForm.register('email')}
+            />
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Senha inicial"
+              type={showPassword ? 'text' : 'password'}
+              required
+              placeholder="Mínimo 6 caracteres"
+              error={createForm.formState.errors.password?.message}
+              rightSlot={
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="rounded-lg p-1.5 text-slate-400 transition hover:text-navy-800"
+                  aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              }
+              {...createForm.register('password')}
+            />
+            <Input
+              label="Telefone / WhatsApp"
+              placeholder="(13) 99999-0000"
+              error={createForm.formState.errors.phone?.message}
+              value={createForm.watch('phone')}
+              onChange={(e) => createForm.setValue('phone', maskPhone(e.target.value), { shouldValidate: true })}
+            />
+          </div>
+
+          {createRole === 'company' && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="Nome da imobiliária"
+                required
+                placeholder="Ex.: Litoral Prime Imóveis"
+                error={createForm.formState.errors.companyName?.message}
+                {...createForm.register('companyName')}
+              />
+              <Input
+                label="CNPJ"
+                required
+                placeholder="00.000.000/0000-00"
+                error={createForm.formState.errors.cnpj?.message}
+                value={createForm.watch('cnpj')}
+                onChange={(e) => createForm.setValue('cnpj', maskCnpj(e.target.value), { shouldValidate: true })}
+              />
+            </div>
+          )}
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input
+              label="Cidade"
+              required
+              className="sm:col-span-2"
+              placeholder="Ex.: Santos"
+              error={createForm.formState.errors.city?.message}
+              {...createForm.register('city')}
+            />
+            <Select
+              label="UF"
+              required
+              options={BRAZILIAN_STATES.map((uf) => ({ value: uf, label: uf }))}
+              error={createForm.formState.errors.state?.message}
+              {...createForm.register('state')}
+            />
+          </div>
+
+          {createRole === 'broker' && (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input label="CRECI (opcional)" placeholder="Ex.: CRECI/SP 123456-F" {...createForm.register('creci')} />
+              <Select label="Plano inicial" options={planOptions} {...createForm.register('planId')} />
+            </div>
+          )}
+
+          {createRole === 'company' && (
+            <Select label="Plano da imobiliária" options={planOptions} {...createForm.register('planId')} />
+          )}
+        </form>
+      </Modal>
 
       <Modal
         open={Boolean(viewing)}
@@ -345,7 +597,7 @@ export function UsersPage() {
         confirmLabel="Excluir usuário"
       />
 
-      <ResetPasswordModal target={resetTarget} onClose={() => setResetTarget(null)} onSuccess={reload} />
+      <ResetPasswordModal target={resetTarget} onClose={() => setResetTarget(null)} onSuccess={refreshAll} />
     </div>
   )
 }

@@ -20,7 +20,7 @@ export function PlanQuotaBanner({ resource = 'properties', className }: PlanQuot
     [session?.userId, session?.role, session?.companyId],
   )
 
-  if (!session || session.role === 'master' || !quota) return null
+  if (!session || session.role === 'master' || session.role === 'admin' || !quota) return null
 
   const isTeam = resource === 'team'
   const limit = isTeam ? quota.userLimit : quota.propertyLimit

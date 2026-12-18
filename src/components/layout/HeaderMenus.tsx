@@ -160,6 +160,7 @@ export function NotificationsMenu() {
 
 const PROFILE_ROUTES: Record<Role, { profile: string; subscription: string }> = {
   master: { profile: '/master/configuracoes', subscription: '/master/assinaturas' },
+  admin: { profile: '', subscription: '' },
   broker: { profile: '/corretor/perfil', subscription: '/corretor/assinatura' },
   company: { profile: '/imobiliaria/perfil', subscription: '/imobiliaria/assinatura' },
 }
@@ -207,28 +208,32 @@ export function UserMenu() {
             </div>
           </div>
           <div className="p-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false)
-                navigate(routes.profile)
-              }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-navy-800 transition hover:bg-navy-50"
-            >
-              <UserIcon className="h-4 w-4 text-slate-400" />
-              Meu perfil
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setOpen(false)
-                navigate(routes.subscription)
-              }}
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-navy-800 transition hover:bg-navy-50"
-            >
-              <Wallet className="h-4 w-4 text-slate-400" />
-              Assinatura e pagamentos
-            </button>
+            {routes.profile && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  navigate(routes.profile)
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-navy-800 transition hover:bg-navy-50"
+              >
+                <UserIcon className="h-4 w-4 text-slate-400" />
+                Meu perfil
+              </button>
+            )}
+            {routes.subscription && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false)
+                  navigate(routes.subscription)
+                }}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-navy-800 transition hover:bg-navy-50"
+              >
+                <Wallet className="h-4 w-4 text-slate-400" />
+                Assinatura e pagamentos
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

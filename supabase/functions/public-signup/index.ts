@@ -1,0 +1,195 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const ALLOWED_ORIGINS = new Set([
+  "https://www.portallitoraneo.com.br",
+  "https://portallitoraneo.com.br",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+]);
+
+function corsHeaders(req: Request): Record<string, string> {
+  const origin = (req.headers.get("Origin") ?? "").replace(/\/+$/, "");
+  const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : "https://www.portallitoraneo.com.br";
+  return {
+    "Access-Control-Allow-Origin": allowOrigin,
+    "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, apikey, x-client-info",
+    "Access-Control-Max-Age": "86400",
+    Vary: "Origin",
+  };
+}
+
+function json(body: unknown, status: number, req: Request): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders(req) },
+  });
+}
+
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders(req) });
+  }
+  if (req.method !== "POST") {
+    return json({ error: "Método não permitido." }, 405, req);
+  }
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!supabaseUrl || !serviceRoleKey) {
+    return json({ error: "Ambiente Supabase não configurado." }, 500, req);
+  }
+
+  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { autoRefreshToken: false, persistSession: false },
+  });
+
+  // Verifica se o cadastro público está habilitado em platform_settings
+  const { data: settingsRow } = await adminClient
+    .from("platform_settings")
+    .select("data")
+    .eq("id", "default")
+    .maybeSingle();
+
+  const allowSignup = Boolean((settingsRow?.data as Record<string, unknown> | null)?.allowPublicSignup);
+  if (!allowSignup) {
+    return json({ error: "O cadastro público está desativado. Solicite acesso ao administrador." }, 403, req);
+  }
+
+  const payload = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!payload) {
+    return json({ error: "Dados de cadastro inválidos." }, 400, req);
+  }
+
+  // Segurança estrita: cadastro público NUNCA pode criar master ou admin
+  const role = String(payload.role ?? "").trim();
+  if (role !== "broker" && role !== "company") {
+    return json({ error: "Perfil inválido para cadastro público. Escolha Corretor ou Imobiliária." }, 400, req);
+  }
+
+  const name = String(payload.name ?? "").trim();
+  const email = String(payload.email ?? "").trim().toLowerCase();
+  const phone = String(payload.phone ?? "").trim();
+  const password = String(payload.password ?? "").trim();
+  const city = String(payload.city ?? "").trim();
+  const state = String(payload.state ?? "").trim().toUpperCase().slice(0, 2);
+  const companyName = String(payload.companyName ?? "").trim();
+  const cnpj = String(payload.cnpj ?? "").trim();
+  const planId = String(payload.planId ?? (role === "company" ? "plan_empresa" : "plan_free")).trim();
+
+  if (name.length < 3) return json({ error: "Informe seu nome completo." }, 400, req);
+  if (!email.includes("@")) return json({ error: "Informe um e-mail válido." }, 400, req);
+  if (phone.length < 8) return json({ error: "Informe um telefone com DDD." }, 400, req);
+  if (password.length < 6) return json({ error: "A senha deve ter pelo menos 6 caracteres." }, 400, req);
+  if (city.length < 2 || state.length !== 2) return json({ error: "Informe sua cidade e estado (UF)." }, 400, req);
+  if (role === "company") {
+    if (companyName.length < 3) return json({ error: "Informe o nome da imobiliária." }, 400, req);
+    if (cnpj.replace(/\D/g, "").length !== 14) return json({ error: "Informe um CNPJ válido com 14 dígitos." }, 400, req);
+  }
+
+  const { data: existingUser } = await adminClient
+    .from("users")
+    .select("id")
+    .ilike("email", email)
+    .maybeSingle();
+
+  if (existingUser) {
+    return json({ error: "Já existe uma conta cadastrada com este e-mail." }, 409, req);
+  }
+
+  // Cria conta já confirmada no Supabase Auth (evita bloqueio de SMTP/limite de e-mails de confirmação)
+  const { data: createdAuth, error: authErr } = await adminClient.auth.admin.createUser({
+    email,
+    password,
+    email_confirm: true,
+    user_metadata: { name, role },
+    app_metadata: { role },
+  });
+
+  if (authErr || !createdAuth.user) {
+    const msg = authErr?.message || "Não foi possível criar a conta.";
+    return json({ error: msg.includes("already") ? "Já existe uma conta cadastrada com este e-mail." : msg }, 400, req);
+  }
+
+  const userId = createdAuth.user.id;
+  let companyId: string | null = null;
+
+  try {
+    if (role === "company") {
+      const { data: company, error: compErr } = await adminClient
+        .from("companies")
+        .insert({
+          name: companyName,
+          cnpj,
+          email,
+          phone,
+          city,
+          state,
+          address: "",
+          status: "active",
+          plan_id: planId,
+        })
+        .select("id")
+        .single();
+      if (compErr) throw compErr;
+      companyId = company.id;
+    }
+
+    const { error: userErr } = await adminClient.from("users").insert({
+      id: userId,
+      auth_user_id: userId,
+      name,
+      email,
+      phone,
+      role,
+      company_id: companyId,
+      city,
+      state,
+      status: "active",
+      plan_id: role === "broker" ? planId : null,
+    });
+    if (userErr) throw userErr;
+
+    if (companyId) {
+      await adminClient.from("company_members").insert({
+        company_id: companyId,
+        user_id: userId,
+        role: "admin",
+      });
+    }
+
+    const { data: plan } = await adminClient
+      .from("plans")
+      .select("*")
+      .eq("id", planId)
+      .eq("status", "active")
+      .maybeSingle();
+
+    if (plan) {
+      const isPaid = Number(plan.price_monthly) > 0;
+      const trialDays = Number(plan.trial_days) > 0 ? Number(plan.trial_days) : 0;
+      const subStatus = isPaid && trialDays > 0 ? "trial" : "active";
+      const now = new Date();
+      const renews = new Date(now);
+      renews.setDate(renews.getDate() + (subStatus === "trial" ? trialDays : 30));
+
+      await adminClient.from("subscriptions").insert({
+        plan_id: plan.id,
+        holder_type: role === "company" ? "company" : "user",
+        holder_id: role === "company" ? (companyId as string) : userId,
+        status: subStatus,
+        cycle: "monthly",
+        started_at: now.toISOString(),
+        renews_at: renews.toISOString(),
+        amount: Number(plan.price_monthly),
+      });
+    }
+
+    return json({ ok: true, userId }, 201, req);
+  } catch (err) {
+    await adminClient.auth.admin.deleteUser(userId).catch(() => undefined);
+    const message = err instanceof Error ? err.message : "Erro ao finalizar o cadastro.";
+    return json({ error: message }, 400, req);
+  }
+});

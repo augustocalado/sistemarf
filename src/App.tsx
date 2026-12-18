@@ -93,15 +93,16 @@ function RequireAuth() {
   return <Outlet />
 }
 
-/** Exige um perfil específico validado pelo registro real do usuário no banco. */
-function RequireRole({ role }: { role: Role }) {
+/** Exige um perfil específico (ou lista de perfis) validado pelo registro real do usuário no banco. */
+function RequireRole({ role }: { role: Role | Role[] }) {
   const { session, user, initializing } = useAuth()
   if (initializing) return <FullScreenLoader />
   const invalidProvider = env.dataProvider === 'supabase' && session?.provider !== 'supabase'
   if (!session || !user || user.status !== 'active' || invalidProvider) {
     return <Navigate to="/login" replace />
   }
-  if (user.role !== role) return <Navigate to={ROLE_HOME[user.role]} replace />
+  const allowed = Array.isArray(role) ? role : [role]
+  if (!allowed.includes(user.role)) return <Navigate to={ROLE_HOME[user.role]} replace />
   return <Outlet />
 }
 
@@ -137,25 +138,29 @@ export default function App() {
           <Route path="/imovel/:id" element={<PropertyDetailPage />} />
           <Route path="/empreendimento/:id" element={<DevelopmentDetailPage />} />
 
-          {/* Administrador Master */}
-          <Route path="/master" element={<RequireRole role="master" />}>
-            <Route index element={<Navigate to="/master/dashboard" replace />} />
-            <Route path="dashboard" element={<MasterDashboard />} />
-            <Route path="corretores" element={<BrokersPage />} />
-            <Route path="imobiliarias" element={<CompaniesPage />} />
-            <Route path="usuarios" element={<UsersPage />} />
+          {/* Painel Administrativo: rotas exclusivas Master + rotas de moderação compartilhadas com Admin */}
+          <Route path="/master" element={<RequireRole role={['master', 'admin']} />}>
+            <Route index element={<AdminRedirect />} />
             <Route path="imoveis" element={<PropertiesManagePage scope="master" />} />
             <Route path="empreendimentos" element={<DevelopmentsPage />} />
             <Route path="construtoras" element={<BuildersPage />} />
             <Route path="banners" element={<BannersPage />} />
             <Route path="importacoes" element={<ImportsPage scope="master" />} />
-            <Route path="planos" element={<PlansPage />} />
-            <Route path="assinaturas" element={<SubscriptionsPage />} />
-            <Route path="pagamentos" element={<PaymentsPage />} />
-            <Route path="relatorios" element={<ReportsPage mode="master" />} />
-            <Route path="logs" element={<AuditLogsPage />} />
-            <Route path="sobre" element={<AboutManagePage />} />
-            <Route path="configuracoes" element={<SettingsPage />} />
+
+            {/* Exclusivo Administrador Master */}
+            <Route element={<RequireRole role="master" />}>
+              <Route path="dashboard" element={<MasterDashboard />} />
+              <Route path="corretores" element={<BrokersPage />} />
+              <Route path="imobiliarias" element={<CompaniesPage />} />
+              <Route path="usuarios" element={<UsersPage />} />
+              <Route path="planos" element={<PlansPage />} />
+              <Route path="assinaturas" element={<SubscriptionsPage />} />
+              <Route path="pagamentos" element={<PaymentsPage />} />
+              <Route path="relatorios" element={<ReportsPage mode="master" />} />
+              <Route path="logs" element={<AuditLogsPage />} />
+              <Route path="sobre" element={<AboutManagePage />} />
+              <Route path="configuracoes" element={<SettingsPage />} />
+            </Route>
           </Route>
 
           {/* Corretor */}

@@ -38,7 +38,7 @@ export function AdminMessagesBox() {
     return list
   }, [messages, filter, userId])
 
-  if (!session || session.role === 'master') return null
+  if (!session || session.role === 'master' || session.role === 'admin') return null
 
   const handleMarkRead = async (id: string) => {
     await repositories.adminMessages.markRead(id, userId)

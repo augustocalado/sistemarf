@@ -81,7 +81,7 @@ export const subscriptionService = {
    * Quando o usuário paga/atualiza o plano, os limites são liberados automaticamente.
    */
   async getUsageQuotaForSession(actor: Session): Promise<PlanQuotaSummary> {
-    if (actor.role === 'master') {
+    if (actor.role === 'master' || actor.role === 'admin') {
       return {
         planId: 'master',
         planName: 'Administrador Master',
@@ -462,6 +462,7 @@ export const subscriptionService = {
     if (!sub) throw new Error('Assinatura não encontrada.')
     const isOwner =
       actor.role === 'master' ||
+      actor.role === 'admin' ||
       (actor.role === 'broker' && sub.holderId === actor.userId) ||
       (actor.role === 'company' && sub.holderId === actor.companyId)
     if (!isOwner) throw new Error('Sem permissão para confirmar este pagamento.')

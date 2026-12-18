@@ -6,12 +6,14 @@ export const APP_SLOGAN = 'Seu novo imóvel, pertinho de você!'
 
 export const ROLE_LABELS: Record<Role, string> = {
   master: 'Administrador Master',
+  admin: 'Administrador',
   broker: 'Corretor',
   company: 'Imobiliária',
 }
 
 export const ROLE_HOME: Record<Role, string> = {
   master: '/master/dashboard',
+  admin: '/master/imoveis',
   broker: '/corretor/dashboard',
   company: '/imobiliaria/dashboard',
 }

@@ -145,7 +145,7 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
   const { session } = useAuth()
   const { toast } = useToast()
   const isEdit = Boolean(property)
-  const isMaster = session?.role === 'master'
+  const isMaster = session?.role === 'master' || session?.role === 'admin'
   // Endereço e proprietário só são exibidos/editáveis por quem cadastrou o imóvel.
   const canEditPrivate = !property || property.createdByUserId === session?.userId
   const photoInputRef = useRef<HTMLInputElement | null>(null)

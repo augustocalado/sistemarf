@@ -40,7 +40,7 @@ export function UnreadAdminMessagesPopup() {
     return unreadMessages.filter((m) => !dismissed.has(m.id))
   }, [unreadMessages, dismissedIds])
 
-  if (!session || session.role === 'master' || pendingPopup.length === 0) return null
+  if (!session || session.role === 'master' || session.role === 'admin' || pendingPopup.length === 0) return null
 
   const count = pendingPopup.length
   const title = count === 1 ? 'Você tem 1 mensagem não lida' : `Você tem ${count} mensagens não lidas`

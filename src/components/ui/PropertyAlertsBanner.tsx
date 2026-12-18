@@ -15,7 +15,7 @@ export function PropertyAlertsBanner() {
     [userId, role],
   )
 
-  if (!session || session.role === 'master') return null
+  if (!session || session.role === 'master' || session.role === 'admin') return null
 
   const targetedUnread = (notifications ?? []).filter(
     (n) => n.targetUserId === session.userId && !n.readBy.includes(session.userId),

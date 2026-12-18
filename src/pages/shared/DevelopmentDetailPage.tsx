@@ -43,7 +43,7 @@ export function DevelopmentDetailPage() {
   const { session } = useAuth()
   const { toast } = useToast()
   const isBroker = session?.role === 'broker'
-  const isMaster = session?.role === 'master'
+  const isMaster = session?.role === 'master' || session?.role === 'admin'
   const [imageIndex, setImageIndex] = useState(0)
   const [planUrl, setPlanUrl] = useState<string | null>(null)
   const [deleteOpen, setDeleteOpen] = useState(false)

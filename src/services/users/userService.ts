@@ -1,7 +1,7 @@
 import { getReferenceDate } from '@/config/app'
-import { isSupabaseActive } from '@/config/env'
+import { env, isSupabaseActive } from '@/config/env'
 import { can } from '@/config/permissions'
-import { getSupabaseClient } from '@/lib/supabase'
+import { getSupabaseAccessToken } from '@/lib/supabase'
 import { repositories } from '@/repositories'
 import type { UserQuery } from '@/repositories'
 import type { EntityStatus, PaginatedResult, Session, User } from '@/types'
@@ -55,6 +55,43 @@ export interface BrokerInput {
   password?: string
 }
 
+export interface CreateUserByMasterInput {
+  name: string
+  email: string
+  password: string
+  role: 'admin' | 'broker' | 'company'
+  phone: string
+  city: string
+  state: string
+  creci?: string
+  specialty?: string
+  companyName?: string
+  cnpj?: string
+  planId?: string | null
+  status?: EntityStatus
+}
+
+async function callAdminUserFunction(body: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const token = await getSupabaseAccessToken()
+  if (!token) {
+    throw new Error('Sessão expirada. Faça login novamente.')
+  }
+  const response = await fetch(`${env.supabaseUrl}/functions/v1/admin-create-user`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: env.supabaseAnonKey,
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify(body),
+  })
+  const data = (await response.json().catch(() => ({}))) as Record<string, unknown> & { error?: string }
+  if (!response.ok) {
+    throw new Error(data.error || `Erro ao executar operação administrativa (HTTP ${response.status}).`)
+  }
+  return data
+}
+
 export const userService = {
   async list(query: UserQuery = {}): Promise<PaginatedResult<UserView>> {
     const page = await repositories.users.list(query)
@@ -68,8 +105,113 @@ export const userService = {
     return view
   },
 
+  async createUserByMaster(input: CreateUserByMasterInput, actor: Session): Promise<User> {
+    if (!can(actor.role, 'master.users')) {
+      throw new Error('Somente o Administrador Master pode cadastrar novos usuários.')
+    }
+    if (!['admin', 'broker', 'company'].includes(input.role)) {
+      throw new Error('Perfil inválido. Somente Administrador (não master), Corretor ou Imobiliária podem ser criados aqui.')
+    }
+    if (input.password.trim().length < 6) {
+      throw new Error('A senha deve ter pelo menos 6 caracteres.')
+    }
+
+    if (isSupabaseActive()) {
+      const res = await callAdminUserFunction({
+        action: 'create',
+        name: input.name.trim(),
+        email: input.email.trim().toLowerCase(),
+        password: input.password.trim(),
+        role: input.role,
+        phone: input.phone.trim(),
+        city: input.city.trim(),
+        state: input.state.trim().toUpperCase(),
+        creci: input.creci?.trim() || undefined,
+        specialty: input.specialty?.trim() || undefined,
+        companyName: input.companyName?.trim() || undefined,
+        cnpj: input.cnpj?.trim() || undefined,
+        planId: input.planId ?? undefined,
+        status: input.status ?? 'active',
+      })
+      const createdId = String((res.user as { id?: string } | undefined)?.id ?? '')
+      const created = createdId ? await repositories.users.getById(createdId) : await repositories.users.findByEmail(input.email)
+      if (!created) throw new Error('Usuário criado, mas não foi possível carregar o perfil.')
+      const roleLabel = input.role === 'admin' ? 'administrador (moderação)' : input.role === 'company' ? 'imobiliária' : 'corretor'
+      await auditService.log(actor, 'user.create', 'users', `Cadastrou ${roleLabel} ${created.name} (${created.email})`, created.id).catch(() => undefined)
+      return created
+    }
+
+    let companyId: string | null = null
+    if (input.role === 'company' && input.companyName) {
+      const comp = await repositories.companies.create({
+        name: input.companyName.trim(),
+        cnpj: input.cnpj?.trim() || '',
+        email: input.email.trim().toLowerCase(),
+        phone: input.phone.trim(),
+        city: input.city.trim(),
+        state: input.state.trim().toUpperCase(),
+        address: '',
+        status: 'active',
+        planId: input.planId ?? 'plan_empresa',
+      })
+      companyId = comp.id
+    }
+
+    const created = await repositories.users.create({
+      name: input.name.trim(),
+      email: input.email.trim().toLowerCase(),
+      phone: input.phone.trim(),
+      role: input.role,
+      creci: input.creci?.trim() || undefined,
+      specialty: input.specialty?.trim() || undefined,
+      city: input.city.trim(),
+      state: input.state.trim().toUpperCase(),
+      companyId,
+      planId: input.role === 'broker' ? (input.planId ?? 'plan_free') : null,
+      status: input.status ?? 'active',
+      password: input.password.trim(),
+    })
+
+    if (companyId) {
+      await repositories.companies.addMember({ companyId, userId: created.id, role: 'admin' })
+    }
+    const roleLabel = input.role === 'admin' ? 'administrador (moderação)' : input.role === 'company' ? 'imobiliária' : 'corretor'
+    await auditService.log(actor, 'user.create', 'users', `Cadastrou ${roleLabel} ${created.name} (${created.email})`, created.id)
+    return created
+  },
+
   async createBroker(input: BrokerInput, actor: Session): Promise<User> {
     if (!can(actor.role, 'master.users')) throw new Error('Você não tem permissão para cadastrar corretores.')
+    if (isSupabaseActive()) {
+      const res = await callAdminUserFunction({
+        action: 'create',
+        role: 'broker',
+        name: input.name.trim(),
+        email: input.email.trim().toLowerCase(),
+        password: input.password?.trim() || `Portal#${Math.floor(100000 + Math.random() * 900000)}`,
+        phone: input.phone.trim(),
+        creci: input.creci,
+        specialty: input.specialty,
+        city: input.city.trim(),
+        state: input.state.trim().toUpperCase(),
+        companyId: input.companyId ?? null,
+        planId: input.planId ?? 'plan_free',
+        status: input.status ?? 'active',
+      })
+      const createdId = String((res.user as { id?: string } | undefined)?.id ?? '')
+      const user = createdId ? await repositories.users.getById(createdId) : await repositories.users.findByEmail(input.email)
+      if (!user) throw new Error('Corretor criado, mas não foi possível carregar o perfil.')
+      await auditService
+        .log(
+          actor,
+          'broker.create',
+          'users',
+          `Cadastrou o corretor ${user.name}${input.companyId ? ' vinculado a uma imobiliária' : ' (autônomo)'}`,
+          user.id,
+        )
+        .catch(() => undefined)
+      return user
+    }
     const user = await repositories.users.create({
       name: input.name,
       email: input.email.trim().toLowerCase(),
@@ -172,17 +314,20 @@ export const userService = {
     const target = await repositories.users.getById(id)
     if (!target) throw new Error('Usuário não encontrado.')
     if (isSupabaseActive()) {
-      const { error } = await getSupabaseClient().auth.resetPasswordForEmail(target.email)
-      if (error) {
-        throw new Error(`Não foi possível disparar o e-mail de redefinição via Supabase Auth: ${error.message}`)
-      }
-      await auditService.log(
-        actor,
-        'user.password_reset',
-        'users',
-        `Enviou link de redefinição de senha para ${target.name} (${target.email})`,
-        id,
-      )
+      await callAdminUserFunction({
+        action: 'reset_password',
+        userId: id,
+        newPassword: sanitizedPassword,
+      })
+      await auditService
+        .log(
+          actor,
+          'user.password_reset',
+          'users',
+          `Redefiniu a senha de acesso de ${target.name} (${target.email})`,
+          id,
+        )
+        .catch(() => undefined)
       return
     }
     await repositories.users.update(id, { password: sanitizedPassword })

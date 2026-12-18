@@ -3,7 +3,7 @@
  * Espelha o futuro schema do Supabase (snake_case nas tabelas, camelCase na aplicação).
  */
 
-export type Role = 'master' | 'broker' | 'company'
+export type Role = 'master' | 'admin' | 'broker' | 'company'
 
 export type EntityStatus = 'active' | 'pending' | 'suspended'
 

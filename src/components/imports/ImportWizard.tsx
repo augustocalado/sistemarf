@@ -40,7 +40,7 @@ interface ImportWizardProps {
 export function ImportWizard({ open, onClose, fixedCompanyId, onImported }: ImportWizardProps) {
   const { session } = useAuth()
   const { toast } = useToast()
-  const isMaster = session?.role === 'master'
+  const isMaster = session?.role === 'master' || session?.role === 'admin'
   const isBroker = session?.role === 'broker'
   const fileInputRef = useRef<HTMLInputElement | null>(null)
 
