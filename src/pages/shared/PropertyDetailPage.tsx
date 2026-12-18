@@ -39,6 +39,7 @@ import { PageHeader, SmartImage } from '@/components/ui/Misc'
 import { DevelopmentStatusBadge, PropertyStatusBadge } from '@/components/ui/StatusBadges'
 import { PropertyCard } from '@/components/property/PropertyCard'
 import { PropertyFormModal } from '@/components/property/PropertyFormModal'
+import { PropertyFeaturesDisplay } from '@/components/property/PropertyFeaturesDisplay'
 import { PROPERTY_PURPOSE_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
 import { canManageProperty } from '@/config/permissions'
 import { useAuth } from '@/contexts/AuthContext'
@@ -334,17 +335,8 @@ export function PropertyDetailPage() {
           {/* Diferenciais */}
           {property.features.length > 0 && (
             <section className="card p-5 sm:p-6">
-              <h2 className="section-title mb-4">Diferenciais e comodidades</h2>
-              <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                {property.features.map((feature) => (
-                  <li key={feature} className="flex items-center gap-2 rounded-xl bg-navy-50/60 px-3 py-2.5 text-[13px] font-medium text-navy-800">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
-                      <Check className="h-3 w-3" />
-                    </span>
-                    {feature}
-                  </li>
-                ))}
-              </ul>
+              <h2 className="section-title mb-4">Comodidades e diferenciais</h2>
+              <PropertyFeaturesDisplay features={property.features} />
             </section>
           )}
 

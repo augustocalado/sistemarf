@@ -17,6 +17,7 @@ import {
   MessageCircle,
   Tag,
 } from 'lucide-react'
+import { PropertyFeaturesDisplay } from '@/components/property/PropertyFeaturesDisplay'
 import { PublicBannerSlot } from '@/components/public/PublicBannerSlot'
 import { PublicPropertyCard } from '@/components/public/PublicPropertyCard'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
@@ -216,15 +217,9 @@ export function PublicPropertyDetailPage() {
             </div>
 
             {property.features.length > 0 && (
-              <div className="mt-6">
-                <h2 className="section-title mb-2.5">Diferenciais</h2>
-                <div className="flex flex-wrap gap-2">
-                  {property.features.map((feat) => (
-                    <Badge key={feat} tone="slate">
-                      {feat}
-                    </Badge>
-                  ))}
-                </div>
+              <div className="mt-6 border-t border-line pt-6">
+                <h2 className="section-title mb-4">Comodidades e diferenciais</h2>
+                <PropertyFeaturesDisplay features={property.features} />
               </div>
             )}
           </section>

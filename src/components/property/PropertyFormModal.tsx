@@ -3,11 +3,13 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { FileUp, ImagePlus, Link2, Lock as LockIcon, MessageCircle, Save, Star, Trash2 } from 'lucide-react'
+import { PropertyFeaturesSelector } from '@/components/property/PropertyFeaturesSelector'
 import { Button } from '@/components/ui/Button'
 import { Input, Select, Textarea } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Feedback'
 import { BRAZILIAN_STATES, PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
+import { splitPropertyFeatures } from '@/config/propertyFeatures'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
@@ -106,6 +108,7 @@ function emptyValues(companyId: string, defaultWhatsapp = ''): FormValues {
 }
 
 function toFormValues(p: Property): FormValues {
+  const { custom } = splitPropertyFeatures(p.features)
   return {
     code: p.code,
     title: p.title,
@@ -132,7 +135,7 @@ function toFormValues(p: Property): FormValues {
     advertiserWhatsapp: p.advertiserWhatsapp ?? '',
     description: p.description,
     pdfUrl: p.pdfUrl ?? '',
-    features: p.features.join(', '),
+    features: custom.join(', '),
   }
 }
 
@@ -154,6 +157,7 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
   const photoInputRef = useRef<HTMLInputElement | null>(null)
   const pdfInputRef = useRef<HTMLInputElement | null>(null)
   const [photos, setPhotos] = useState<PhotoItem[]>([])
+  const [selectedFeatures, setSelectedFeatures] = useState<string[]>([])
   const [compressingPhotos, setCompressingPhotos] = useState(false)
   const [uploadingPdf, setUploadingPdf] = useState(false)
   const r2Enabled = storageService.isCloudflareEnabled()
@@ -200,6 +204,7 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
     if (!open) return
     if (property) {
       reset(toFormValues(property))
+      setSelectedFeatures(splitPropertyFeatures(property.features).selected)
       setPhotos(property.images.map((url) => ({ id: uid('img'), url })))
     } else {
       reset(
@@ -208,6 +213,7 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
           user?.phone ? maskPhone(user.phone) : '',
         ),
       )
+      setSelectedFeatures([])
       setPhotos([])
     }
     setCompressingPhotos(false)
@@ -337,10 +343,15 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
           status: values.status as PropertyStatus,
           pdfUrl: values.pdfUrl.trim() ? normalizeExternalUrl(values.pdfUrl) : undefined,
           images: photos.map((p) => p.url),
-          features: values.features
-            .split(',')
-            .map((s) => s.trim())
-            .filter(Boolean),
+          features: Array.from(
+            new Set([
+              ...selectedFeatures,
+              ...values.features
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean),
+            ]),
+          ),
         },
         session,
         property?.id,
@@ -597,7 +608,14 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
                   </div>
                 )}
               </div>
-              <Input label="Diferenciais" placeholder="Varanda gourmet, Piscina, Portaria 24h" hint="Separe os itens por vírgula." error={errors.features?.message} {...register('features')} />
+              <PropertyFeaturesSelector selected={selectedFeatures} onChange={setSelectedFeatures} />
+              <Input
+                label="Outros diferenciais (opcional)"
+                placeholder="Ex.: Vista panorâmica 360°, Pé-direito duplo"
+                hint="Caso queira acrescentar algum diferencial que não esteja nos checkboxes acima, separe por vírgula."
+                error={errors.features?.message}
+                {...register('features')}
+              />
             </div>
           </section>
         </form>
