@@ -295,10 +295,6 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
       toast.error('Somente quem cadastrou este imóvel pode alterá-lo.')
       return
     }
-    if (isMaster && !values.companyId) {
-      toast.error('Selecione a imobiliária responsável pelo imóvel.')
-      return
-    }
     if (canEditPrivate && values.address.trim().length < 3) {
       toast.error('Informe o endereço do imóvel.')
       return
@@ -313,7 +309,7 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
           developmentId: values.developmentId || null,
           builderId: values.builderId,
           developerId: values.developerId || null,
-          companyId: values.companyId,
+          companyId: values.companyId || null,
           ownerName: values.ownerName.trim(),
           ownerContact: values.ownerContact.trim(),
           state: values.state,
@@ -415,7 +411,7 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
               <Input label="Suítes" type="number" min={0} error={errors.suites?.message} {...register('suites')} />
               <Input label="Banheiros" type="number" min={0} error={errors.bathrooms?.message} {...register('bathrooms')} />
               {isMaster ? (
-                <Select label="Imobiliária responsável" required options={companyOptions} placeholder="Selecione..." error={errors.companyId?.message} {...register('companyId')} />
+                <Select label="Imobiliária responsável" options={companyOptions} placeholder="Nenhuma (opcional)" error={errors.companyId?.message} {...register('companyId')} />
               ) : (
                 <Input
                   label="Imobiliária"

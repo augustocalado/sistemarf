@@ -252,8 +252,8 @@ export const propertyService = {
         payload.companyId = actor.companyId
       } else if (actor.role === 'broker') {
         payload.companyId = current.companyId
-      } else if (!payload.companyId) {
-        throw new Error('Selecione a imobiliária responsável pelo imóvel.')
+      } else {
+        payload.companyId = payload.companyId || null
       }
 
       if (!canViewPropertyPrivateInfo(actor, current)) {
@@ -288,11 +288,11 @@ export const propertyService = {
       payload.companyId = actor.companyId
     } else if (actor.role === 'broker') {
       payload.companyId = actor.companyId ?? null
-    } else if (!payload.companyId) {
-      throw new Error('Selecione a imobiliária responsável pelo imóvel.')
+    } else {
+      payload.companyId = payload.companyId || null
     }
 
-    if (actor.role !== 'master') {
+    if (actor.role !== 'master' && actor.role !== 'admin') {
       if (quota.isBlockedBySubscription) {
         throw new Error(
           `Sua assinatura do plano ${planName} está pendente ou cancelada. Atualize ou regularize seu plano em Minha assinatura para liberar novos cadastros.`,
