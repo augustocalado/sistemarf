@@ -48,7 +48,19 @@ export function PropertyCard({
   const [downloadingSingle, setDownloadingSingle] = useState(false)
   const [downloadingBroker, setDownloadingBroker] = useState(false)
   const canEdit = canManageProperty(session, property)
+  const isOwner = Boolean(session && property.createdByUserId === session.userId)
   const shareText = buildPropertyShareText(property)
+
+  const handleWhatsAppClick = () => {
+    if (isOwner) {
+      openWhatsApp(shareText)
+      return
+    }
+    if (!property.contactPhone) {
+      toast.info('O anunciante não cadastrou número de WhatsApp. Abrindo WhatsApp para escolher o contato.')
+    }
+    openWhatsApp(shareText, property.contactPhone)
+  }
 
   const handleDownloadSingle = async () => {
     setDownloadingSingle(true)
@@ -219,10 +231,16 @@ export function PropertyCard({
           )}
           <button
             type="button"
-            onClick={() => openWhatsApp(shareText)}
+            onClick={handleWhatsAppClick}
             className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition hover:bg-emerald-500 hover:text-white"
-            aria-label="Compartilhar no WhatsApp"
-            title="Compartilhar no WhatsApp"
+            aria-label={isOwner ? 'Compartilhar no WhatsApp' : `Falar no WhatsApp com ${property.contactName}`}
+            title={
+              isOwner
+                ? 'Compartilhar no WhatsApp'
+                : property.contactPhone
+                  ? `Falar no WhatsApp com ${property.contactName} (${property.contactPhone})`
+                  : `Falar no WhatsApp com ${property.contactName}`
+            }
           >
             <MessageCircle className="h-4.5 w-4.5" />
           </button>

@@ -6,6 +6,7 @@ import { repositories } from '@/repositories'
 import type { UserQuery } from '@/repositories'
 import type { EntityStatus, PaginatedResult, Session, User } from '@/types'
 import { auditService } from '@/services/audit/auditService'
+import { buildWelcomeMessageContent, settingsService } from '@/services/settings/settingsService'
 import { validateStrongPassword } from '@/utils/password'
 
 export interface UserView extends User {
@@ -255,6 +256,32 @@ export const userService = {
           amount: plan.priceMonthly,
         })
       }
+    }
+
+    const currentSettings = settingsService.get()
+    if (currentSettings.welcomeMessageEnabled !== false) {
+      const welcome = buildWelcomeMessageContent(user.name, currentSettings)
+      await repositories.adminMessages
+        .create({
+          title: welcome.title,
+          body: welcome.body,
+          category: 'comunicado',
+          scope: 'individual',
+          recipientUserIds: [user.id],
+          senderId: actor.userId,
+          senderName: welcome.senderName,
+        })
+        .catch(() => undefined)
+      await repositories.notifications
+        .create({
+          role: 'broker',
+          targetUserId: user.id,
+          title: welcome.title,
+          message: welcome.body,
+          type: 'success',
+          href: '/corretor/mensagens',
+        })
+        .catch(() => undefined)
     }
 
     await auditService.log(

@@ -133,7 +133,7 @@ export function UnreadAdminMessagesPopup() {
                   <span className="text-[11px] text-slate-400">{formatRelative(msg.createdAt)}</span>
                 </div>
                 <p className="mt-2 text-sm font-bold text-navy-900">{msg.title}</p>
-                <p className="mt-1 text-xs leading-relaxed text-slate-600">{msg.body}</p>
+                <p className="mt-1 whitespace-pre-line text-xs leading-relaxed text-slate-600">{msg.body}</p>
                 {count > 1 && (
                   <div className="mt-2.5 flex justify-end">
                     <Button

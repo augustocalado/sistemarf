@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Cloud, Database, ExternalLink, Globe, HardDrive, ImagePlus, LifeBuoy, RefreshCw, RotateCcw, Save, Settings, ShieldCheck, Smartphone, TriangleExclamationPoint } from 'lucide-react'
+import { Cloud, Database, ExternalLink, Globe, HardDrive, ImagePlus, LifeBuoy, Mail, RefreshCw, RotateCcw, Save, Settings, ShieldCheck, Smartphone, TriangleExclamationPoint } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button, buttonStyles } from '@/components/ui/Button'
 import { Skeleton } from '@/components/ui/Feedback'
-import { Checkbox, Input, Select } from '@/components/ui/Field'
+import { Checkbox, Input, Select, Textarea } from '@/components/ui/Field'
 import { ConfirmDialog } from '@/components/ui/Modal'
 import { PageHeader, ProgressBar } from '@/components/ui/Misc'
 import { env, isR2Active, isSupabaseActive } from '@/config/env'
@@ -47,6 +47,9 @@ const schema = z.object({
   maintenanceMode: z.boolean(),
   notifyNewSubscriptions: z.boolean(),
   notifyOverdueInvoices: z.boolean(),
+  welcomeMessageEnabled: z.boolean(),
+  welcomeMessageTitle: z.string().trim().min(3, 'Informe o título da mensagem de boas-vindas'),
+  welcomeMessageBody: z.string().trim().min(10, 'Escreva o texto da mensagem de boas-vindas (mín. 10 caracteres)'),
 })
 
 type FormValues = z.infer<typeof schema>
@@ -71,6 +74,9 @@ function toFormValues(s: PlatformSettings): FormValues {
     maintenanceMode: s.maintenanceMode,
     notifyNewSubscriptions: s.notifyNewSubscriptions,
     notifyOverdueInvoices: s.notifyOverdueInvoices,
+    welcomeMessageEnabled: s.welcomeMessageEnabled,
+    welcomeMessageTitle: s.welcomeMessageTitle,
+    welcomeMessageBody: s.welcomeMessageBody,
   }
 }
 
@@ -194,6 +200,9 @@ export function SettingsPage() {
       maintenanceMode: values.maintenanceMode,
       notifyNewSubscriptions: values.notifyNewSubscriptions,
       notifyOverdueInvoices: values.notifyOverdueInvoices,
+      welcomeMessageEnabled: values.welcomeMessageEnabled,
+      welcomeMessageTitle: values.welcomeMessageTitle.trim(),
+      welcomeMessageBody: values.welcomeMessageBody.trim(),
     }
     try {
       const saved = await settingsService.save(next)
@@ -509,6 +518,43 @@ export function SettingsPage() {
                 description="Notificar quando uma assinatura ficar vencida ou um pagamento falhar."
                 checked={watch('notifyOverdueInvoices')}
                 onChange={(e) => setValue('notifyOverdueInvoices', e.target.checked, { shouldDirty: true })}
+              />
+            </div>
+          </section>
+
+          <section className="card p-5">
+            <div className="mb-4 flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-accent-50 text-accent-600">
+                <Mail className="h-5 w-5" />
+              </span>
+              <div>
+                <h2 className="section-title">Mensagem automática de boas-vindas</h2>
+                <p className="text-xs text-slate-500">Enviada automaticamente na caixa de mensagens (e exibida em destaque no primeiro acesso) para todo novo cadastrado.</p>
+              </div>
+            </div>
+            <div className="space-y-4">
+              <Checkbox
+                id="welcomeMessageEnabled"
+                label="Enviar mensagem de boas-vindas automaticamente ao cadastrar"
+                description="Todo novo corretor ou imobiliária recebe esta mensagem assim que cria a conta."
+                checked={watch('welcomeMessageEnabled')}
+                onChange={(e) => setValue('welcomeMessageEnabled', e.target.checked, { shouldDirty: true })}
+              />
+              <Input
+                label="Título da mensagem"
+                required
+                placeholder="Bem-vindo(a) ao Portal Litorâneo!"
+                error={errors.welcomeMessageTitle?.message}
+                {...register('welcomeMessageTitle')}
+              />
+              <Textarea
+                label="Texto de boas-vindas"
+                required
+                rows={5}
+                placeholder="Olá, {nome}! Seja bem-vindo(a) ao {plataforma}..."
+                hint="Você pode usar {nome}, {nome_completo} e {plataforma} para personalizar automaticamente."
+                error={errors.welcomeMessageBody?.message}
+                {...register('welcomeMessageBody')}
               />
             </div>
           </section>

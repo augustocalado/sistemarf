@@ -42,9 +42,16 @@ export interface PlatformSettings {
   maintenanceMode: boolean
   notifyNewSubscriptions: boolean
   notifyOverdueInvoices: boolean
+  welcomeMessageEnabled: boolean
+  welcomeMessageTitle: string
+  welcomeMessageBody: string
   defaultCycle: 'monthly' | 'yearly'
   timezone: string
 }
+
+export const DEFAULT_WELCOME_MESSAGE_TITLE = 'Bem-vindo(a) ao Portal Litorâneo!'
+export const DEFAULT_WELCOME_MESSAGE_BODY =
+  'Olá, {nome}! Seja muito bem-vindo(a) ao {plataforma}.\n\nSua conta já está ativa e pronta para uso. Agora você pode cadastrar e divulgar seus imóveis, explorar oportunidades no litoral brasileiro e acompanhar tudo pelo seu painel.\n\nQualquer dúvida, nossa equipe está à disposição. Bons negócios!'
 
 const STORAGE_KEY = 'portallitoraneo:settings:v1'
 export const DEFAULT_LOGO_URL = '/logo-portal-litoraneo.jpg'
@@ -107,8 +114,32 @@ const DEFAULTS: PlatformSettings = {
   maintenanceMode: false,
   notifyNewSubscriptions: true,
   notifyOverdueInvoices: true,
+  welcomeMessageEnabled: true,
+  welcomeMessageTitle: DEFAULT_WELCOME_MESSAGE_TITLE,
+  welcomeMessageBody: DEFAULT_WELCOME_MESSAGE_BODY,
   defaultCycle: 'monthly',
   timezone: 'America/Sao_Paulo',
+}
+
+export function buildWelcomeMessageContent(
+  userName: string,
+  settings: Pick<PlatformSettings, 'platformName' | 'welcomeMessageTitle' | 'welcomeMessageBody'>,
+): { title: string; body: string; senderName: string } {
+  const first = userName.trim().split(/\s+/)[0] || userName.trim() || 'corretor(a)'
+  const fullName = userName.trim() || first
+  const platform = settings.platformName?.trim() || 'Portal Litorâneo'
+  const rawTitle = settings.welcomeMessageTitle?.trim() || DEFAULT_WELCOME_MESSAGE_TITLE
+  const rawBody = settings.welcomeMessageBody?.trim() || DEFAULT_WELCOME_MESSAGE_BODY
+  const replaceTokens = (text: string) =>
+    text
+      .replace(/\{nome_completo\}/gi, fullName)
+      .replace(/\{nome\}/gi, first)
+      .replace(/\{plataforma\}/gi, platform)
+  return {
+    title: replaceTokens(rawTitle),
+    body: replaceTokens(rawBody),
+    senderName: `Equipe ${platform}`,
+  }
 }
 
 let cachedSettings: PlatformSettings | null = null

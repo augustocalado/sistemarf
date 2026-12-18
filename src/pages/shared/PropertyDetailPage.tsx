@@ -115,8 +115,16 @@ export function PropertyDetailPage() {
   const currentImage = images[Math.min(imageIndex, images.length - 1)]
   const isFavorite = favoriteIds.includes(property.id)
   const canEdit = canManageProperty(session, property)
+  const isOwner = Boolean(session && property.createdByUserId === session.userId)
   const shareText = buildPropertyShareText(property)
   const isRent = property.purpose === 'locacao'
+
+  const handleContactWhatsApp = () => {
+    if (!property.contactPhone) {
+      toast.info('O anunciante não cadastrou número de WhatsApp. Abrindo WhatsApp para escolher o contato.')
+    }
+    openWhatsApp(shareText, property.contactPhone)
+  }
 
   const toggleFavorite = async (target: PropertyView) => {
     if (!session || !isBroker) {
@@ -424,15 +432,37 @@ export function PropertyDetailPage() {
             {property.condoFee ? <p className="mt-2 text-xs text-slate-500">Condomínio de {formatCurrency(property.condoFee)}/mês</p> : null}
 
             <div className="mt-5 space-y-2.5">
-              <Button
-                className="w-full"
-                size="lg"
-                variant="success"
-                leftIcon={<MessageCircle className="h-4.5 w-4.5" />}
-                onClick={() => openWhatsApp(shareText)}
-              >
-                Compartilhar no WhatsApp
-              </Button>
+              {isOwner ? (
+                <Button
+                  className="w-full"
+                  size="lg"
+                  variant="success"
+                  leftIcon={<MessageCircle className="h-4.5 w-4.5" />}
+                  onClick={() => openWhatsApp(shareText)}
+                >
+                  Compartilhar no WhatsApp
+                </Button>
+              ) : (
+                <>
+                  <Button
+                    className="w-full"
+                    size="lg"
+                    variant="success"
+                    leftIcon={<MessageCircle className="h-4.5 w-4.5" />}
+                    onClick={handleContactWhatsApp}
+                  >
+                    Falar no WhatsApp
+                  </Button>
+                  <Button
+                    className="w-full"
+                    variant="outline"
+                    leftIcon={<MessageCircle className="h-4 w-4 text-emerald-600" />}
+                    onClick={() => openWhatsApp(shareText)}
+                  >
+                    Compartilhar com cliente
+                  </Button>
+                </>
+              )}
               <Button
                 className="w-full"
                 variant="outline"
@@ -564,10 +594,20 @@ export function PropertyDetailPage() {
               {(property.contactPhone || property.contactEmail) && (
                 <div className="space-y-2 border-t border-line pt-3">
                   {property.contactPhone && (
-                    <a href={`tel:${property.contactPhone.replace(/[^\d+]/g, '')}`} className="flex items-center gap-2 text-slate-600 transition hover:text-navy-900">
-                      <Phone className="h-4 w-4 text-slate-400" />
-                      {property.contactPhone}
-                    </a>
+                    <>
+                      <button
+                        type="button"
+                        onClick={handleContactWhatsApp}
+                        className="flex w-full items-center gap-2 rounded-xl bg-emerald-50/80 px-3 py-2 text-left font-semibold text-emerald-700 transition hover:bg-emerald-100"
+                      >
+                        <MessageCircle className="h-4 w-4 shrink-0 text-emerald-600" />
+                        <span>WhatsApp: {property.contactPhone}</span>
+                      </button>
+                      <a href={`tel:${property.contactPhone.replace(/[^\d+]/g, '')}`} className="flex items-center gap-2 text-slate-600 transition hover:text-navy-900">
+                        <Phone className="h-4 w-4 text-slate-400" />
+                        {property.contactPhone}
+                      </a>
+                    </>
                   )}
                   {property.contactEmail && (
                     <a href={`mailto:${property.contactEmail}`} className="flex items-center gap-2 break-all text-slate-600 transition hover:text-navy-900">

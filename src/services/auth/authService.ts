@@ -4,7 +4,7 @@ import { getSupabaseClient } from '@/lib/supabase'
 import { repositories } from '@/repositories'
 import type { AuthCredentials, Session, SignUpPayload, Subscription, User } from '@/types'
 import { auditService } from '@/services/audit/auditService'
-import { settingsService } from '@/services/settings/settingsService'
+import { buildWelcomeMessageContent, settingsService } from '@/services/settings/settingsService'
 import { validateStrongPassword } from '@/utils/password'
 
 const SESSION_KEY = `${env.storagePrefix}:session:v1`
@@ -275,6 +275,31 @@ export const authService = {
         renewsAt: addDays(getReferenceDate(), status === 'trial' ? trialDays : 30),
         amount: plan.priceMonthly,
       })
+    }
+
+    if (currentSettings.welcomeMessageEnabled !== false) {
+      const welcome = buildWelcomeMessageContent(user.name, currentSettings)
+      await repositories.adminMessages
+        .create({
+          title: welcome.title,
+          body: welcome.body,
+          category: 'comunicado',
+          scope: 'individual',
+          recipientUserIds: [user.id],
+          senderId: 'system',
+          senderName: welcome.senderName,
+        })
+        .catch(() => undefined)
+      await repositories.notifications
+        .create({
+          role: payload.role,
+          targetUserId: user.id,
+          title: welcome.title,
+          message: welcome.body,
+          type: 'success',
+          href: payload.role === 'company' ? '/imobiliaria/mensagens' : '/corretor/mensagens',
+        })
+        .catch(() => undefined)
     }
 
     const session = buildSession(user, 'demo')

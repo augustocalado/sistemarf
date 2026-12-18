@@ -10,6 +10,28 @@ const ALLOWED_ORIGINS = new Set([
 
 const RETENTION_DAYS = 5;
 
+const DEFAULT_WELCOME_TITLE = "Bem-vindo(a) ao Portal Litorâneo!";
+const DEFAULT_WELCOME_BODY =
+  "Olá, {nome}! Seja muito bem-vindo(a) ao {plataforma}.\n\nSua conta já está ativa e pronta para uso. Agora você pode cadastrar e divulgar seus imóveis, explorar oportunidades no litoral brasileiro e acompanhar tudo pelo seu painel.\n\nQualquer dúvida, nossa equipe está à disposição. Bons negócios!";
+
+function buildWelcomeMessage(name: string, settings: Record<string, unknown> | null) {
+  const first = name.trim().split(/\s+/)[0] || name.trim() || "corretor(a)";
+  const fullName = name.trim() || first;
+  const platform = String(settings?.platformName ?? "").trim() || "Portal Litorâneo";
+  const rawTitle = String(settings?.welcomeMessageTitle ?? "").trim() || DEFAULT_WELCOME_TITLE;
+  const rawBody = String(settings?.welcomeMessageBody ?? "").trim() || DEFAULT_WELCOME_BODY;
+  const replaceTokens = (text: string) =>
+    text
+      .replace(/\{nome_completo\}/gi, fullName)
+      .replace(/\{nome\}/gi, first)
+      .replace(/\{plataforma\}/gi, platform);
+  return {
+    title: replaceTokens(rawTitle),
+    body: replaceTokens(rawBody),
+    senderName: `Equipe ${platform}`,
+  };
+}
+
 function corsHeaders(req: Request): Record<string, string> {
   const origin = (req.headers.get("Origin") ?? "").replace(/\/+$/, "");
   const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : "https://www.portallitoraneo.com.br";
@@ -478,6 +500,43 @@ Deno.serve(async (req: Request) => {
           renews_at: renews.toISOString(),
           amount: Number(plan.price_monthly),
         });
+      }
+
+      // Envia mensagem automática de boas-vindas ao novo corretor ou imobiliária
+      const { data: settingsRow } = await adminClient
+        .from("platform_settings")
+        .select("data")
+        .eq("id", "default")
+        .maybeSingle();
+      const settingsData = (settingsRow?.data as Record<string, unknown> | null) ?? null;
+      if (settingsData?.welcomeMessageEnabled !== false) {
+        const welcome = buildWelcomeMessage(name, settingsData);
+        await adminClient
+          .from("admin_messages")
+          .insert({
+            title: welcome.title,
+            body: welcome.body,
+            category: "comunicado",
+            scope: "individual",
+            recipient_user_ids: [newUserId],
+            sender_id: callerProfile.id,
+            sender_name: welcome.senderName,
+            read_by: [],
+          })
+          .then(() => undefined, () => undefined);
+
+        await adminClient
+          .from("notifications")
+          .insert({
+            role,
+            target_user_id: newUserId,
+            title: welcome.title,
+            message: welcome.body,
+            type: "success",
+            href: role === "company" ? "/imobiliaria/mensagens" : "/corretor/mensagens",
+            read_by: [],
+          })
+          .then(() => undefined, () => undefined);
       }
     }
 
