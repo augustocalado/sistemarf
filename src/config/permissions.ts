@@ -19,6 +19,7 @@ export type Permission =
   | 'master.banners'
   | 'master.imports'
   | 'master.reports'
+  | 'master.emails'
   | 'master.settings'
   | 'master.audit'
   // Corretor
@@ -64,6 +65,7 @@ const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     'master.banners',
     'master.imports',
     'master.reports',
+    'master.emails',
     'master.settings',
     'master.audit',
     'property.view',

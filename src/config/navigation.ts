@@ -75,6 +75,7 @@ export const NAVIGATION: Record<Role, NavSection[]> = {
     {
       title: 'Gestão',
       items: [
+        { to: '/master/emails', label: 'E-mails', icon: Mail, permission: 'master.emails', keywords: 'email emails resend enviar receber imoveis caixa de entrada' },
         { to: '/master/relatorios', label: 'Relatórios', icon: ChartColumn, permission: 'master.reports', keywords: 'relatorios indicadores' },
         { to: '/master/logs', label: 'Logs de atividades', icon: ScrollText, permission: 'master.audit', keywords: 'auditoria logs historico' },
         { to: '/master/sobre', label: 'Sobre e Cidades', icon: MapPin, permission: 'master.settings', keywords: 'sobre cidades litoral santos cubatao praia grande regioes' },

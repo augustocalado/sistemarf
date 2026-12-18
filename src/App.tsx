@@ -25,6 +25,7 @@ import { BrokersPage } from '@/pages/master/BrokersPage'
 import { BuildersPage } from '@/pages/master/BuildersPage'
 import { CompaniesPage } from '@/pages/master/CompaniesPage'
 import { DevelopmentsPage } from '@/pages/master/DevelopmentsPage'
+import { EmailsPage } from '@/pages/master/EmailsPage'
 import { MasterDashboard } from '@/pages/master/MasterDashboard'
 import { PaymentsPage } from '@/pages/master/PaymentsPage'
 import { PlansPage } from '@/pages/master/PlansPage'
@@ -158,6 +159,7 @@ export default function App() {
               <Route path="planos" element={<PlansPage />} />
               <Route path="assinaturas" element={<SubscriptionsPage />} />
               <Route path="pagamentos" element={<PaymentsPage />} />
+              <Route path="emails" element={<EmailsPage />} />
               <Route path="relatorios" element={<ReportsPage mode="master" />} />
               <Route path="logs" element={<AuditLogsPage />} />
               <Route path="sobre" element={<AboutManagePage />} />

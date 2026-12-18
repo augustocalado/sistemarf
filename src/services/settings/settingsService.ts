@@ -45,6 +45,8 @@ export interface PlatformSettings {
   welcomeMessageEnabled: boolean
   welcomeMessageTitle: string
   welcomeMessageBody: string
+  resendFromEmail?: string
+  resendReplyTo?: string
   defaultCycle: 'monthly' | 'yearly'
   timezone: string
 }
@@ -117,6 +119,8 @@ const DEFAULTS: PlatformSettings = {
   welcomeMessageEnabled: true,
   welcomeMessageTitle: DEFAULT_WELCOME_MESSAGE_TITLE,
   welcomeMessageBody: DEFAULT_WELCOME_MESSAGE_BODY,
+  resendFromEmail: 'Portal Litorâneo <contato@portallitoraneo.com.br>',
+  resendReplyTo: 'contato@portallitoraneo.com.br',
   defaultCycle: 'monthly',
   timezone: 'America/Sao_Paulo',
 }

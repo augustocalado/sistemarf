@@ -370,6 +370,48 @@ export interface AdminMessage {
   readBy: string[]
 }
 
+export type MasterEmailDirection = 'outbound' | 'inbound'
+export type MasterEmailStatus = 'sent' | 'delivered' | 'received' | 'failed'
+
+export interface EmailPropertySnapshot {
+  id: string
+  code: string
+  title: string
+  price: number
+  purpose: string
+  area: number
+  bedrooms: number
+  suites: number
+  parking: number
+  city: string
+  neighborhood: string
+  state: string
+  imageUrl: string | null
+  publicUrl: string
+  whatsappPhone?: string
+}
+
+export interface MasterEmail {
+  id: string
+  direction: MasterEmailDirection
+  status: MasterEmailStatus
+  resendEmailId?: string | null
+  fromEmail: string
+  toEmails: string[]
+  replyTo?: string | null
+  subject: string
+  bodyText: string
+  bodyHtml: string
+  propertyIds: string[]
+  propertySnapshots: EmailPropertySnapshot[]
+  inReplyToId?: string | null
+  messageId?: string | null
+  isRead: boolean
+  errorMessage?: string | null
+  createdByUserId?: string | null
+  createdAt: string
+}
+
 export type BannerSlot = 'hero_top' | 'hero_bottom' | 'between_sections' | 'mid_showcase' | 'all_pages'
 
 export type BannerPageKey = 'home' | 'imoveis' | 'anuncio' | 'lancamentos' | 'parceiros' | 'cidades' | 'sobre' | 'contato'
