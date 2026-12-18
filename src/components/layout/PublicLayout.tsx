@@ -17,7 +17,6 @@ const PUBLIC_NAV = [
   { to: '/lancamentos', label: 'Lançamentos' },
   { to: '/parceiros', label: 'Parceiros' },
   { to: '/planos', label: 'Planos' },
-  { to: '/cidades', label: 'Cidades e bairros' },
   { to: '/sobre', label: 'Sobre' },
   { to: '/contato', label: 'Contato' },
 ]
@@ -50,7 +49,7 @@ export function PublicLayout() {
                 end={item.end}
                 className={({ isActive }) =>
                   cn(
-                    'rounded-xl px-3.5 py-2 transition',
+                    'rounded-xl px-3.5 py-2 whitespace-nowrap transition',
                     isActive
                       ? 'bg-navy-900 text-white shadow-sm'
                       : 'text-navy-800 hover:bg-navy-50 hover:text-accent-600',
@@ -63,28 +62,24 @@ export function PublicLayout() {
           </nav>
 
           <div className="hidden items-center gap-2.5 lg:flex">
-            <PwaInstallButton variant="button" label="Instalar app" className="h-10" />
             <Link
               to={adminHref}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-navy-900 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-800 active:scale-[0.98]"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-navy-900 px-4 text-sm font-semibold whitespace-nowrap text-white shadow-sm transition hover:bg-navy-800 active:scale-[0.98]"
             >
               <ShieldCheck className="h-4 w-4 text-accent-400" />
               {session ? 'Acessar Painel Admin' : 'Acesso Admin'}
             </Link>
           </div>
 
-          <div className="flex items-center gap-2 lg:hidden">
-            <PwaInstallButton variant="button" label="Instalar" className="h-10 px-3" />
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-white text-navy-800"
-              aria-label="Abrir menu"
-              aria-expanded={mobileMenuOpen}
-            >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen((v) => !v)}
+            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-white text-navy-800 lg:hidden"
+            aria-label="Abrir menu"
+            aria-expanded={mobileMenuOpen}
+          >
+            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
         </div>
 
         {mobileMenuOpen && (
