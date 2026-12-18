@@ -95,9 +95,11 @@ export function PublicPropertyCard({ property }: { property: PropertyView }) {
               {property.purpose === 'locacao' && <span className="text-sm font-semibold text-slate-500">/mês</span>}
             </p>
           </div>
-          <p className="max-w-[44%] truncate text-right text-[11px] font-medium text-slate-400" title={property.builderName}>
-            {property.builderName}
-          </p>
+          {property.builderId && (
+            <p className="max-w-[44%] truncate text-right text-[11px] font-medium text-slate-400" title={property.builderName}>
+              {property.builderName}
+            </p>
+          )}
         </div>
 
         <div className="mt-4 flex items-center gap-2">
@@ -122,10 +124,10 @@ export function PublicPropertyCard({ property }: { property: PropertyView }) {
           )}
           <button
             type="button"
-            onClick={() => openWhatsApp(buildPropertyShareText(property))}
+            onClick={() => openWhatsApp(buildPropertyShareText(property), property.contactPhone)}
             className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition hover:bg-emerald-500 hover:text-white"
-            aria-label="Compartilhar no WhatsApp"
-            title="Compartilhar no WhatsApp"
+            aria-label="Falar no WhatsApp com o anunciante"
+            title="Falar no WhatsApp com o anunciante"
           >
             <MessageCircle className="h-4.5 w-4.5" />
           </button>

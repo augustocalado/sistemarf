@@ -313,6 +313,7 @@ function mapProperty(r: Row): Property {
     createdByUserId: String(r.created_by_user_id ?? ''),
     ownerName: String(priv?.owner_name ?? r.owner_name ?? ''),
     ownerContact: String(priv?.owner_contact ?? r.owner_contact ?? ''),
+    advertiserWhatsapp: r.advertiser_whatsapp ? String(r.advertiser_whatsapp) : '',
     state: String(r.state ?? ''),
     city: String(r.city ?? ''),
     neighborhood: String(r.neighborhood ?? ''),
@@ -360,6 +361,7 @@ function propertyToRow(data: Partial<Property>): Row {
   if (data.status !== undefined) row.status = data.status
   if (data.images !== undefined) row.images = data.images
   if (data.pdfUrl !== undefined) row.pdf_url = data.pdfUrl || null
+  if (data.advertiserWhatsapp !== undefined) row.advertiser_whatsapp = data.advertiserWhatsapp.trim()
   if (data.features !== undefined) row.features = data.features
   return row
 }

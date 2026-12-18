@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { FileUp, ImagePlus, Link2, Lock as LockIcon, Save, Star, Trash2 } from 'lucide-react'
+import { FileUp, ImagePlus, Link2, Lock as LockIcon, MessageCircle, Save, Star, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input, Select, Textarea } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
@@ -16,7 +16,7 @@ import { isValidHttpUrl, normalizeExternalUrl } from '@/services/imports/pdfTabl
 import { propertyService } from '@/services/properties/propertyService'
 import { subscriptionService } from '@/services/subscriptions/subscriptionService'
 import type { Property, PropertyPurpose, PropertyStatus, PropertyType } from '@/types'
-import { parseNumberInput } from '@/utils/format'
+import { maskPhone, parseNumberInput } from '@/utils/format'
 import { uid } from '@/utils/id'
 import { storageService } from '@/services/storage/storageService'
 import { formatFileSize } from '@/utils/images'
@@ -64,6 +64,7 @@ const schema = z.object({
   address: z.string(),
   ownerName: z.string(),
   ownerContact: z.string(),
+  advertiserWhatsapp: z.string().trim(),
   description: z.string().trim().min(20, 'Descreva o imóvel com pelo menos 20 caracteres'),
   pdfUrl: z
     .string()
@@ -73,7 +74,7 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>
 
-function emptyValues(companyId: string): FormValues {
+function emptyValues(companyId: string, defaultWhatsapp = ''): FormValues {
   return {
     code: '',
     title: '',
@@ -97,6 +98,7 @@ function emptyValues(companyId: string): FormValues {
     address: '',
     ownerName: '',
     ownerContact: '',
+    advertiserWhatsapp: defaultWhatsapp,
     description: '',
     pdfUrl: '',
     features: '',
@@ -127,6 +129,7 @@ function toFormValues(p: Property): FormValues {
     address: p.address,
     ownerName: p.ownerName,
     ownerContact: p.ownerContact ?? '',
+    advertiserWhatsapp: p.advertiserWhatsapp ?? '',
     description: p.description,
     pdfUrl: p.pdfUrl ?? '',
     features: p.features.join(', '),
@@ -142,7 +145,7 @@ interface PropertyFormModalProps {
 }
 
 export function PropertyFormModal({ open, onClose, property, defaultCompanyId, onSaved }: PropertyFormModalProps) {
-  const { session } = useAuth()
+  const { session, user } = useAuth()
   const { toast } = useToast()
   const isEdit = Boolean(property)
   const isMaster = session?.role === 'master' || session?.role === 'admin'
@@ -199,11 +202,16 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
       reset(toFormValues(property))
       setPhotos(property.images.map((url) => ({ id: uid('img'), url })))
     } else {
-      reset(emptyValues(defaultCompanyId ?? (isMaster ? '' : (session?.companyId ?? ''))))
+      reset(
+        emptyValues(
+          defaultCompanyId ?? (isMaster ? '' : (session?.companyId ?? '')),
+          user?.phone ? maskPhone(user.phone) : '',
+        ),
+      )
       setPhotos([])
     }
     setCompressingPhotos(false)
-  }, [open, property, defaultCompanyId, isMaster, session?.companyId, reset])
+  }, [open, property, defaultCompanyId, isMaster, session?.companyId, user?.phone, reset])
 
   const handlePhotoFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return
@@ -312,6 +320,7 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
           companyId: values.companyId || null,
           ownerName: values.ownerName.trim(),
           ownerContact: values.ownerContact.trim(),
+          advertiserWhatsapp: values.advertiserWhatsapp.trim(),
           state: values.state,
           city: values.city.trim(),
           neighborhood: values.neighborhood.trim(),
@@ -423,6 +432,24 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
                   readOnly
                 />
               )}
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-emerald-200/80 bg-emerald-50/45 p-4">
+            <h4 className="section-title mb-2 flex items-center gap-2 text-emerald-950">
+              <MessageCircle className="h-4 w-4 text-emerald-600" />
+              WhatsApp de atendimento (quem cadastrou o imóvel)
+            </h4>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="WhatsApp com DDD"
+                type="tel"
+                placeholder="Ex.: (13) 99999-0000"
+                hint="Público: ao clicar no botão do WhatsApp no site, o cliente será direcionado diretamente para este número."
+                error={errors.advertiserWhatsapp?.message}
+                value={watch('advertiserWhatsapp')}
+                onChange={(e) => setValue('advertiserWhatsapp', maskPhone(e.target.value), { shouldDirty: true })}
+              />
             </div>
           </section>
 

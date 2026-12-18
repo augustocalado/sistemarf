@@ -149,6 +149,9 @@ async function enrich(properties: Property[], viewerId?: string): Promise<Proper
       contactEmail = propertyCompany.email ?? ''
     }
 
+    const explicitWhatsapp = p.advertiserWhatsapp?.trim() || ''
+    const resolvedContactPhone = explicitWhatsapp || contactPhone
+
     return {
       ...p,
       address: canViewPrivate ? p.address : '',
@@ -161,7 +164,7 @@ async function enrich(properties: Property[], viewerId?: string): Promise<Proper
       canViewPrivate,
       contactName,
       contactRole,
-      contactPhone,
+      contactPhone: resolvedContactPhone,
       contactEmail,
       contactCreci,
       contactCompanyName,

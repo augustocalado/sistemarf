@@ -119,6 +119,8 @@ export interface Property {
   ownerName: string
   /** Contato do proprietário (telefone/WhatsApp/e-mail) — dado privado, visível apenas para quem cadastrou o imóvel */
   ownerContact: string
+  /** WhatsApp público de atendimento de quem cadastrou o imóvel */
+  advertiserWhatsapp?: string
   state: string
   city: string
   neighborhood: string

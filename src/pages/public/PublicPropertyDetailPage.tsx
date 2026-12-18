@@ -126,7 +126,7 @@ export function PublicPropertyDetailPage() {
               Abrir no painel admin
             </Link>
           )}
-          <Button variant="success" size="sm" leftIcon={<MessageCircle className="h-4 w-4" />} onClick={() => openWhatsApp(shareText)}>
+          <Button variant="success" size="sm" leftIcon={<MessageCircle className="h-4 w-4" />} onClick={() => openWhatsApp(shareText, property.contactPhone)}>
             Falar pelo WhatsApp
           </Button>
         </div>
@@ -244,7 +244,7 @@ export function PublicPropertyDetailPage() {
             )}
 
             <div className="mt-5 space-y-2.5 border-t border-line pt-4">
-              <Button variant="success" className="w-full" leftIcon={<MessageCircle className="h-4 w-4" />} onClick={() => openWhatsApp(shareText)}>
+              <Button variant="success" className="w-full" leftIcon={<MessageCircle className="h-4 w-4" />} onClick={() => openWhatsApp(shareText, property.contactPhone)}>
                 Solicitar atendimento no WhatsApp
               </Button>
               {property.pdfUrl && (
@@ -267,11 +267,13 @@ export function PublicPropertyDetailPage() {
                   Anunciante: <strong>{property.contactName}</strong>
                 </span>
               </p>
-              {property.contactPhone && <p className="text-slate-600">Contato: {property.contactPhone}</p>}
-              <p className="flex items-center gap-2 text-navy-800">
-                <Building className="h-3.5 w-3.5 text-slate-400" />
-                <span>Construtora: {property.builderName}</span>
-              </p>
+              {property.contactPhone && <p className="text-slate-600">WhatsApp: {property.contactPhone}</p>}
+              {property.builderId && (
+                <p className="flex items-center gap-2 text-navy-800">
+                  <Building className="h-3.5 w-3.5 text-slate-400" />
+                  <span>Construtora: {property.builderName}</span>
+                </p>
+              )}
               {development && (
                 <p className="flex items-center gap-2 text-navy-800">
                   <Layers className="h-3.5 w-3.5 text-slate-400" />
