@@ -100,7 +100,7 @@ type LoginValues = z.infer<typeof loginSchema>
 type SignupValues = z.infer<typeof signupSchema>
 
 export function LoginPage() {
-  const { session, login, loginAs, signUp } = useAuth()
+  const { session, user, login, loginAs, signUp } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -184,7 +184,10 @@ export function LoginPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signupRole, mode, plans])
 
-  if (session) return <Navigate to={ROLE_HOME[session.role]} replace />
+  const hasValidSession = Boolean(
+    session && user && user.status === 'active' && (env.dataProvider !== 'supabase' || session.provider === 'supabase'),
+  )
+  if (hasValidSession && user) return <Navigate to={ROLE_HOME[user.role]} replace />
 
   const onLogin = loginForm.handleSubmit(async (values) => {
     try {

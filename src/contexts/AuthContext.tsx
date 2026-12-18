@@ -73,14 +73,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const applySession = useCallback(
-    async (next: Session) => {
-      setSession(next)
-      await loadUser(next)
-      return next
-    },
-    [loadUser],
-  )
+  const applySession = useCallback(async (next: Session) => {
+    const found = await repositories.users.getById(next.userId)
+    if (!found || found.status !== 'active') {
+      await authService.logout()
+      setSession(null)
+      setUser(null)
+      throw new Error('Sua conta está inativa ou não foi encontrada. Fale com o administrador.')
+    }
+    // Atualiza session e user juntos no mesmo ciclo de renderização para evitar
+    // redirecionamento em loop entre LoginPage e RequireAuth.
+    setSession(next)
+    setUser(found)
+    return next
+  }, [])
 
   const login = useCallback(async (credentials: AuthCredentials) => applySession(await authService.login(credentials)), [applySession])
   const loginAs = useCallback(async (userId: string) => applySession(await authService.loginAs(userId)), [applySession])
