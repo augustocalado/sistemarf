@@ -374,7 +374,10 @@ async function handleGetFile(key: string, request: Request, env: Env): Promise<R
   object.writeHttpMetadata(headers)
   headers.set('etag', object.httpEtag)
   headers.set('X-Content-Type-Options', 'nosniff')
-  headers.set('Content-Security-Policy', "default-src 'none'; sandbox")
+  const ct = (headers.get('Content-Type') ?? '').toLowerCase()
+  if (!ct.startsWith('application/pdf')) {
+    headers.set('Content-Security-Policy', "default-src 'none'; sandbox")
+  }
   if (!headers.has('Cache-Control')) {
     headers.set('Cache-Control', 'public, max-age=31536000, immutable')
   }

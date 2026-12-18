@@ -9,18 +9,20 @@ export type StorageProvider = 'local' | 'cloudflare_r2'
 
 const isProdBuild = Boolean(import.meta.env.PROD)
 const rawDataProvider = ((import.meta.env.VITE_DATA_PROVIDER as string | undefined) ?? (isProdBuild ? 'supabase' : 'mock')).trim().toLowerCase()
-const rawStorageProvider = ((import.meta.env.VITE_STORAGE_PROVIDER as string | undefined) ?? 'local').trim().toLowerCase()
+const rawStorageProvider = ((import.meta.env.VITE_STORAGE_PROVIDER as string | undefined) ?? (isProdBuild ? 'cloudflare_r2' : 'local')).trim().toLowerCase()
 
 // URL e chave pública (publishable) do projeto Supabase do Portal Litorâneo.
 // A chave publishable é segura para o navegador; toda a segurança é garantida por Auth JWT + RLS no PostgreSQL.
 // Podem ser sobrescritas a qualquer momento por VITE_SUPABASE_URL e VITE_SUPABASE_ANON_KEY na Vercel/.env.local.
 const DEFAULT_SUPABASE_URL = 'https://fnvuogpmeibmajvdbgdw.supabase.co'
 const DEFAULT_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_0zg0LMypWorqAYnZOevKSA_-VFpw5E9'
+const DEFAULT_R2_UPLOAD_ENDPOINT = 'https://sistemafr-r2-media.portallitoraneo.workers.dev'
+const DEFAULT_R2_PUBLIC_URL = 'https://sistemafr-r2-media.portallitoraneo.workers.dev/files'
 
 const supabaseUrl = ((import.meta.env.VITE_SUPABASE_URL as string | undefined) || DEFAULT_SUPABASE_URL).trim().replace(/\/+$/, '')
 const supabaseAnonKey = ((import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || DEFAULT_SUPABASE_PUBLISHABLE_KEY).trim()
-const r2UploadEndpoint = ((import.meta.env.VITE_R2_UPLOAD_ENDPOINT as string | undefined) ?? '').trim().replace(/\/+$/, '')
-const r2PublicUrl = ((import.meta.env.VITE_R2_PUBLIC_URL as string | undefined) ?? '').trim().replace(/\/+$/, '')
+const r2UploadEndpoint = ((import.meta.env.VITE_R2_UPLOAD_ENDPOINT as string | undefined) || DEFAULT_R2_UPLOAD_ENDPOINT).trim().replace(/\/+$/, '')
+const r2PublicUrl = ((import.meta.env.VITE_R2_PUBLIC_URL as string | undefined) || DEFAULT_R2_PUBLIC_URL).trim().replace(/\/+$/, '')
 
 // Em produção o sistema nunca cai automaticamente em modo demonstração (fail-closed)
 const resolvedDataProvider: DataProvider = isProdBuild
