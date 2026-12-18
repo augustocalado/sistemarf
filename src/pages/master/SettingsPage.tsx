@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -126,6 +126,19 @@ export function SettingsPage() {
     defaultValues: toFormValues(settingsService.get()),
   })
 
+  useEffect(() => {
+    let active = true
+    void settingsService.hydrateFromRemote().then((fresh) => {
+      if (active && !isDirty) {
+        reset(toFormValues(fresh))
+      }
+    })
+    return () => {
+      active = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const currentLogo = watch('logoUrl') || DEFAULT_LOGO_URL
   const currentPwaIcon = watch('pwaIconUrl') || DEFAULT_PWA_ICON_URL
   const currentThemeColor = watch('pwaThemeColor') || '#0b1f3c'
@@ -182,13 +195,17 @@ export function SettingsPage() {
       notifyNewSubscriptions: values.notifyNewSubscriptions,
       notifyOverdueInvoices: values.notifyOverdueInvoices,
     }
-    settingsService.save(next)
-    reset(toFormValues(next))
-    setSavedAt(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))
-    if (session) {
-      await auditService.log(session, 'settings.update', 'settings', 'Atualizou identidade visual, logotipo/PWA e configurações da plataforma')
+    try {
+      const saved = await settingsService.save(next)
+      reset(toFormValues(saved))
+      setSavedAt(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))
+      if (session) {
+        await auditService.log(session, 'settings.update', 'settings', 'Atualizou identidade visual, logotipo/PWA e configurações da plataforma').catch(() => undefined)
+      }
+      toast.success('Configurações, telefone, logotipo e ícone do PWA salvos no banco de dados com sucesso.')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível salvar as configurações no banco de dados.')
     }
-    toast.success('Configurações, logotipo e ícone do PWA atualizados com sucesso.')
   })
 
   const handleReset = async () => {
@@ -196,12 +213,12 @@ export function SettingsPage() {
     setResetting(true)
     try {
       resetDb()
-      settingsService.save(settingsService.defaults)
+      await settingsService.save(settingsService.defaults)
       reset(toFormValues(settingsService.defaults))
-      toast.success('Dados de demonstração restaurados para o estado inicial.')
+      toast.success('Configurações restauradas para o estado padrão.')
       setResetOpen(false)
-    } catch {
-      toast.error('Não foi possível restaurar os dados de demonstração.')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível restaurar as configurações.')
     } finally {
       setResetting(false)
     }
@@ -212,7 +229,7 @@ export function SettingsPage() {
       <PageHeader
         eyebrow="Gestão"
         title="Configurações"
-        subtitle="Preferências gerais da plataforma, regras de cadastro e notificações. No modo demonstração, ficam salvas apenas neste navegador."
+        subtitle="Preferências gerais da plataforma, contatos oficiais, identidade visual, regras de cadastro e integrações sincronizadas no banco de dados."
         actions={
           <Button
             variant="outline"

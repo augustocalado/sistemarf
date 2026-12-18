@@ -273,18 +273,23 @@ export const settingsService = {
     }
   },
 
-  save(settings: PlatformSettings): PlatformSettings {
-    cachedSettings = { ...DEFAULTS, ...settings }
+  async save(settings: PlatformSettings): Promise<PlatformSettings> {
+    const next: PlatformSettings = { ...DEFAULTS, ...settings }
+    if (isSupabaseActive()) {
+      const sb = tryGetSupabaseClient()
+      if (!sb) {
+        throw new Error('Cliente Supabase indisponível. Recarregue a página e tente novamente.')
+      }
+      const { error } = await sb.from('platform_settings').upsert({ id: 'default', data: next }, { onConflict: 'id' })
+      if (error) {
+        throw new Error(error.message || 'Não foi possível salvar as configurações no banco de dados.')
+      }
+    }
+    cachedSettings = next
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(cachedSettings))
     } catch {
       // Armazenamento indisponível — alterações válidas apenas em memória.
-    }
-    if (isSupabaseActive()) {
-      const sb = tryGetSupabaseClient()
-      if (sb) {
-        void sb.from('platform_settings').upsert({ id: 'default', data: cachedSettings }, { onConflict: 'id' })
-      }
     }
     applyBrandingToDocument(cachedSettings)
     listeners.forEach((listener) => listener())

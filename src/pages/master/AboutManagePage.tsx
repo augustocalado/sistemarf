@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useFieldArray, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -53,6 +53,19 @@ export function AboutManagePage() {
     defaultValues: toValues(settingsService.get()),
   })
 
+  useEffect(() => {
+    let active = true
+    void settingsService.hydrateFromRemote().then((fresh) => {
+      if (active && !isDirty) {
+        reset(toValues(fresh))
+      }
+    })
+    return () => {
+      active = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const { fields, append, remove } = useFieldArray({
     control,
     name: 'coastalRegions',
@@ -72,13 +85,17 @@ export function AboutManagePage() {
         cities: item.cities.trim(),
       })),
     }
-    settingsService.save(next)
-    reset(toValues(next))
-    setSavedAt(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))
-    if (session) {
-      await auditService.log(session, 'settings.about', 'settings', 'Atualizou a página Sobre e as cidades do litoral brasileiro')
+    try {
+      const saved = await settingsService.save(next)
+      reset(toValues(saved))
+      setSavedAt(new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }))
+      if (session) {
+        await auditService.log(session, 'settings.about', 'settings', 'Atualizou a página Sobre e as cidades do litoral brasileiro').catch(() => undefined)
+      }
+      toast.success('Página Sobre e cidades do litoral atualizadas com sucesso!')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível salvar as alterações no banco de dados.')
     }
-    toast.success('Página Sobre e cidades do litoral atualizadas com sucesso!')
   })
 
   const handleRestoreDefaults = () => {

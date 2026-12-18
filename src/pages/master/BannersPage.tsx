@@ -294,13 +294,17 @@ export function BannersPage() {
       toast.warning('Mantenha pelo menos uma opção de período para os banners.')
       return
     }
-    const current = settingsService.get()
-    settingsService.save({ ...current, bannerPackages: clean })
-    if (session) {
-      await auditService.log(session, 'settings.banner_pricing', 'banners', 'Atualizou a tabela de valores dos banners')
+    try {
+      const current = settingsService.get()
+      await settingsService.save({ ...current, bannerPackages: clean })
+      if (session) {
+        await auditService.log(session, 'settings.banner_pricing', 'banners', 'Atualizou a tabela de valores dos banners').catch(() => undefined)
+      }
+      toast.success('Valores dos banners atualizados! Corretores e imobiliárias já veem os novos preços.')
+      setPricingModalOpen(false)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível salvar os valores dos banners.')
     }
-    toast.success('Valores dos banners atualizados! Corretores e imobiliárias já veem os novos preços.')
-    setPricingModalOpen(false)
   }
 
   const confirmDelete = async () => {
