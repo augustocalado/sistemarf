@@ -31,6 +31,7 @@ import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
 import { settingsService } from '@/services/settings/settingsService'
 import { cn } from '@/utils/cn'
+import { formatCurrency } from '@/utils/format'
 import { strongPasswordSchema } from '@/utils/password'
 import { applySeoMeta } from '@/utils/seo'
 
@@ -238,7 +239,7 @@ export function LoginPage() {
   )
   const planOptions = eligiblePlans.map((p) => ({
     value: p.id,
-    label: `${p.name} — ${p.priceMonthly === 0 ? 'grátis' : `R$ ${p.priceMonthly.toLocaleString('pt-BR')}/mês`}${p.trialDays > 0 && p.priceMonthly > 0 ? ` · ${p.trialDays} dias grátis` : ''}`,
+    label: `${p.name} — ${p.priceMonthly === 0 ? 'grátis' : `${formatCurrency(p.priceMonthly, true)}/mês`}${p.trialDays > 0 && p.priceMonthly > 0 ? ` · ${p.trialDays} dias grátis` : ''}`,
   }))
   const selectedPlan = eligiblePlans.find((p) => p.id === selectedPlanId) ?? eligiblePlans[0] ?? null
 
@@ -536,7 +537,7 @@ export function LoginPage() {
                       <span className="font-bold text-accent-600">
                         {selectedPlan.priceMonthly === 0
                           ? 'Gratuito'
-                          : `R$ ${selectedPlan.priceMonthly.toLocaleString('pt-BR')}/mês`}
+                          : `${formatCurrency(selectedPlan.priceMonthly, true)}/mês`}
                       </span>
                     </div>
                     <p className="mt-1 text-[11px] text-slate-500">

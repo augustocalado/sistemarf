@@ -105,7 +105,7 @@ export function PublicPlansPage() {
             {activePlans.map((plan) => {
               const role = suggestedRoleForPlan(plan)
               const isFree = plan.priceMonthly === 0
-              const yearlyMonthlyEq = plan.priceYearly > 0 ? Math.round(plan.priceYearly / 12) : 0
+              const yearlyMonthlyEq = plan.priceYearly > 0 ? plan.priceYearly / 12 : 0
               const displayedPrice = isFree ? 0 : cycle === 'yearly' ? yearlyMonthlyEq : plan.priceMonthly
               const signupHref = `/login?modo=cadastro&perfil=${role}&plano=${encodeURIComponent(plan.id)}`
 
@@ -142,15 +142,15 @@ export function PublicPlansPage() {
                         <div>
                           <div className="flex items-baseline gap-1">
                             <span className="font-display text-3xl font-extrabold text-navy-900">
-                              {formatCurrency(displayedPrice)}
+                              {formatCurrency(displayedPrice, true)}
                             </span>
                             <span className="text-xs font-semibold text-slate-500">/mês</span>
                           </div>
                           <p className="mt-1 text-xs text-slate-500">
                             {cycle === 'yearly'
-                              ? `Cobrado anualmente (${formatCurrency(plan.priceYearly)}/ano)`
+                              ? `Cobrado anualmente (${formatCurrency(plan.priceYearly, true)}/ano)`
                               : plan.priceYearly > 0
-                                ? `Ou ${formatCurrency(plan.priceYearly)}/ano no plano anual`
+                                ? `Ou ${formatCurrency(plan.priceYearly, true)}/ano no plano anual`
                                 : 'Cobrança mensal sem fidelidade'}
                           </p>
                           {plan.trialDays > 0 && (

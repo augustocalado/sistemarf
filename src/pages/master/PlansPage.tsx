@@ -16,7 +16,13 @@ import { repositories } from '@/repositories'
 import { subscriptionService } from '@/services/subscriptions/subscriptionService'
 import type { Plan } from '@/types'
 import { cn } from '@/utils/cn'
-import { formatCurrency, parseNumberInput } from '@/utils/format'
+import { formatCurrency, formatCurrencyInput, parseCurrencyInput, parseNumberInput, sanitizeCurrencyInput } from '@/utils/format'
+
+const currencyField = (label: string) =>
+  z.string().refine((v) => {
+    const n = parseCurrencyInput(v.trim())
+    return n !== undefined && n >= 0
+  }, `${label}: informe um valor em R$ válido (ex.: 97,90)`)
 
 const numeric = (label: string, opts: { min?: number; integer?: boolean } = {}) =>
   z.string().refine(
@@ -33,8 +39,8 @@ const numeric = (label: string, opts: { min?: number; integer?: boolean } = {}) 
 const schema = z.object({
   name: z.string().trim().min(3, 'Informe o nome do plano'),
   description: z.string().trim().min(10, 'Descreva o plano com pelo menos 10 caracteres'),
-  priceMonthly: numeric('Valor mensal', { min: 0 }),
-  priceYearly: numeric('Valor anual', { min: 0 }),
+  priceMonthly: currencyField('Valor mensal'),
+  priceYearly: currencyField('Valor anual'),
   users: numeric('Usuários', { min: 1, integer: true }),
   propertyLimit: numeric('Limite de imóveis', { min: 0, integer: true }),
   photoLimit: numeric('Limite de fotos por imóvel', { min: 1, integer: true }),
@@ -66,8 +72,8 @@ function toFormValues(plan: Plan): FormValues {
   return {
     name: plan.name,
     description: plan.description,
-    priceMonthly: String(plan.priceMonthly),
-    priceYearly: String(plan.priceYearly),
+    priceMonthly: formatCurrencyInput(plan.priceMonthly),
+    priceYearly: formatCurrencyInput(plan.priceYearly),
     users: String(plan.users),
     propertyLimit: String(plan.propertyLimit),
     photoLimit: String(plan.photoLimit || 3),
@@ -127,8 +133,8 @@ export function PlansPage() {
       const payload = {
         name: values.name.trim(),
         description: values.description.trim(),
-        priceMonthly: parseNumberInput(values.priceMonthly) ?? 0,
-        priceYearly: parseNumberInput(values.priceYearly) ?? 0,
+        priceMonthly: parseCurrencyInput(values.priceMonthly) ?? 0,
+        priceYearly: parseCurrencyInput(values.priceYearly) ?? 0,
         users: parseNumberInput(values.users) ?? 1,
         propertyLimit: parseNumberInput(values.propertyLimit) ?? 0,
         photoLimit: parseNumberInput(values.photoLimit) ?? 3,
@@ -269,16 +275,16 @@ export function PlansPage() {
 
                 <div className="mt-4">
                   <p className="font-display text-3xl leading-none font-extrabold text-navy-900">
-                    {price === 0 ? 'Grátis' : formatCurrency(price)}
+                    {price === 0 ? 'Grátis' : formatCurrency(price, true)}
                     {price > 0 && <span className="text-sm font-semibold text-slate-400">/{cycle === 'yearly' ? 'ano' : 'mês'}</span>}
                   </p>
                   {cycle === 'yearly' && plan.priceMonthly > 0 && (
                     <p className="mt-1.5 text-[11px] font-medium text-emerald-600">
-                      Equivale a {formatCurrency(Math.round(plan.priceYearly / 12))}/mês
+                      Equivale a {formatCurrency(plan.priceYearly / 12, true)}/mês
                     </p>
                   )}
                   {cycle === 'monthly' && plan.priceYearly > 0 && (
-                    <p className="mt-1.5 text-[11px] text-slate-400">Anual: {formatCurrency(plan.priceYearly)}</p>
+                    <p className="mt-1.5 text-[11px] text-slate-400">Anual: {formatCurrency(plan.priceYearly, true)}</p>
                   )}
                 </div>
 
@@ -379,8 +385,54 @@ export function PlansPage() {
           </div>
           <Textarea label="Descrição curta" required placeholder="Para quem é este plano e qual o principal benefício." error={errors.description?.message} {...register('description')} />
           <div className="grid gap-4 sm:grid-cols-3">
-            <Input label="Valor mensal (R$)" required type="number" min={0} step="0.01" placeholder="97" error={errors.priceMonthly?.message} {...register('priceMonthly')} />
-            <Input label="Valor anual (R$)" required type="number" min={0} step="0.01" placeholder="970" error={errors.priceYearly?.message} {...register('priceYearly')} />
+            <Input
+              label="Valor mensal (R$)"
+              required
+              type="text"
+              inputMode="decimal"
+              leftIcon={<span className="text-xs font-bold text-slate-500">R$</span>}
+              placeholder="97,90"
+              hint="Aceita vírgula ou ponto (ex.: 97,90)."
+              error={errors.priceMonthly?.message}
+              {...register('priceMonthly', {
+                onChange: (e) => {
+                  const sanitized = sanitizeCurrencyInput(e.target.value)
+                  if (sanitized !== e.target.value) {
+                    setValue('priceMonthly', sanitized, { shouldDirty: true, shouldValidate: Boolean(errors.priceMonthly) })
+                  }
+                },
+                onBlur: (e) => {
+                  const parsed = parseCurrencyInput(e.target.value)
+                  if (parsed !== undefined && parsed >= 0) {
+                    setValue('priceMonthly', formatCurrencyInput(parsed), { shouldDirty: true, shouldValidate: true })
+                  }
+                },
+              })}
+            />
+            <Input
+              label="Valor anual (R$)"
+              required
+              type="text"
+              inputMode="decimal"
+              leftIcon={<span className="text-xs font-bold text-slate-500">R$</span>}
+              placeholder="970,00"
+              hint="Aceita vírgula ou ponto (ex.: 1.190,90)."
+              error={errors.priceYearly?.message}
+              {...register('priceYearly', {
+                onChange: (e) => {
+                  const sanitized = sanitizeCurrencyInput(e.target.value)
+                  if (sanitized !== e.target.value) {
+                    setValue('priceYearly', sanitized, { shouldDirty: true, shouldValidate: Boolean(errors.priceYearly) })
+                  }
+                },
+                onBlur: (e) => {
+                  const parsed = parseCurrencyInput(e.target.value)
+                  if (parsed !== undefined && parsed >= 0) {
+                    setValue('priceYearly', formatCurrencyInput(parsed), { shouldDirty: true, shouldValidate: true })
+                  }
+                },
+              })}
+            />
             <Input label="Dias de teste gratuito" required type="number" min={0} step={1} error={errors.trialDays?.message} {...register('trialDays')} />
           </div>
           <div className="grid gap-4 sm:grid-cols-4">

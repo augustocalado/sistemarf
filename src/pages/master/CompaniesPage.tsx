@@ -95,7 +95,7 @@ export function CompaniesPage() {
   }, [debouncedSearch, status])
 
   const planOptions = useMemo(
-    () => (plans ?? []).map((p) => ({ value: p.id, label: `${p.name} — ${p.priceMonthly === 0 ? 'grátis' : `R$ ${p.priceMonthly.toLocaleString('pt-BR')}/mês`}` })),
+    () => (plans ?? []).map((p) => ({ value: p.id, label: `${p.name} — ${p.priceMonthly === 0 ? 'grátis' : `${formatCurrency(p.priceMonthly, true)}/mês`}` })),
     [plans],
   )
 

@@ -13,9 +13,25 @@ const currencyCents = new Intl.NumberFormat('pt-BR', {
   currency: 'BRL',
 })
 
+const decimalBrl = new Intl.NumberFormat('pt-BR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
+
 export function formatCurrency(value: number, withCents = false): string {
-  if (!Number.isFinite(value)) return 'R$ 0'
+  if (!Number.isFinite(value)) return withCents ? 'R$ 0,00' : 'R$ 0'
   return withCents ? currencyCents.format(value) : currency.format(Math.round(value))
+}
+
+/** Formata valor numérico para campo de moeda brasileira sem prefixo (ex.: 97,90 ou 1.290,50). */
+export function formatCurrencyInput(value: number): string {
+  if (!Number.isFinite(value)) return '0,00'
+  return decimalBrl.format(value)
+}
+
+/** Mantém apenas dígitos, vírgula e ponto durante a digitação de valores em Real brasileiro. */
+export function sanitizeCurrencyInput(value: string): string {
+  return value.replace(/[^\d.,]/g, '')
 }
 
 /** Formata valores grandes de forma compacta: R$ 1,2 mi */
@@ -123,9 +139,67 @@ export function maskCreci(value: string): string {
 
 export function parseNumberInput(value: string): number | undefined {
   if (!value) return undefined
-  const normalized = value.replace(/\./g, '').replace(',', '.')
-  const parsed = Number(normalized)
+  const stripped = value.replace(/R\$/gi, '').replace(/[\s\u00A0]+/g, '')
+  if (!stripped || !/\d/.test(stripped)) return undefined
+  if (!/^[+-]?[\d.,]+$/.test(stripped)) return undefined
+
+  const sign = stripped.startsWith('-') ? '-' : ''
+  const unsigned = stripped.replace(/^[+-]/, '')
+  const hasComma = unsigned.includes(',')
+  const hasDot = unsigned.includes('.')
+
+  let normalized = unsigned
+
+  if (hasComma && hasDot) {
+    const lastComma = unsigned.lastIndexOf(',')
+    const lastDot = unsigned.lastIndexOf('.')
+    if (lastComma > lastDot) {
+      const parts = unsigned.split(',')
+      if (parts.length !== 2 || !/^\d{1,3}(\.\d{3})+$/.test(parts[0]) || !/^\d*$/.test(parts[1])) {
+        return undefined
+      }
+      normalized = `${parts[0].replace(/\./g, '')}.${parts[1]}`
+    } else {
+      const parts = unsigned.split('.')
+      if (parts.length !== 2 || !/^\d{1,3}(,\d{3})+$/.test(parts[0]) || !/^\d*$/.test(parts[1])) {
+        return undefined
+      }
+      normalized = `${parts[0].replace(/,/g, '')}.${parts[1]}`
+    }
+  } else if (hasComma) {
+    const parts = unsigned.split(',')
+    if (parts.length === 2) {
+      normalized = `${parts[0]}.${parts[1]}`
+    } else if (/^\d{1,3}(,\d{3})+$/.test(unsigned)) {
+      normalized = unsigned.replace(/,/g, '')
+    } else {
+      return undefined
+    }
+  } else if (hasDot) {
+    const parts = unsigned.split('.')
+    if (parts.length === 2) {
+      const [intPart, fracPart] = parts
+      if (intPart.length >= 1 && intPart.length <= 3 && intPart !== '0' && fracPart.length === 3) {
+        normalized = `${intPart}${fracPart}`
+      } else {
+        normalized = `${intPart}.${fracPart}`
+      }
+    } else if (/^\d{1,3}(\.\d{3})+$/.test(unsigned)) {
+      normalized = unsigned.replace(/\./g, '')
+    } else {
+      return undefined
+    }
+  }
+
+  const parsed = Number(`${sign}${normalized}`)
   return Number.isFinite(parsed) ? parsed : undefined
+}
+
+/** Interpreta valor monetário em Real brasileiro aceitando vírgula ou ponto (ex.: 97,90, 97.90, 1.290,90). */
+export function parseCurrencyInput(value: string): number | undefined {
+  const parsed = parseNumberInput(value)
+  if (parsed === undefined) return undefined
+  return Math.round(parsed * 100) / 100
 }
 
 /** Primeiro nome, usado em saudações e menus */

@@ -21,7 +21,7 @@ import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
 import { userService, type UserView } from '@/services/users/userService'
 import type { EntityStatus, Role } from '@/types'
-import { formatDate, formatDateTime, maskCnpj, maskPhone } from '@/utils/format'
+import { formatCurrency, formatDate, formatDateTime, maskCnpj, maskPhone } from '@/utils/format'
 import { strongPasswordSchema } from '@/utils/password'
 
 const ROLE_TONES: Record<Role, BadgeTone> = {
@@ -226,7 +226,7 @@ export function UsersPage() {
     .filter((p) => (createRole === 'company' ? p.id !== 'plan_free' : true))
     .map((p) => ({
       value: p.id,
-      label: `${p.name} — ${p.priceMonthly === 0 ? 'grátis' : `R$ ${p.priceMonthly.toLocaleString('pt-BR')}/mês`}`,
+      label: `${p.name} — ${p.priceMonthly === 0 ? 'grátis' : `${formatCurrency(p.priceMonthly, true)}/mês`}`,
     }))
 
   const columns: Column<UserView>[] = [

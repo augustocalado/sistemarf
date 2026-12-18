@@ -68,7 +68,7 @@ export function SubscriptionsPage() {
       trial: subs.filter((s) => s.status === 'trial').length,
       pastDue: subs.filter((s) => s.status === 'past_due').length,
       canceled: subs.filter((s) => s.status === 'canceled').length,
-      mrr: Math.round(mrr),
+      mrr: Math.round(mrr * 100) / 100,
     }
   }, [allSubs])
 
@@ -153,7 +153,7 @@ export function SubscriptionsPage() {
       ),
     },
     { key: 'cycle', header: 'Ciclo', hideOnMobile: true, render: (row) => <span className="text-xs text-slate-600">{BILLING_CYCLE_LABELS[row.cycle]}</span> },
-    { key: 'amount', header: 'Valor', render: (row) => <span className="text-[13px] font-semibold whitespace-nowrap text-navy-900">{formatCurrency(row.amount)}</span> },
+    { key: 'amount', header: 'Valor', render: (row) => <span className="text-[13px] font-semibold whitespace-nowrap text-navy-900">{formatCurrency(row.amount, true)}</span> },
     { key: 'status', header: 'Status', render: (row) => <SubscriptionStatusBadge status={row.status} /> },
     {
       key: 'renewsAt',
@@ -246,7 +246,7 @@ export function SubscriptionsPage() {
         <StatCard label="Assinaturas ativas" value={stats.active} icon={<CircleCheckBig className="h-5 w-5" />} tone="green" hint="Em dia e gerando receita" />
         <StatCard label="Em período de teste" value={stats.trial} icon={<Wallet className="h-5 w-5" />} tone="blue" hint="Convertem ao final do trial" />
         <StatCard label="Vencidas" value={stats.pastDue} icon={<Wallet className="h-5 w-5" />} tone="red" hint="Precisam de cobrança" />
-        <StatCard label="Receita mensal recorrente" value={formatCurrency(stats.mrr)} icon={<Wallet className="h-5 w-5" />} tone="navy" hint="Anuais rateadas por mês" />
+        <StatCard label="Receita mensal recorrente" value={formatCurrency(stats.mrr, true)} icon={<Wallet className="h-5 w-5" />} tone="navy" hint="Anuais rateadas por mês" />
       </div>
 
       <div className="card mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-12">
@@ -360,7 +360,7 @@ export function SubscriptionsPage() {
             required
             value={nextPlanId}
             onChange={(e) => setNextPlanId(e.target.value)}
-            options={(plans ?? []).map((p) => ({ value: p.id, label: `${p.name} — ${formatCurrency(nextCycle === 'yearly' ? p.priceYearly : p.priceMonthly)}${nextCycle === 'yearly' ? '/ano' : '/mês'}` }))}
+            options={(plans ?? []).map((p) => ({ value: p.id, label: `${p.name} — ${formatCurrency(nextCycle === 'yearly' ? p.priceYearly : p.priceMonthly, true)}${nextCycle === 'yearly' ? '/ano' : '/mês'}` }))}
           />
           <div>
             <span className="field-label">Ciclo de cobrança</span>
@@ -382,7 +382,7 @@ export function SubscriptionsPage() {
           <div className="rounded-xl bg-navy-50/70 px-4 py-3.5 text-sm">
             <div className="flex items-center justify-between">
               <span className="text-slate-600">Novo valor da cobrança</span>
-              <span className="font-display text-xl font-extrabold text-navy-900">{formatCurrency(estimatedAmount)}</span>
+              <span className="font-display text-xl font-extrabold text-navy-900">{formatCurrency(estimatedAmount, true)}</span>
             </div>
             <div className="mt-1.5 flex items-center justify-between text-xs">
               <span className="text-slate-500">Próxima renovação</span>

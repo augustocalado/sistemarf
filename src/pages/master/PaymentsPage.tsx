@@ -174,10 +174,10 @@ export function PaymentsPage() {
       />
 
       <div className="mb-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard label="Total recebido" value={formatCurrency(stats.paid)} icon={<CircleCheckBig className="h-5 w-5" />} tone="green" hint={`${stats.paidCount} pagamentos confirmados`} />
-        <StatCard label="A receber (pendentes)" value={formatCurrency(stats.pending)} icon={<Clock className="h-5 w-5" />} tone="orange" hint={`${stats.pendingCount} cobranças em aberto`} />
+        <StatCard label="Total recebido" value={formatCurrency(stats.paid, true)} icon={<CircleCheckBig className="h-5 w-5" />} tone="green" hint={`${stats.paidCount} pagamentos confirmados`} />
+        <StatCard label="A receber (pendentes)" value={formatCurrency(stats.pending, true)} icon={<Clock className="h-5 w-5" />} tone="orange" hint={`${stats.pendingCount} cobranças em aberto`} />
         <StatCard label="Falhas de cobrança" value={stats.failedCount} icon={<TriangleExclamationPoint className="h-5 w-5" />} tone="red" hint="Pagamentos recusados" />
-        <StatCard label="Ticket médio" value={formatCurrency(stats.paidCount ? stats.paid / stats.paidCount : 0)} icon={<Wallet className="h-5 w-5" />} tone="navy" hint="Média dos pagamentos confirmados" />
+        <StatCard label="Ticket médio" value={formatCurrency(stats.paidCount ? stats.paid / stats.paidCount : 0, true)} icon={<Wallet className="h-5 w-5" />} tone="navy" hint="Média dos pagamentos confirmados" />
       </div>
 
       <div className="card mb-4 grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-12">

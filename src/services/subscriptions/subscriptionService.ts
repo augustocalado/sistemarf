@@ -355,7 +355,7 @@ export const subscriptionService = {
       dueDate: addDays(3),
       invoiceNumber: nextInvoiceNumber(),
     })
-    await auditService.log(actor, 'payment.create', 'payments', `Gerou a cobrança ${payment.invoiceNumber} de ${formatCurrency(payment.amount)}`, payment.id)
+    await auditService.log(actor, 'payment.create', 'payments', `Gerou a cobrança ${payment.invoiceNumber} de ${formatCurrency(payment.amount, true)}`, payment.id)
     return payment
   },
 
@@ -379,7 +379,7 @@ export const subscriptionService = {
         })
       }
     }
-    await auditService.log(actor, 'payment.confirm', 'payments', `Confirmou o pagamento ${payment.invoiceNumber} de ${formatCurrency(payment.amount)}`, paymentId)
+    await auditService.log(actor, 'payment.confirm', 'payments', `Confirmou o pagamento ${payment.invoiceNumber} de ${formatCurrency(payment.amount, true)}`, paymentId)
     return updated
   },
 
@@ -448,7 +448,7 @@ export const subscriptionService = {
       actor,
       status === 'paid' ? 'payment.mercadopago_paid' : 'payment.mercadopago_pix',
       'payments',
-      `${status === 'paid' ? 'Pagou' : 'Gerou PIX'} ${invoiceNumber} (${formatCurrency(amount)}) via Mercado Pago`,
+      `${status === 'paid' ? 'Pagou' : 'Gerou PIX'} ${invoiceNumber} (${formatCurrency(amount, true)}) via Mercado Pago`,
       payment.id,
     )
     return payment
@@ -481,7 +481,7 @@ export const subscriptionService = {
       status: 'active',
       renewsAt: addDays(activeCycle === 'yearly' ? 365 : 30),
     })
-    await auditService.log(actor, 'payment.mercadopago_paid', 'payments', `Confirmou PIX Mercado Pago ${payment.invoiceNumber} (${formatCurrency(payment.amount)})`, paymentId)
+    await auditService.log(actor, 'payment.mercadopago_paid', 'payments', `Confirmou PIX Mercado Pago ${payment.invoiceNumber} (${formatCurrency(payment.amount, true)})`, paymentId)
     return updated
   },
 }

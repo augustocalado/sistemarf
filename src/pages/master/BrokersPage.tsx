@@ -20,7 +20,7 @@ import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
 import { userService, type UserView } from '@/services/users/userService'
 import type { EntityStatus } from '@/types'
-import { formatDate } from '@/utils/format'
+import { formatCurrency, formatDate } from '@/utils/format'
 
 const brokerSchema = z.object({
   name: z.string().trim().min(3, 'Informe o nome completo'),
@@ -399,7 +399,7 @@ export function BrokersPage() {
             <Select
               label="Plano"
               required
-              options={(plans ?? []).map((p) => ({ value: p.id, label: `${p.name} — ${p.priceMonthly === 0 ? 'grátis' : `R$ ${p.priceMonthly}/mês`}` }))}
+              options={(plans ?? []).map((p) => ({ value: p.id, label: `${p.name} — ${p.priceMonthly === 0 ? 'grátis' : `${formatCurrency(p.priceMonthly, true)}/mês`}` }))}
               error={errors.planId?.message}
               {...register('planId')}
             />

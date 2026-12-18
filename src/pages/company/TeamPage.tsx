@@ -32,7 +32,7 @@ import { repositories } from '@/repositories'
 import { companyService, type TeamMemberView } from '@/services/companies/companyService'
 import { userService } from '@/services/users/userService'
 import { cn } from '@/utils/cn'
-import { formatDate, maskPhone, pluralize } from '@/utils/format'
+import { formatCurrency, formatDate, maskPhone, pluralize } from '@/utils/format'
 
 const newBrokerSchema = z.object({
   name: z.string().trim().min(3, 'Informe o nome completo do corretor'),
@@ -318,7 +318,7 @@ export function TeamPage() {
   const availableBrokers = data?.availableBrokers ?? []
   const planOptions = (data?.plans ?? []).map((p) => ({
     value: p.id,
-    label: `${p.name} — ${p.priceMonthly === 0 ? 'grátis' : `R$ ${p.priceMonthly.toLocaleString('pt-BR')}/mês`}`,
+    label: `${p.name} — ${p.priceMonthly === 0 ? 'grátis' : `${formatCurrency(p.priceMonthly, true)}/mês`}`,
   }))
 
   return (

@@ -286,7 +286,7 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
                 </div>
                 <div className="text-right">
                   <p className="font-display text-3xl leading-none font-extrabold text-navy-900">
-                    {subscription.amount === 0 ? 'Grátis' : formatCurrency(subscription.amount)}
+                    {subscription.amount === 0 ? 'Grátis' : formatCurrency(subscription.amount, true)}
                     {subscription.amount > 0 && <span className="text-sm font-semibold text-slate-400">/{subscription.cycle === 'yearly' ? 'ano' : 'mês'}</span>}
                   </p>
                   {subscription.status !== 'canceled' && (
@@ -311,7 +311,7 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
                   <p>
                     {subscription.status === 'past_due'
                       ? 'Sua assinatura está vencida. Gere uma nova cobrança e regularize o pagamento para manter os recursos premium.'
-                      : `Você está no período de teste gratuito. Ao final, a assinatura será cobrada no valor de ${formatCurrency(subscription.amount)} (${BILLING_CYCLE_LABELS[subscription.cycle].toLowerCase()}).`}
+                      : `Você está no período de teste gratuito. Ao final, a assinatura será cobrada no valor de ${formatCurrency(subscription.amount, true)} (${BILLING_CYCLE_LABELS[subscription.cycle].toLowerCase()}).`}
                   </p>
                 </div>
               )}
@@ -416,7 +416,7 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
                         </p>
                       </div>
                       <div className="text-right">
-                        <p className="text-sm font-bold text-navy-900">{h.amount === 0 ? 'Grátis' : formatCurrency(h.amount)}</p>
+                        <p className="text-sm font-bold text-navy-900">{h.amount === 0 ? 'Grátis' : formatCurrency(h.amount, true)}</p>
                         <SubscriptionStatusBadge status={h.status} />
                       </div>
                     </li>
@@ -500,11 +500,11 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
                   <h3 className="font-display text-lg font-extrabold text-navy-900">{p.name}</h3>
                   <p className="mt-1 text-[13px] leading-relaxed text-slate-500">{p.description}</p>
                   <p className="mt-4 font-display text-3xl leading-none font-extrabold text-navy-900">
-                    {price === 0 ? 'Grátis' : formatCurrency(price)}
+                    {price === 0 ? 'Grátis' : formatCurrency(price, true)}
                     {price > 0 && <span className="text-sm font-semibold text-slate-400">/{cycle === 'yearly' ? 'ano' : 'mês'}</span>}
                   </p>
                   {cycle === 'yearly' && p.priceMonthly > 0 && (
-                    <p className="mt-1.5 text-[11px] font-medium text-emerald-600">Equivale a {formatCurrency(Math.round(p.priceYearly / 12))}/mês</p>
+                    <p className="mt-1.5 text-[11px] font-medium text-emerald-600">Equivale a {formatCurrency(p.priceYearly / 12, true)}/mês</p>
                   )}
                   <dl className="mt-4 grid grid-cols-3 gap-2 text-xs">
                     <div className="rounded-xl bg-navy-50/70 px-2.5 py-2.5">
@@ -625,7 +625,7 @@ export function SubscriptionPage({ holderType }: { holderType: 'user' | 'company
                 <span className="font-display text-2xl font-extrabold text-navy-900">
                   {(cycle === 'yearly' ? confirmPlan.priceYearly : confirmPlan.priceMonthly) === 0
                     ? 'Grátis'
-                    : formatCurrency(cycle === 'yearly' ? confirmPlan.priceYearly : confirmPlan.priceMonthly)}
+                    : formatCurrency(cycle === 'yearly' ? confirmPlan.priceYearly : confirmPlan.priceMonthly, true)}
                 </span>
               </div>
               <div className="mt-1.5 flex items-center justify-between text-xs">
