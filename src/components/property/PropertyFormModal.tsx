@@ -35,7 +35,7 @@ const schema = z.object({
   code: z.string().trim().min(3, 'Informe o código (mín. 3 caracteres)'),
   title: z.string().trim().min(5, 'O título deve ter pelo menos 5 caracteres'),
   companyId: z.string(),
-  builderId: z.string().min(1, 'Selecione a construtora'),
+  builderId: z.string(),
   developerId: z.string(),
   developmentId: z.string(),
   type: z.string().min(1, 'Selecione o tipo'),
@@ -433,7 +433,7 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
           <section>
             <h4 className="section-title mb-3">Construtora, incorporadora e empreendimento</h4>
             <div className="grid gap-4 sm:grid-cols-3">
-              <Select label="Construtora" required options={builderOptions} placeholder="Selecione..." error={errors.builderId?.message} {...register('builderId')} />
+              <Select label="Construtora" options={builderOptions} placeholder="Nenhuma (opcional)" error={errors.builderId?.message} {...register('builderId')} />
               <Select label="Incorporadora" options={developerOptions} placeholder="Nenhuma" error={errors.developerId?.message} {...register('developerId')} />
               <Select label="Empreendimento" options={developmentOptions} placeholder="Sem empreendimento vinculado" error={errors.developmentId?.message} {...register('developmentId')} />
             </div>
