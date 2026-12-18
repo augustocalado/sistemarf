@@ -5,6 +5,7 @@ import { repositories } from '@/repositories'
 import type { AuthCredentials, Session, SignUpPayload, Subscription, User } from '@/types'
 import { auditService } from '@/services/audit/auditService'
 import { settingsService } from '@/services/settings/settingsService'
+import { validateStrongPassword } from '@/utils/password'
 
 const SESSION_KEY = `${env.storagePrefix}:session:v1`
 
@@ -168,6 +169,10 @@ export const authService = {
    */
   async signUp(payload: SignUpPayload): Promise<Session> {
     const email = payload.email.trim().toLowerCase()
+    const passwordError = validateStrongPassword(payload.password)
+    if (passwordError) {
+      throw new Error(passwordError)
+    }
     const currentSettings = env.dataProvider === 'supabase' && isSupabaseConfigured()
       ? await settingsService.hydrateFromRemote()
       : settingsService.get()

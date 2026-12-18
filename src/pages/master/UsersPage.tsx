@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable'
 import { EmptyState } from '@/components/ui/Feedback'
 import { Input, Select } from '@/components/ui/Field'
+import { PasswordRequirements } from '@/components/ui/PasswordRequirements'
 import { ConfirmDialog, Modal } from '@/components/ui/Modal'
 import { Avatar, PageHeader } from '@/components/ui/Misc'
 import { EntityStatusBadge } from '@/components/ui/StatusBadges'
@@ -21,6 +22,7 @@ import { repositories } from '@/repositories'
 import { userService, type UserView } from '@/services/users/userService'
 import type { EntityStatus, Role } from '@/types'
 import { formatDate, formatDateTime, maskCnpj, maskPhone } from '@/utils/format'
+import { strongPasswordSchema } from '@/utils/password'
 
 const ROLE_TONES: Record<Role, BadgeTone> = {
   master: 'navy',
@@ -41,7 +43,7 @@ const createUserSchema = z
     role: z.enum(['admin', 'broker', 'company']),
     name: z.string().trim().min(3, 'Informe o nome completo (mín. 3 caracteres)'),
     email: z.string().trim().email('Informe um e-mail válido'),
-    password: z.string().trim().min(6, 'A senha deve ter pelo menos 6 caracteres'),
+    password: strongPasswordSchema,
     phone: z.string().trim(),
     city: z.string().trim().min(2, 'Informe a cidade'),
     state: z.string().length(2, 'Selecione a UF'),
@@ -130,6 +132,7 @@ export function UsersPage() {
     defaultValues: EMPTY_CREATE_VALUES,
   })
   const createRole = createForm.watch('role')
+  const createPassword = createForm.watch('password')
 
   const refreshAll = () => {
     reload()
@@ -445,7 +448,7 @@ export function UsersPage() {
               label="Senha inicial"
               type={showPassword ? 'text' : 'password'}
               required
-              placeholder="Mínimo 6 caracteres"
+              placeholder="Ex.: Senha@123"
               error={createForm.formState.errors.password?.message}
               rightSlot={
                 <button
@@ -467,6 +470,8 @@ export function UsersPage() {
               onChange={(e) => createForm.setValue('phone', maskPhone(e.target.value), { shouldValidate: true })}
             />
           </div>
+
+          <PasswordRequirements password={createPassword ?? ''} />
 
           {createRole === 'company' && (
             <div className="grid gap-4 sm:grid-cols-2">

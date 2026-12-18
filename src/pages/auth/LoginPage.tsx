@@ -21,6 +21,7 @@ import {
 import { Logo, LogoMark } from '@/components/brand/Logo'
 import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Field'
+import { PasswordRequirements } from '@/components/ui/PasswordRequirements'
 import { ROLE_HOME, ROLE_LABELS, BRAZILIAN_STATES } from '@/config/app'
 import { env } from '@/config/env'
 import { useAuth } from '@/contexts/AuthContext'
@@ -29,6 +30,7 @@ import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
 import { settingsService } from '@/services/settings/settingsService'
 import { cn } from '@/utils/cn'
+import { strongPasswordSchema } from '@/utils/password'
 import { applySeoMeta } from '@/utils/seo'
 
 const DEMO_ACCOUNTS = [
@@ -81,7 +83,7 @@ const signupSchema = z
     phone: z.string().trim().min(10, 'Informe um telefone com DDD'),
     city: z.string().trim().min(2, 'Informe a cidade'),
     state: z.string().length(2, 'Selecione o estado'),
-    password: z.string().min(6, 'A senha deve ter pelo menos 6 caracteres'),
+    password: strongPasswordSchema,
     companyName: z.string(),
     cnpj: z.string(),
     planId: z.string().min(1, 'Selecione um plano'),
@@ -154,6 +156,7 @@ export function LoginPage() {
 
   const signupRole = signupForm.watch('role')
   const selectedPlanId = signupForm.watch('planId')
+  const signupPassword = signupForm.watch('password')
 
   useEffect(() => {
     return applySeoMeta({
@@ -498,12 +501,24 @@ export function LoginPage() {
                     label="Senha"
                     type={showPassword ? 'text' : 'password'}
                     required
-                    placeholder="Mínimo de 6 caracteres"
+                    placeholder="Ex.: Senha@123"
                     error={signupForm.formState.errors.password?.message}
+                    rightSlot={
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((v) => !v)}
+                        className="rounded-lg p-1.5 text-slate-400 transition hover:text-navy-800"
+                        aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+                      >
+                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                      </button>
+                    }
                     {...signupForm.register('password')}
                   />
                   <Select label="Plano" required options={planOptions} error={signupForm.formState.errors.planId?.message} {...signupForm.register('planId')} />
                 </div>
+
+                <PasswordRequirements password={signupPassword ?? ''} />
 
                 {selectedPlan && (
                   <div className="rounded-xl border border-navy-100 bg-navy-50/50 p-3.5 text-xs text-slate-600">

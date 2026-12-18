@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { Check, Copy, Eye, EyeOff, KeyRound, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { Input } from '@/components/ui/Field'
+import { PasswordRequirements } from '@/components/ui/PasswordRequirements'
 import { Modal } from '@/components/ui/Modal'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { userService } from '@/services/users/userService'
+import { generateStrongPassword, validateStrongPassword } from '@/utils/password'
 
 export interface ResetPasswordTarget {
   userId: string
@@ -17,15 +19,6 @@ interface ResetPasswordModalProps {
   target: ResetPasswordTarget | null
   onClose: () => void
   onSuccess?: () => void
-}
-
-function generateTempPassword(): string {
-  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789'
-  let out = 'Fr@'
-  for (let i = 0; i < 6; i += 1) {
-    out += chars.charAt(Math.floor(Math.random() * chars.length))
-  }
-  return out
 }
 
 function ResetPasswordForm({
@@ -46,7 +39,7 @@ function ResetPasswordForm({
   const [saving, setSaving] = useState(false)
 
   const handleGenerate = () => {
-    const generated = generateTempPassword()
+    const generated = generateStrongPassword()
     setPassword(generated)
     setConfirm(generated)
     setShowPassword(true)
@@ -69,8 +62,9 @@ function ResetPasswordForm({
     if (!session) return
 
     const clean = password.trim()
-    if (clean.length < 6) {
-      toast.warning('A nova senha deve ter pelo menos 6 caracteres.')
+    const passwordErr = validateStrongPassword(clean)
+    if (passwordErr) {
+      toast.warning(passwordErr)
       return
     }
     if (clean !== confirm.trim()) {
@@ -124,7 +118,7 @@ function ResetPasswordForm({
           setPassword(e.target.value)
           setCopied(false)
         }}
-        placeholder="Mínimo de 6 caracteres"
+        placeholder="Ex.: Senha@123"
         leftIcon={<KeyRound className="h-4 w-4" />}
         rightSlot={
           <button
@@ -137,6 +131,8 @@ function ResetPasswordForm({
           </button>
         }
       />
+
+      <PasswordRequirements password={password} />
 
       <Input
         label="Confirmar nova senha"

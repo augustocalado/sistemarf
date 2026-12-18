@@ -27,6 +27,15 @@ function json(body: unknown, status: number, req: Request): Response {
   });
 }
 
+function validateStrongPassword(password: string): string | null {
+  if (password.length < 8) return "A senha deve ter pelo menos 8 caracteres.";
+  if (!/[A-ZÀ-ÖØ-Þ]/.test(password)) return "A senha deve conter pelo menos 1 letra maiúscula.";
+  if (!/[a-zß-öø-ÿ]/.test(password)) return "A senha deve conter pelo menos 1 letra minúscula.";
+  if (!/\d/.test(password)) return "A senha deve conter pelo menos 1 número.";
+  if (!/[^a-zA-Z0-9\s]/.test(password)) return "A senha deve conter pelo menos 1 caractere especial ou acentuação (ex.: @, !, #, $).";
+  return null;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders(req) });
@@ -81,7 +90,8 @@ Deno.serve(async (req: Request) => {
   if (name.length < 3) return json({ error: "Informe seu nome completo." }, 400, req);
   if (!email.includes("@")) return json({ error: "Informe um e-mail válido." }, 400, req);
   if (phone.length < 8) return json({ error: "Informe um telefone com DDD." }, 400, req);
-  if (password.length < 6) return json({ error: "A senha deve ter pelo menos 6 caracteres." }, 400, req);
+  const pwdErr = validateStrongPassword(password);
+  if (pwdErr) return json({ error: pwdErr }, 400, req);
   if (city.length < 2 || state.length !== 2) return json({ error: "Informe sua cidade e estado (UF)." }, 400, req);
   if (role === "company") {
     if (companyName.length < 3) return json({ error: "Informe o nome da imobiliária." }, 400, req);

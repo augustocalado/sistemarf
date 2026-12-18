@@ -6,6 +6,7 @@ import { repositories } from '@/repositories'
 import type { UserQuery } from '@/repositories'
 import type { EntityStatus, PaginatedResult, Session, User } from '@/types'
 import { auditService } from '@/services/audit/auditService'
+import { validateStrongPassword } from '@/utils/password'
 
 export interface UserView extends User {
   companyName: string | null
@@ -112,8 +113,9 @@ export const userService = {
     if (!['admin', 'broker', 'company'].includes(input.role)) {
       throw new Error('Perfil inválido. Somente Administrador (não master), Corretor ou Imobiliária podem ser criados aqui.')
     }
-    if (input.password.trim().length < 6) {
-      throw new Error('A senha deve ter pelo menos 6 caracteres.')
+    const passwordError = validateStrongPassword(input.password)
+    if (passwordError) {
+      throw new Error(passwordError)
     }
 
     if (isSupabaseActive()) {
@@ -308,8 +310,9 @@ export const userService = {
       throw new Error('Somente o administrador do sistema pode alterar a senha de outros usuários.')
     }
     const sanitizedPassword = newPassword.trim()
-    if (sanitizedPassword.length < 6) {
-      throw new Error('A nova senha deve ter pelo menos 6 caracteres.')
+    const passwordError = validateStrongPassword(sanitizedPassword)
+    if (passwordError) {
+      throw new Error(passwordError)
     }
     const target = await repositories.users.getById(id)
     if (!target) throw new Error('Usuário não encontrado.')

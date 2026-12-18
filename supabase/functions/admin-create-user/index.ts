@@ -27,6 +27,15 @@ function json(body: unknown, status: number, req: Request): Response {
   });
 }
 
+function validateStrongPassword(password: string): string | null {
+  if (password.length < 8) return "A senha deve ter pelo menos 8 caracteres.";
+  if (!/[A-ZÀ-ÖØ-Þ]/.test(password)) return "A senha deve conter pelo menos 1 letra maiúscula.";
+  if (!/[a-zß-öø-ÿ]/.test(password)) return "A senha deve conter pelo menos 1 letra minúscula.";
+  if (!/\d/.test(password)) return "A senha deve conter pelo menos 1 número.";
+  if (!/[^a-zA-Z0-9\s]/.test(password)) return "A senha deve conter pelo menos 1 caractere especial ou acentuação (ex.: @, !, #, $).";
+  return null;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders(req) });
@@ -81,12 +90,12 @@ Deno.serve(async (req: Request) => {
 
   const action = String(payload.action ?? "create");
 
-  // Ação 1: Redefinir senha de outro usuário diretamente pelo Master
   if (action === "reset_password") {
     const targetUserId = String(payload.userId ?? "").trim();
     const newPassword = String(payload.newPassword ?? "").trim();
-    if (!targetUserId || newPassword.length < 6) {
-      return json({ error: "Informe o usuário e uma nova senha com pelo menos 6 caracteres." }, 400, req);
+    const pwdErr = validateStrongPassword(newPassword);
+    if (!targetUserId || pwdErr) {
+      return json({ error: pwdErr || "Informe o usuário alvo." }, 400, req);
     }
 
     const { data: target } = await adminClient
@@ -135,7 +144,8 @@ Deno.serve(async (req: Request) => {
 
   if (name.length < 3) return json({ error: "Informe o nome completo (mín. 3 caracteres)." }, 400, req);
   if (!email.includes("@")) return json({ error: "Informe um e-mail válido." }, 400, req);
-  if (password.length < 6) return json({ error: "A senha deve ter pelo menos 6 caracteres." }, 400, req);
+  const pwdErr = validateStrongPassword(password);
+  if (pwdErr) return json({ error: pwdErr }, 400, req);
 
   // Verifica duplicidade
   const { data: existing } = await adminClient
