@@ -26,7 +26,7 @@ export function PwaInstallButton({ variant = 'button', className, label = 'Insta
       try {
         const outcome = await triggerInstall()
         if (outcome === 'accepted') {
-          toast.success('Aplicativo instalado! Ele abrirá direto na área de login.')
+          toast.success('Aplicativo instalado! O ícone já está pronto na sua tela inicial.')
         }
       } catch {
         setGuideOpen(true)
@@ -54,7 +54,7 @@ export function PwaInstallButton({ variant = 'button', className, label = 'Insta
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold text-navy-900">Instale o aplicativo no celular ou PC</p>
               <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                Crie o ícone do Portal Litorâneo na sua tela inicial para abrir direto na área de login com acesso rápido.
+                Crie o ícone do Portal Litorâneo na sua tela inicial para navegar imóveis, lançamentos e fazer buscas rápidas.
               </p>
               <div className="mt-3">
                 <Button
@@ -100,7 +100,7 @@ export function PwaInstallButton({ variant = 'button', className, label = 'Insta
         onClose={() => setGuideOpen(false)}
         size="sm"
         title="Instalar Portal Litorâneo"
-        description="O aplicativo instalado abre direto na tela de login."
+        description="Adicione o aplicativo à tela inicial para acesso rápido aos imóveis."
         footer={
           <Button type="button" variant="primary" onClick={() => setGuideOpen(false)}>
             Entendi
@@ -122,7 +122,7 @@ export function PwaInstallButton({ variant = 'button', className, label = 'Insta
                   Role a lista e toque em <strong className="inline-flex items-center gap-1 text-navy-900"><Plus className="h-3.5 w-3.5" /> Adicionar à Tela de Início</strong>.
                 </li>
                 <li>
-                  Toque em <strong className="text-navy-900">Adicionar</strong>. O ícone abrirá direto na área de login.
+                  Toque em <strong className="text-navy-900">Adicionar</strong> para concluir a instalação na tela inicial.
                 </li>
               </ol>
             </div>

@@ -166,7 +166,7 @@ export function applyBrandingToDocument(settings: PlatformSettings): void {
   const themeEl = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
   if (themeEl) themeEl.content = settings.pwaThemeColor || '#0b1f3c'
 
-  // Mantém o /manifest.webmanifest estático (start_url: "/login") intacto, pois o Chrome/Edge
+  // Mantém o /manifest.webmanifest estático (start_url: "/") intacto, pois o Chrome/Edge
   // exige URL HTTP/HTTPS real (nunca blob:) para liberar o prompt nativo de instalação do PWA.
   const manifestEl = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
   if (manifestEl && manifestEl.getAttribute('href') !== '/manifest.webmanifest') {

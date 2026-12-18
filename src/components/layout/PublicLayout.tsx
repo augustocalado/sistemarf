@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Mail, MapPin, Menu, Phone, ShieldCheck, X } from 'lucide-react'
 import { Logo } from '@/components/brand/Logo'
+import { PublicBottomNav } from '@/components/pwa/PublicBottomNav'
 import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
 import { APP_NAME, APP_SLOGAN, ROLE_HOME } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
@@ -36,7 +37,7 @@ export function PublicLayout() {
   }, [pathname])
 
   return (
-    <div className="flex min-h-screen flex-col bg-surface text-navy-900">
+    <div className="flex min-h-screen flex-col bg-surface pb-16 text-navy-900 lg:pb-0">
       <header className="sticky top-0 z-40 border-b border-line/80 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex min-h-22 max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:min-h-24 sm:px-6 lg:px-8">
           <Logo size="md" to="/" />
@@ -62,6 +63,7 @@ export function PublicLayout() {
           </nav>
 
           <div className="hidden items-center gap-2.5 lg:flex">
+            <PwaInstallButton variant="button" label="Instalar app" className="h-10" />
             <Link
               to={adminHref}
               className="inline-flex h-10 items-center gap-2 rounded-xl bg-navy-900 px-4 text-sm font-semibold text-white shadow-sm transition hover:bg-navy-800 active:scale-[0.98]"
@@ -71,15 +73,18 @@ export function PublicLayout() {
             </Link>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen((v) => !v)}
-            className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-white text-navy-800 lg:hidden"
-            aria-label="Abrir menu"
-            aria-expanded={mobileMenuOpen}
-          >
-            {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+          <div className="flex items-center gap-2 lg:hidden">
+            <PwaInstallButton variant="button" label="Instalar" className="h-10 px-3" />
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-line bg-white text-navy-800"
+              aria-label="Abrir menu"
+              aria-expanded={mobileMenuOpen}
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+          </div>
         </div>
 
         {mobileMenuOpen && (
@@ -110,7 +115,7 @@ export function PublicLayout() {
                   <ShieldCheck className="h-4 w-4 text-accent-400" />
                   {session ? 'Acessar Painel Admin' : 'Acesso Admin'}
                 </Link>
-                <PwaInstallButton variant="button" className="h-11 w-full text-sm" label="Instalar aplicativo (Login)" />
+                <PwaInstallButton variant="button" className="h-11 w-full text-sm" label="Instalar aplicativo" />
               </div>
             </div>
           </div>
@@ -207,6 +212,8 @@ export function PublicLayout() {
           </div>
         </div>
       </footer>
+
+      <PublicBottomNav />
     </div>
   )
 }

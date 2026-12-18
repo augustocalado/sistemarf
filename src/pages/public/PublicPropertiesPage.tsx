@@ -16,7 +16,13 @@ import { applySeoMeta } from '@/utils/seo'
 
 export function PublicPropertiesPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const [termInput, setTermInput] = useState(searchParams.get('term') ?? '')
+  const urlTerm = searchParams.get('term') ?? ''
+  const [termInput, setTermInput] = useState(urlTerm)
+  const [lastUrlTerm, setLastUrlTerm] = useState(urlTerm)
+  if (urlTerm !== lastUrlTerm) {
+    setLastUrlTerm(urlTerm)
+    setTermInput(urlTerm)
+  }
   const debouncedTerm = useDebounce(termInput, 250)
   const [limit, setLimit] = useState(12)
 

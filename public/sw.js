@@ -1,4 +1,4 @@
-const CACHE_NAME = 'portal-litoraneo-pwa-v3'
+const CACHE_NAME = 'portal-litoraneo-pwa-v4'
 const PRECACHE_URLS = [
   '/manifest.webmanifest',
   '/pwa-icon-192.png',

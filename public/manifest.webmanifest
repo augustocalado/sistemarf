@@ -1,9 +1,9 @@
 {
-  "id": "/login",
-  "name": "Portal Litorâneo — Área do Parceiro",
+  "id": "/",
+  "name": "Portal Litorâneo",
   "short_name": "Portal Litorâneo",
-  "description": "Acesse seu painel de corretor, imobiliária ou administração do Portal Litorâneo direto pelo aplicativo.",
-  "start_url": "/login",
+  "description": "Imóveis à venda, locação e lançamentos em todas as cidades do litoral brasileiro.",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
@@ -33,15 +33,21 @@
   ],
   "shortcuts": [
     {
-      "name": "Entrar no sistema",
-      "short_name": "Login",
-      "url": "/login",
+      "name": "Início",
+      "short_name": "Home",
+      "url": "/",
       "icons": [{ "src": "/pwa-icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
       "name": "Ver imóveis",
       "short_name": "Imóveis",
       "url": "/imoveis",
+      "icons": [{ "src": "/pwa-icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Lançamentos",
+      "short_name": "Lançamentos",
+      "url": "/lancamentos",
       "icons": [{ "src": "/pwa-icon-192.png", "sizes": "192x192", "type": "image/png" }]
     }
   ]
