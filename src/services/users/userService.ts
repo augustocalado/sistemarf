@@ -99,6 +99,12 @@ export const userService = {
     return { ...page, data: await enrichUsers(page.data) }
   },
 
+  async listScheduledDeletions(): Promise<UserView[]> {
+    if (!isSupabaseActive()) return []
+    const page = await repositories.users.list({ onlyDeleted: true, pageSize: 200 })
+    return enrichUsers(page.data)
+  },
+
   async getById(id: string): Promise<UserView | null> {
     const user = await repositories.users.getById(id)
     if (!user) return null
@@ -343,13 +349,44 @@ export const userService = {
     )
   },
 
-  async remove(id: string, actor: Session): Promise<void> {
+  async remove(id: string, actor: Session): Promise<{ purgeAfter?: string }> {
     if (!can(actor.role, 'master.users')) throw new Error('Você não tem permissão para excluir usuários.')
     if (actor.userId === id) throw new Error('Você não pode excluir a sua própria conta.')
     const target = await repositories.users.getById(id)
     if (!target) throw new Error('Usuário não encontrado.')
-    await repositories.users.remove(id)
-    await auditService.log(actor, 'user.delete', 'users', `Excluiu o usuário ${target.name}`, id)
+    let purgeAfter: string | undefined
+    if (isSupabaseActive()) {
+      const res = await callAdminUserFunction({ action: 'delete_user', userId: id })
+      if (typeof res.purgeAfter === 'string') purgeAfter = res.purgeAfter
+    } else {
+      await repositories.users.remove(id)
+    }
+    await auditService
+      .log(
+        actor,
+        'user.delete',
+        'users',
+        `Excluiu o usuário ${target.name} (${target.email}) do Auth e agendou limpeza total de todos os dados em 5 dias`,
+        id,
+      )
+      .catch(() => undefined)
+    return { purgeAfter }
+  },
+
+  async purgeNow(id: string, actor: Session): Promise<void> {
+    if (!can(actor.role, 'master.users')) throw new Error('Você não tem permissão para purgar dados de usuários.')
+    if (actor.userId === id) throw new Error('Você não pode excluir a sua própria conta.')
+    const target = await repositories.users.getById(id)
+    if (isSupabaseActive()) {
+      await callAdminUserFunction({ action: 'purge_user_now', userId: id })
+    } else if (target) {
+      await repositories.users.remove(id)
+    }
+    if (target) {
+      await auditService
+        .log(actor, 'user.purge', 'users', `Excluiu definitivamente todos os dados vinculados a ${target.name} (${target.email})`, id)
+        .catch(() => undefined)
+    }
   },
 
   async updateProfile(

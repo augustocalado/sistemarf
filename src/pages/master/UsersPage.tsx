@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Ban, BuildingComplex, Eye, EyeOff, House, KeyRound, Plus, Search, Shield, ShieldCheck, Trash, UserCheck, UserRound, Users as UsersIcon } from 'lucide-react'
+import { Ban, BuildingComplex, Clock, Eye, EyeOff, House, KeyRound, Plus, Search, Shield, ShieldCheck, Trash, UserCheck, UserRound, Users as UsersIcon } from 'lucide-react'
 import { ResetPasswordModal, type ResetPasswordTarget } from '@/components/master/ResetPasswordModal'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -91,6 +91,7 @@ export function UsersPage() {
   const [viewing, setViewing] = useState<UserView | null>(null)
   const [resetTarget, setResetTarget] = useState<ResetPasswordTarget | null>(null)
   const [deleting, setDeleting] = useState<UserView | null>(null)
+  const [purging, setPurging] = useState<UserView | null>(null)
   const [createOpen, setCreateOpen] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -127,6 +128,8 @@ export function UsersPage() {
     [],
   )
 
+  const { data: scheduledDeletions, reload: reloadScheduled } = useQuery(() => userService.listScheduledDeletions(), [])
+
   const createForm = useForm<CreateUserValues>({
     resolver: zodResolver(createUserSchema),
     defaultValues: EMPTY_CREATE_VALUES,
@@ -137,6 +140,7 @@ export function UsersPage() {
   const refreshAll = () => {
     reload()
     reloadSummary()
+    reloadScheduled()
   }
 
   const openCreateModal = () => {
@@ -191,11 +195,28 @@ export function UsersPage() {
     setBusy(true)
     try {
       await userService.remove(deleting.id, session)
-      toast.success(`Usuário ${deleting.name} excluído.`)
+      toast.success(
+        `Acesso de ${deleting.name} removido imediatamente do Supabase Auth. Todos os dados vinculados serão excluídos automaticamente em 5 dias.`,
+      )
       setDeleting(null)
       refreshAll()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível excluir o usuário.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const confirmPurgeNow = async () => {
+    if (!session || !purging) return
+    setBusy(true)
+    try {
+      await userService.purgeNow(purging.id, session)
+      toast.success(`Todos os registros vinculados a ${purging.name} foram excluídos definitivamente do banco de dados.`)
+      setPurging(null)
+      refreshAll()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível concluir a limpeza definitiva.')
     } finally {
       setBusy(false)
     }
@@ -382,6 +403,50 @@ export function UsersPage() {
           ) : undefined
         }
       />
+
+      {scheduledDeletions && scheduledDeletions.length > 0 && (
+        <section className="card mt-6 border-amber-200/90 bg-amber-50/40 p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex items-start gap-3">
+              <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700">
+                <Clock className="h-4.5 w-4.5" />
+              </span>
+              <div>
+                <h2 className="text-sm font-bold text-navy-900">
+                  Exclusões agendadas — limpeza automática em 5 dias ({scheduledDeletions.length})
+                </h2>
+                <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                  Estes usuários já foram removidos do Supabase Auth e ocultados do site. Imóveis, banners, assinaturas, pagamentos, PDFs e demais registros ligados a eles serão apagados definitivamente na data indicada.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div className="mt-4 divide-y divide-amber-200/70 rounded-xl border border-amber-200/80 bg-white">
+            {scheduledDeletions.map((u) => (
+              <div key={u.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs">
+                <div className="min-w-0">
+                  <p className="font-semibold text-navy-900">
+                    {u.name} <span className="font-normal text-slate-500">({u.email})</span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-slate-500">
+                    {ROLE_LABELS[u.role]} · {u.propertiesCount} imóvel(is) · Limpeza definitiva prevista:{' '}
+                    <strong className="text-amber-800">{u.purgeAfter ? formatDateTime(u.purgeAfter) : 'em até 5 dias'}</strong>
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<Trash className="h-3.5 w-3.5 text-red-600" />}
+                  onClick={() => setPurging(u)}
+                >
+                  Excluir tudo agora
+                </Button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Modal de criação de usuário (Admin não master / Corretor / Imobiliária) */}
       <Modal
@@ -598,8 +663,18 @@ export function UsersPage() {
         onConfirm={confirmDelete}
         loading={busy}
         title="Excluir usuário"
-        message={`Tem certeza que deseja excluir a conta de ${deleting?.name ?? ''}? O acesso à plataforma será removido imediatamente.`}
+        message={`Tem certeza que deseja excluir a conta de ${deleting?.name ?? ''}? O acesso será removido imediatamente do sistema e do Supabase Auth. Todos os imóveis, banners, assinaturas, PDFs e demais registros ligados a este usuário ficarão ocultos agora e serão excluídos definitivamente do banco de dados após 5 dias.`}
         confirmLabel="Excluir usuário"
+      />
+
+      <ConfirmDialog
+        open={Boolean(purging)}
+        onClose={() => setPurging(null)}
+        onConfirm={confirmPurgeNow}
+        loading={busy}
+        title="Excluir todos os dados agora"
+        message={`Deseja antecipar a exclusão definitiva de ${purging?.name ?? ''}? Esta ação remove imediatamente e sem possibilidade de recuperação todos os imóveis, banners, PDFs, assinaturas, pagamentos, logs e empresa exclusiva ligados a este usuário.`}
+        confirmLabel="Excluir definitivamente"
       />
 
       <ResetPasswordModal target={resetTarget} onClose={() => setResetTarget(null)} onSuccess={refreshAll} />

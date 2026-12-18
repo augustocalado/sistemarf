@@ -8,6 +8,8 @@ const ALLOWED_ORIGINS = new Set([
   "http://127.0.0.1:5173",
 ]);
 
+const RETENTION_DAYS = 5;
+
 function corsHeaders(req: Request): Record<string, string> {
   const origin = (req.headers.get("Origin") ?? "").replace(/\/+$/, "");
   const allowOrigin = ALLOWED_ORIGINS.has(origin) ? origin : "https://www.portallitoraneo.com.br";
@@ -34,6 +36,22 @@ function validateStrongPassword(password: string): string | null {
   if (!/\d/.test(password)) return "A senha deve conter pelo menos 1 número.";
   if (!/[^a-zA-Z0-9\s]/.test(password)) return "A senha deve conter pelo menos 1 caractere especial ou acentuação (ex.: @, !, #, $).";
   return null;
+}
+
+async function isSoleActiveCompanyMember(
+  adminClient: ReturnType<typeof createClient>,
+  companyId: string | null | undefined,
+  userId: string,
+): Promise<boolean> {
+  if (!companyId) return false;
+  const { count: otherUsers } = await adminClient
+    .from("users")
+    .select("id", { count: "exact", head: true })
+    .eq("company_id", companyId)
+    .neq("id", userId)
+    .is("deleted_at", null);
+
+  return (otherUsers ?? 0) === 0;
 }
 
 Deno.serve(async (req: Request) => {
@@ -77,6 +95,7 @@ Deno.serve(async (req: Request) => {
     .from("users")
     .select("id, name, role, status")
     .or(`id.eq.${authData.user.id},auth_user_id.eq.${authData.user.id}`)
+    .is("deleted_at", null)
     .maybeSingle();
 
   if (!callerProfile || callerProfile.role !== "master" || callerProfile.status !== "active") {
@@ -90,6 +109,214 @@ Deno.serve(async (req: Request) => {
 
   const action = String(payload.action ?? "create");
 
+  // Ação 1: Excluir usuário — remove IMEDIATAMENTE do Supabase Auth, oculta tudo da vitrine
+  // e agenda a exclusão definitiva de TODOS os registros ligados a ele após 5 dias via pg_cron.
+  if (action === "delete_user") {
+    const targetUserId = String(payload.userId ?? "").trim();
+    if (!targetUserId) {
+      return json({ error: "Informe o usuário a ser excluído." }, 400, req);
+    }
+    if (targetUserId === callerProfile.id || targetUserId === authData.user.id) {
+      return json({ error: "Você não pode excluir sua própria conta." }, 400, req);
+    }
+
+    const { data: target } = await adminClient
+      .from("users")
+      .select("id, auth_user_id, email, role, company_id")
+      .eq("id", targetUserId)
+      .maybeSingle();
+
+    const authId = target?.auth_user_id || target?.id || targetUserId;
+
+    // 1. Remove imediatamente do Supabase Auth (não consegue mais autenticar)
+    const { error: delAuthErr } = await adminClient.auth.admin.deleteUser(authId);
+    if (delAuthErr && !delAuthErr.message?.toLowerCase().includes("not found")) {
+      return json({ error: delAuthErr.message || "Erro ao excluir usuário no Supabase Auth." }, 400, req);
+    }
+
+    const now = new Date();
+    const purgeDate = new Date(now.getTime() + RETENTION_DAYS * 24 * 60 * 60 * 1000);
+    const nowIso = now.toISOString();
+    const purgeAfterIso = purgeDate.toISOString();
+
+    if (target) {
+      // 2. Marca usuário em quarentena de 5 dias (libera o e-mail e oculta imediatamente imóveis)
+      const { error: markErr } = await adminClient
+        .from("users")
+        .update({
+          status: "suspended",
+          auth_user_id: null,
+          deleted_at: nowIso,
+          purge_after: purgeAfterIso,
+        })
+        .eq("id", targetUserId);
+      if (markErr) {
+        return json({ error: markErr.message || "Erro ao agendar exclusão do usuário." }, 400, req);
+      }
+
+      // 3. Desativa imediatamente banners solicitados pelo usuário e cancela assinaturas
+      await adminClient.from("promotional_banners").update({ active: false }).eq("requested_by_user_id", targetUserId);
+      await adminClient
+        .from("subscriptions")
+        .update({ status: "canceled" })
+        .eq("holder_type", "user")
+        .eq("holder_id", targetUserId);
+
+      // 4. Se era o único membro ativo da imobiliária, suspende imediatamente a imobiliária e sua assinatura
+      const soleMember = await isSoleActiveCompanyMember(adminClient, target.company_id, targetUserId);
+      if (soleMember && target.company_id) {
+        await adminClient.from("companies").update({ status: "suspended" }).eq("id", target.company_id);
+        await adminClient
+          .from("subscriptions")
+          .update({ status: "canceled" })
+          .eq("holder_type", "company")
+          .eq("holder_id", target.company_id);
+      }
+    }
+
+    return json(
+      {
+        ok: true,
+        deletedId: targetUserId,
+        deletedAt: nowIso,
+        purgeAfter: purgeAfterIso,
+        retentionDays: RETENTION_DAYS,
+      },
+      200,
+      req,
+    );
+  }
+
+  // Ação 2: Purga imediata (opcional para Master limpar antes dos 5 dias)
+  if (action === "purge_user_now") {
+    const targetUserId = String(payload.userId ?? "").trim();
+    if (!targetUserId) {
+      return json({ error: "Informe o usuário a ser excluído definitivamente." }, 400, req);
+    }
+    if (targetUserId === callerProfile.id || targetUserId === authData.user.id) {
+      return json({ error: "Você não pode excluir sua própria conta." }, 400, req);
+    }
+
+    const { data: target } = await adminClient
+      .from("users")
+      .select("id, auth_user_id, company_id, avatar_url")
+      .eq("id", targetUserId)
+      .maybeSingle();
+
+    const authId = target?.auth_user_id || target?.id || targetUserId;
+    await adminClient.auth.admin.deleteUser(authId).catch(() => undefined);
+
+    if (target) {
+      const companyId = target.company_id as string | null;
+      const deleteCompany = await isSoleActiveCompanyMember(adminClient, companyId, targetUserId);
+
+      // Coleta imóveis ligados ao usuário (e à empresa órfã)
+      const { data: userProps } = await adminClient
+        .from("properties")
+        .select("id, images, pdf_url")
+        .eq("created_by_user_id", targetUserId);
+
+      let companyProps: Array<{ id: string; images?: string[]; pdf_url?: string | null }> = [];
+      if (deleteCompany && companyId) {
+        const { data } = await adminClient.from("properties").select("id, images, pdf_url").eq("company_id", companyId);
+        companyProps = (data ?? []) as typeof companyProps;
+      }
+
+      const propMap = new Map<string, { images?: string[]; pdf_url?: string | null }>();
+      for (const p of [...(userProps ?? []), ...companyProps]) {
+        propMap.set(String(p.id), p);
+      }
+      const propIds = Array.from(propMap.keys());
+
+      // Registra URLs externas de mídia para limpeza de storage
+      const mediaUrls: string[] = [];
+      if (typeof target.avatar_url === "string" && target.avatar_url.startsWith("http")) {
+        mediaUrls.push(target.avatar_url);
+      }
+      for (const p of propMap.values()) {
+        if (Array.isArray(p.images)) {
+          for (const url of p.images) {
+            if (typeof url === "string" && url.startsWith("http")) mediaUrls.push(url);
+          }
+        }
+        if (typeof p.pdf_url === "string" && p.pdf_url.startsWith("http")) {
+          mediaUrls.push(p.pdf_url);
+        }
+      }
+
+      const { data: userBanners } = await adminClient
+        .from("promotional_banners")
+        .select("id, image_url")
+        .eq("requested_by_user_id", targetUserId);
+      for (const b of userBanners ?? []) {
+        if (typeof b.image_url === "string" && b.image_url.startsWith("http")) mediaUrls.push(b.image_url);
+      }
+
+      const { data: userPdfs } = await adminClient
+        .from("pdf_table_links")
+        .select("id, pdf_url")
+        .eq("created_by_user_id", targetUserId);
+      for (const pdf of userPdfs ?? []) {
+        if (typeof pdf.pdf_url === "string" && pdf.pdf_url.startsWith("http")) mediaUrls.push(pdf.pdf_url);
+      }
+
+      if (deleteCompany && companyId) {
+        const { data: comp } = await adminClient.from("companies").select("logo_url").eq("id", companyId).maybeSingle();
+        if (typeof comp?.logo_url === "string" && comp.logo_url.startsWith("http")) {
+          mediaUrls.push(comp.logo_url);
+        }
+      }
+
+      if (mediaUrls.length > 0) {
+        const nowIso = new Date().toISOString();
+        await adminClient.from("media_deletion_queue").insert(
+          Array.from(new Set(mediaUrls)).map((media_url) => ({
+            user_id: targetUserId,
+            media_url,
+            purge_after: nowIso,
+          })),
+        );
+      }
+
+      // Remove todos os registros ligados em ordem segura
+      await adminClient.from("promotional_banners").delete().eq("requested_by_user_id", targetUserId);
+      if (propIds.length > 0) {
+        await adminClient.from("promotional_banners").delete().in("property_id", propIds);
+      }
+      await adminClient.from("property_imports").delete().eq("user_id", targetUserId);
+      if (deleteCompany && companyId) {
+        await adminClient.from("property_imports").delete().eq("company_id", companyId);
+      }
+      await adminClient.from("pdf_table_links").delete().eq("created_by_user_id", targetUserId);
+      if (deleteCompany && companyId) {
+        await adminClient.from("pdf_table_links").delete().eq("company_id", companyId);
+      }
+      await adminClient.from("price_history").delete().eq("user_id", targetUserId);
+      await adminClient.from("favorites").delete().eq("user_id", targetUserId);
+      await adminClient.from("search_history").delete().eq("user_id", targetUserId);
+      if (propIds.length > 0) {
+        await adminClient.from("properties").delete().in("id", propIds);
+      }
+      await adminClient.from("notifications").delete().eq("target_user_id", targetUserId);
+      await adminClient.from("admin_messages").delete().eq("sender_id", targetUserId);
+      await adminClient.from("payments").delete().eq("holder_id", targetUserId);
+      await adminClient.from("subscriptions").delete().eq("holder_type", "user").eq("holder_id", targetUserId);
+      if (deleteCompany && companyId) {
+        await adminClient.from("payments").delete().eq("holder_id", companyId);
+        await adminClient.from("subscriptions").delete().eq("holder_type", "company").eq("holder_id", companyId);
+      }
+      await adminClient.from("audit_logs").delete().eq("user_id", targetUserId);
+      await adminClient.from("audit_logs").delete().eq("entity_id", targetUserId);
+      await adminClient.from("company_members").delete().eq("user_id", targetUserId);
+      await adminClient.from("users").delete().eq("id", targetUserId);
+      if (deleteCompany && companyId) {
+        await adminClient.from("companies").delete().eq("id", companyId);
+      }
+    }
+
+    return json({ ok: true, purgedId: targetUserId }, 200, req);
+  }
+
   if (action === "reset_password") {
     const targetUserId = String(payload.userId ?? "").trim();
     const newPassword = String(payload.newPassword ?? "").trim();
@@ -102,6 +329,7 @@ Deno.serve(async (req: Request) => {
       .from("users")
       .select("id, auth_user_id, email, name, role")
       .eq("id", targetUserId)
+      .is("deleted_at", null)
       .maybeSingle();
 
     if (!target) {
@@ -120,7 +348,7 @@ Deno.serve(async (req: Request) => {
     return json({ ok: true }, 200, req);
   }
 
-  // Ação 2: Criar novo usuário (admin, broker ou company — nunca master)
+  // Ação 4: Criar novo usuário (admin, broker ou company — nunca master)
   const role = String(payload.role ?? "").trim();
   if (!["admin", "broker", "company"].includes(role)) {
     return json({ error: "Perfil inválido. Use 'admin', 'broker' ou 'company'." }, 400, req);
@@ -147,11 +375,12 @@ Deno.serve(async (req: Request) => {
   const pwdErr = validateStrongPassword(password);
   if (pwdErr) return json({ error: pwdErr }, 400, req);
 
-  // Verifica duplicidade
+  // Verifica duplicidade apenas entre contas ativas/não excluídas
   const { data: existing } = await adminClient
     .from("users")
     .select("id")
     .ilike("email", email)
+    .is("deleted_at", null)
     .maybeSingle();
 
   if (existing) {
@@ -254,7 +483,6 @@ Deno.serve(async (req: Request) => {
 
     return json({ user: createdProfile }, 201, req);
   } catch (err) {
-    // Rollback do auth user em caso de falha ao gravar perfil
     await adminClient.auth.admin.deleteUser(newUserId).catch(() => undefined);
     const message = err instanceof Error ? err.message : "Erro ao finalizar criação do usuário.";
     return json({ error: message }, 400, req);

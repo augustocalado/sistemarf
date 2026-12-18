@@ -160,6 +160,8 @@ function mapUser(r: Row): User {
     planId: r.plan_id ? String(r.plan_id) : null,
     createdAt: String(r.created_at ?? new Date().toISOString()),
     lastAccessAt: r.last_access_at ? String(r.last_access_at) : undefined,
+    deletedAt: r.deleted_at ? String(r.deleted_at) : null,
+    purgeAfter: r.purge_after ? String(r.purge_after) : null,
   }
 }
 
@@ -655,6 +657,7 @@ function bannerToRow(data: Partial<PromotionalBanner>): Row {
 export class SupabaseUserRepository implements UserRepository {
   async list(query: UserQuery = {}): Promise<PaginatedResult<User>> {
     let req = sb().from('users').select('*')
+    req = query.onlyDeleted ? req.not('deleted_at', 'is', null) : req.is('deleted_at', null)
     if (query.role) req = req.eq('role', query.role)
     if (query.status) req = req.eq('status', query.status)
     if (query.companyId !== undefined) {
@@ -684,7 +687,7 @@ export class SupabaseUserRepository implements UserRepository {
 
   async findByEmail(email: string): Promise<User | null> {
     const target = email.trim().toLowerCase()
-    const { data, error } = await sb().from('users').select('*').ilike('email', target).maybeSingle()
+    const { data, error } = await sb().from('users').select('*').ilike('email', target).is('deleted_at', null).maybeSingle()
     throwIfError(error)
     return data ? mapUser(data as Row) : null
   }
@@ -715,7 +718,7 @@ export class SupabaseUserRepository implements UserRepository {
   }
 
   async countByRole(role: User['role']): Promise<number> {
-    const { count, error } = await sb().from('users').select('*', { count: 'exact', head: true }).eq('role', role)
+    const { count, error } = await sb().from('users').select('*', { count: 'exact', head: true }).eq('role', role).is('deleted_at', null)
     throwIfError(error)
     return count ?? 0
   }

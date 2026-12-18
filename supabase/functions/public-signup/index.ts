@@ -102,6 +102,7 @@ Deno.serve(async (req: Request) => {
     .from("users")
     .select("id")
     .ilike("email", email)
+    .is("deleted_at", null)
     .maybeSingle();
 
   if (existingUser) {

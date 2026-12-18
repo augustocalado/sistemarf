@@ -5,6 +5,7 @@ import './index.css'
 import App from './App'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { ToastProvider } from '@/contexts/ToastContext'
+import '@/hooks/usePwaInstall'
 import { settingsService } from '@/services/settings/settingsService'
 
 settingsService.applyBrandingToDocument()

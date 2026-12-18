@@ -42,6 +42,7 @@ export interface UserQuery extends PageParams {
   role?: Role
   status?: EntityStatus
   companyId?: string | null
+  onlyDeleted?: boolean
 }
 
 export interface PropertyQuery extends PageParams, SearchFilters {

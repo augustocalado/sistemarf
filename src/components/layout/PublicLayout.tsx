@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Mail, MapPin, Menu, Phone, ShieldCheck, X } from 'lucide-react'
 import { Logo } from '@/components/brand/Logo'
+import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
 import { APP_NAME, APP_SLOGAN, ROLE_HOME } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
 import { settingsService } from '@/services/settings/settingsService'
@@ -109,6 +110,7 @@ export function PublicLayout() {
                   <ShieldCheck className="h-4 w-4 text-accent-400" />
                   {session ? 'Acessar Painel Admin' : 'Acesso Admin'}
                 </Link>
+                <PwaInstallButton variant="button" className="h-11 w-full text-sm" label="Instalar aplicativo (Login)" />
               </div>
             </div>
           </div>
@@ -165,6 +167,9 @@ export function PublicLayout() {
                   <Link to={adminHref} className="hover:text-accent-400">
                     Acesso Admin
                   </Link>
+                </li>
+                <li>
+                  <PwaInstallButton variant="footer-link" label="Instalar aplicativo" />
                 </li>
               </ul>
             </div>

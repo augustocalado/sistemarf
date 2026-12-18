@@ -39,6 +39,8 @@ export interface User {
   planId?: string | null
   createdAt: string
   lastAccessAt?: string
+  deletedAt?: string | null
+  purgeAfter?: string | null
   /** Apenas no modo demonstração — nunca será armazenado assim em produção */
   password?: string
 }

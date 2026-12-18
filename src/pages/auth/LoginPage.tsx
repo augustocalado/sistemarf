@@ -19,6 +19,7 @@ import {
   Users,
 } from 'lucide-react'
 import { Logo, LogoMark } from '@/components/brand/Logo'
+import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
 import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Field'
 import { PasswordRequirements } from '@/components/ui/PasswordRequirements'
@@ -299,16 +300,19 @@ export function LoginPage() {
 
       {/* Área do formulário */}
       <main className="flex flex-1 flex-col overflow-y-auto">
-        <div className="flex items-center justify-between px-5 py-5 sm:px-8 lg:justify-end">
+        <div className="flex items-center justify-between gap-2 px-5 py-5 sm:px-8 lg:justify-end">
           <div className="lg:hidden">
             <Logo size="sm" to="/login" />
           </div>
-          {env.isDemo && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-50 px-3 py-1.5 text-[11px] font-bold text-accent-700 ring-1 ring-accent-200 ring-inset">
-              <Sparkles className="h-3.5 w-3.5" />
-              Ambiente de demonstração
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            <PwaInstallButton variant="button" label="Instalar app" />
+            {env.isDemo && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-50 px-3 py-1.5 text-[11px] font-bold text-accent-700 ring-1 ring-accent-200 ring-inset">
+                <Sparkles className="h-3.5 w-3.5" />
+                Ambiente de demonstração
+              </span>
+            )}
+          </div>
         </div>
 
         <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col justify-center px-5 pb-10 sm:px-8">
@@ -416,6 +420,8 @@ export function LoginPage() {
                   </div>
                 </div>
               )}
+
+              <PwaInstallButton variant="card" className="mt-4" />
 
               {env.isDemo && (
                 <>

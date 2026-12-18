@@ -112,7 +112,6 @@ const DEFAULTS: PlatformSettings = {
 }
 
 let cachedSettings: PlatformSettings | null = null
-let manifestBlobUrl: string | null = null
 const listeners = new Set<() => void>()
 
 function loadSettingsFromStorage(): PlatformSettings {
@@ -152,13 +151,6 @@ function loadSettingsFromStorage(): PlatformSettings {
   }
 }
 
-function toAbsoluteUrl(url: string): string {
-  if (typeof window === 'undefined') return url
-  if (!url) return ''
-  if (url.startsWith('data:') || url.startsWith('http://') || url.startsWith('https://')) return url
-  return `${window.location.origin}${url.startsWith('/') ? '' : '/'}${url}`
-}
-
 export function applyBrandingToDocument(settings: PlatformSettings): void {
   if (typeof document === 'undefined') return
 
@@ -167,37 +159,18 @@ export function applyBrandingToDocument(settings: PlatformSettings): void {
   if (iconEl) iconEl.href = iconHref
 
   const appleEl = document.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]')
-  if (appleEl) appleEl.href = iconHref
+  if (appleEl) {
+    appleEl.href = iconHref === DEFAULT_PWA_ICON_URL ? '/apple-touch-icon.png' : iconHref
+  }
 
   const themeEl = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
   if (themeEl) themeEl.content = settings.pwaThemeColor || '#0b1f3c'
 
-  try {
-    const manifestObj = {
-      name: `${settings.platformName} — Soluções Imobiliárias`,
-      short_name: settings.platformName.slice(0, 24),
-      description: settings.slogan,
-      start_url: '/',
-      scope: '/',
-      display: 'standalone',
-      orientation: 'portrait-primary',
-      background_color: '#ffffff',
-      theme_color: settings.pwaThemeColor || '#0b1f3c',
-      lang: 'pt-BR',
-      icons: [
-        { src: toAbsoluteUrl(iconHref), sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
-        { src: toAbsoluteUrl(iconHref), sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
-      ],
-    }
-    const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' })
-    const nextUrl = URL.createObjectURL(blob)
-    if (manifestBlobUrl) URL.revokeObjectURL(manifestBlobUrl)
-    manifestBlobUrl = nextUrl
-
-    const manifestEl = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
-    if (manifestEl) manifestEl.href = nextUrl
-  } catch {
-    // Fallback automático para /manifest.webmanifest estático
+  // Mantém o /manifest.webmanifest estático (start_url: "/login") intacto, pois o Chrome/Edge
+  // exige URL HTTP/HTTPS real (nunca blob:) para liberar o prompt nativo de instalação do PWA.
+  const manifestEl = document.querySelector<HTMLLinkElement>('link[rel="manifest"]')
+  if (manifestEl && manifestEl.getAttribute('href') !== '/manifest.webmanifest') {
+    manifestEl.href = '/manifest.webmanifest'
   }
 
   // Google Search Console verification tag (preserva a meta tag estática do index.html se o campo estiver vazio)
