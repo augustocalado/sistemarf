@@ -14,6 +14,7 @@ import { PublicContactPage } from '@/pages/public/PublicContactPage'
 import { PublicDevelopmentsPage } from '@/pages/public/PublicDevelopmentsPage'
 import { PublicPartnersPage } from '@/pages/public/PublicPartnersPage'
 import { PublicPlansPage } from '@/pages/public/PublicPlansPage'
+import { PublicPrivacyPage } from '@/pages/public/PublicPrivacyPage'
 import { PublicPropertiesPage } from '@/pages/public/PublicPropertiesPage'
 import { PublicPropertyDetailPage } from '@/pages/public/PublicPropertyDetailPage'
 import { NotFoundPage } from '@/pages/NotFoundPage'
@@ -127,6 +128,7 @@ export default function App() {
         <Route path="/cidades" element={<PublicCitiesPage />} />
         <Route path="/sobre" element={<PublicAboutPage />} />
         <Route path="/contato" element={<PublicContactPage />} />
+        <Route path="/privacidade" element={<PublicPrivacyPage />} />
       </Route>
       <Route path="/admin" element={<AdminRedirect />} />
       <Route path="/login" element={<LoginPage />} />

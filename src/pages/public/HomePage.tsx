@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Building, Layers, MapPin, RefreshCw, Search, ShieldCheck, Sparkles } from 'lucide-react'
+import { ArrowRight, Building, Layers, LocateFixed, MapPin, RefreshCw, Search, ShieldCheck, Sparkles } from 'lucide-react'
 import { PublicBannerSlot } from '@/components/public/PublicBannerSlot'
 import { PublicPropertyCard } from '@/components/public/PublicPropertyCard'
 import { Button, buttonStyles } from '@/components/ui/Button'
@@ -9,10 +9,12 @@ import { SmartImage } from '@/components/ui/Misc'
 import { DevelopmentStatusBadge } from '@/components/ui/StatusBadges'
 import { APP_NAME, APP_SLOGAN, PROPERTY_PURPOSE_LABELS, PROPERTY_TYPE_LABELS, ROLE_HOME } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
+import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
 import { bannerService } from '@/services/banners/bannerService'
 import { developmentService } from '@/services/developments/developmentService'
+import { geoService, matchCatalogCity, type DetectedLocation } from '@/services/geo/geoService'
 import { propertyService } from '@/services/properties/propertyService'
 import { settingsService } from '@/services/settings/settingsService'
 import type { PropertyPurpose, PropertyType } from '@/types'
@@ -39,6 +41,7 @@ function shuffleInMemory<T>(items: T[], seed: number): T[] {
 
 export function HomePage() {
   const { session } = useAuth()
+  const { toast } = useToast()
   const navigate = useNavigate()
 
   // Estado da busca específica ao lado do texto do Hero
@@ -50,6 +53,10 @@ export function HomePage() {
   const [bedrooms, setBedrooms] = useState('')
   const [priceMax, setPriceMax] = useState('')
   const [shuffleSeed, setShuffleSeed] = useState(() => Math.floor(Math.random() * 2147483647))
+  const [detectedLoc, setDetectedLoc] = useState<DetectedLocation | null>(() => geoService.getCached())
+  const [geoAppliedCity, setGeoAppliedCity] = useState<string | null>(null)
+  const [locatingGps, setLocatingGps] = useState(false)
+  const [manualCitySelected, setManualCitySelected] = useState(false)
 
   const adminHref = session ? ROLE_HOME[session.role] : '/admin'
 
@@ -140,6 +147,53 @@ export function HomePage() {
     setNeighborhood('')
     setBedrooms('')
     setPriceMax('')
+    setGeoAppliedCity(null)
+    setManualCitySelected(true)
+    geoService.setAllCitiesPreferred(true)
+  }
+
+  useEffect(() => {
+    let active = true
+    void geoService.detectByIp().then((loc) => {
+      if (active && loc) setDetectedLoc(loc)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!detectedLoc || !catalogMeta?.cities.length) return
+    if (manualCitySelected || geoService.isAllCitiesPreferred()) return
+    const matched = matchCatalogCity(detectedLoc.city, catalogMeta.cities)
+    if (matched && city !== matched) {
+      setCity(matched)
+      setNeighborhood('')
+      setGeoAppliedCity(matched)
+    }
+  }, [detectedLoc, catalogMeta?.cities, manualCitySelected, city])
+
+  const handleUseMyLocation = async () => {
+    setLocatingGps(true)
+    try {
+      const loc = await geoService.detectByGps()
+      setDetectedLoc(loc)
+      setManualCitySelected(false)
+      const matched = matchCatalogCity(loc.city, catalogMeta?.cities ?? [])
+      if (matched) {
+        setCity(matched)
+        setNeighborhood('')
+        setGeoAppliedCity(matched)
+        toast.success(`Mostrando imóveis em ${matched}.`)
+      } else {
+        setGeoAppliedCity(null)
+        toast.info(`Detectamos ${loc.city}${loc.state ? `/${loc.state}` : ''}. Ainda não há imóveis cadastrados nessa cidade — exibindo todo o litoral.`)
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível detectar sua localização.')
+    } finally {
+      setLocatingGps(false)
+    }
   }
 
   useEffect(() => {
@@ -284,8 +338,12 @@ export function HomePage() {
                       id="home-city"
                       value={city}
                       onChange={(e) => {
-                        setCity(e.target.value)
+                        const nextCity = e.target.value
+                        setCity(nextCity)
                         setNeighborhood('')
+                        setManualCitySelected(true)
+                        setGeoAppliedCity(null)
+                        geoService.setAllCitiesPreferred(!nextCity)
                       }}
                       className="h-10.5 w-full rounded-xl border border-line bg-slate-50/70 px-3 text-sm font-medium text-navy-900 outline-none focus:border-navy-500 focus:bg-white"
                     >
@@ -376,10 +434,53 @@ export function HomePage() {
 
       {/* Prévia rápida aleatória em memória (sem consultas extras ao banco) */}
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-navy-100 bg-navy-50/60 px-4 py-3 text-xs">
+          <div className="flex items-center gap-2 text-navy-900">
+            <MapPin className="h-4 w-4 shrink-0 text-accent-500" />
+            {geoAppliedCity ? (
+              <span>
+                Localização detectada: <strong>{geoAppliedCity}</strong> — exibindo imóveis da sua cidade.
+              </span>
+            ) : city ? (
+              <span>
+                Filtrando imóveis em <strong>{city}</strong>.
+              </span>
+            ) : detectedLoc ? (
+              <span>
+                Sua região: <strong>{detectedLoc.city}{detectedLoc.state ? `/${detectedLoc.state}` : ''}</strong> — exibindo imóveis de todo o litoral.
+              </span>
+            ) : (
+              <span>Exibindo imóveis disponíveis em todo o litoral brasileiro.</span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {city && (
+              <button
+                type="button"
+                onClick={clearFilters}
+                className="rounded-lg border border-navy-200 bg-white px-3 py-1.5 text-xs font-semibold text-navy-800 transition hover:border-accent-400 hover:text-accent-600"
+              >
+                Ver todas as cidades
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => void handleUseMyLocation()}
+              disabled={locatingGps}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-navy-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-navy-800 disabled:opacity-60"
+            >
+              <LocateFixed className="h-3.5 w-3.5 text-accent-400" />
+              {locatingGps ? 'Localizando...' : 'Usar minha localização'}
+            </button>
+          </div>
+        </div>
+
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-[11px] font-bold tracking-[0.14em] text-accent-600 uppercase">Vitrine rotativa</p>
-            <h2 className="mt-1 font-display text-2xl font-extrabold text-navy-900 sm:text-3xl">Oportunidades em destaque</h2>
+            <h2 className="mt-1 font-display text-2xl font-extrabold text-navy-900 sm:text-3xl">
+              {city ? `Oportunidades em ${city}` : 'Oportunidades em destaque'}
+            </h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {filteredProperties.length > 6 && (

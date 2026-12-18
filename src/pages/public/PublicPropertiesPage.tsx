@@ -1,21 +1,26 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowRight, House, Search, SlidersHorizontal } from 'lucide-react'
+import { ArrowRight, House, LocateFixed, MapPin, Search, SlidersHorizontal } from 'lucide-react'
 import { PublicBannerSlot } from '@/components/public/PublicBannerSlot'
 import { PublicPropertyCard } from '@/components/public/PublicPropertyCard'
 import { Button } from '@/components/ui/Button'
 import { CardSkeleton, EmptyState } from '@/components/ui/Feedback'
 import { APP_NAME, PROPERTY_PURPOSE_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
+import { useToast } from '@/contexts/ToastContext'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useQuery } from '@/hooks/useQuery'
 import { bannerService } from '@/services/banners/bannerService'
+import { geoService, matchCatalogCity } from '@/services/geo/geoService'
 import { propertyService } from '@/services/properties/propertyService'
 import type { PropertyPurpose, PropertyType } from '@/types'
 import { cn } from '@/utils/cn'
 import { applySeoMeta } from '@/utils/seo'
 
 export function PublicPropertiesPage() {
+  const { toast } = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
+  const [locatingGps, setLocatingGps] = useState(false)
+  const [geoAutoCity, setGeoAutoCity] = useState<string | null>(null)
   const urlTerm = searchParams.get('term') ?? ''
   const [termInput, setTermInput] = useState(urlTerm)
   const [lastUrlTerm, setLastUrlTerm] = useState(urlTerm)
@@ -93,14 +98,61 @@ export function PublicPropertiesPage() {
       if (v) next.set(k, v)
       else next.delete(k)
     }
+    if ('cidade' in updates) {
+      setGeoAutoCity(null)
+      geoService.setAllCitiesPreferred(!updates.cidade)
+    }
     setSearchParams(next, { replace: true })
     setLimit(12)
   }
 
   const clearFilters = () => {
     setTermInput('')
+    setGeoAutoCity(null)
+    geoService.setAllCitiesPreferred(true)
     setSearchParams(new URLSearchParams(), { replace: true })
     setLimit(12)
+  }
+
+  useEffect(() => {
+    if (!meta?.cities.length) return
+    if (searchParams.toString() !== '' || geoService.isAllCitiesPreferred()) return
+    let active = true
+    void geoService.detectByIp().then((loc) => {
+      if (!active || !loc) return
+      const matched = matchCatalogCity(loc.city, meta.cities)
+      if (matched) {
+        const next = new URLSearchParams()
+        next.set('cidade', matched)
+        setGeoAutoCity(matched)
+        setSearchParams(next, { replace: true })
+      }
+    })
+    return () => {
+      active = false
+    }
+  }, [meta?.cities, searchParams, setSearchParams])
+
+  const handleUseMyLocation = async () => {
+    setLocatingGps(true)
+    try {
+      const loc = await geoService.detectByGps()
+      const matched = matchCatalogCity(loc.city, meta?.cities ?? [])
+      if (matched) {
+        const next = new URLSearchParams(searchParams)
+        next.set('cidade', matched)
+        next.delete('bairro')
+        setGeoAutoCity(matched)
+        setSearchParams(next, { replace: true })
+        toast.success(`Filtrando imóveis em ${matched}.`)
+      } else {
+        toast.info(`Detectamos ${loc.city}${loc.state ? `/${loc.state}` : ''}. Ainda não há imóveis cadastrados nessa cidade.`)
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível detectar sua localização.')
+    } finally {
+      setLocatingGps(false)
+    }
   }
 
   const hasFilters = Boolean(termInput || purpose || type || city || neighborhood || bedrooms || priceMax)
@@ -159,13 +211,28 @@ export function PublicPropertiesPage() {
               <SlidersHorizontal className="h-4 w-4 text-accent-500" />
               Busca específica
             </p>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {geoAutoCity && city === geoAutoCity && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-accent-50 px-2.5 py-1 text-[11px] font-semibold text-accent-700">
+                  <MapPin className="h-3 w-3" />
+                  Sua cidade ({geoAutoCity})
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => void handleUseMyLocation()}
+                disabled={locatingGps}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-navy-200 bg-navy-50/70 px-2.5 py-1 text-xs font-semibold text-navy-800 transition hover:border-accent-400 hover:text-accent-600 disabled:opacity-60"
+              >
+                <LocateFixed className="h-3.5 w-3.5 text-accent-500" />
+                {locatingGps ? 'Localizando...' : 'Minha cidade'}
+              </button>
               <span className="text-xs font-semibold text-slate-500">
                 {total} oportunidade{total === 1 ? '' : 's'}
               </span>
               {hasFilters && (
                 <button type="button" onClick={clearFilters} className="text-xs font-bold text-accent-600 hover:underline">
-                  Limpar filtros
+                  Ver todas as cidades
                 </button>
               )}
             </div>

@@ -9,6 +9,7 @@ const STATIC_PAGES = [
   { path: '/cidades', changefreq: 'daily', priority: '0.9' },
   { path: '/sobre', changefreq: 'weekly', priority: '0.8' },
   { path: '/contato', changefreq: 'monthly', priority: '0.8' },
+  { path: '/privacidade', changefreq: 'monthly', priority: '0.5' },
 ]
 
 const CORE_CITIES = [

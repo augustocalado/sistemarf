@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Mail, MapPin, Menu, Phone, ShieldCheck, X } from 'lucide-react'
 import { Logo } from '@/components/brand/Logo'
+import { LgpdBanner, reopenLgpdBanner } from '@/components/legal/LgpdBanner'
 import { PublicBottomNav } from '@/components/pwa/PublicBottomNav'
 import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
 import { APP_NAME, APP_SLOGAN, ROLE_HOME } from '@/config/app'
@@ -169,6 +170,16 @@ export function PublicLayout() {
                   </Link>
                 </li>
                 <li>
+                  <Link to="/privacidade" className="hover:text-accent-400">
+                    Privacidade e LGPD
+                  </Link>
+                </li>
+                <li>
+                  <button type="button" onClick={reopenLgpdBanner} className="hover:text-accent-400">
+                    Preferências de cookies
+                  </button>
+                </li>
+                <li>
                   <PwaInstallButton variant="footer-link" label="Instalar aplicativo" />
                 </li>
               </ul>
@@ -208,6 +219,7 @@ export function PublicLayout() {
         </div>
       </footer>
 
+      <LgpdBanner />
       <PublicBottomNav />
     </div>
   )
