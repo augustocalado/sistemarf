@@ -176,7 +176,7 @@ export function BannersPage() {
       const res = await storageService.uploadImage(file, {
         folder: 'banners',
         maxDimension: 1280,
-        maxBytes: storageService.isCloudflareEnabled() ? 300_000 : 110_000,
+        maxBytes: storageService.isCloudflareEnabled() ? 130_000 : 90_000,
         ownerId: session?.userId,
       })
       setForm((prev) => ({ ...prev, imageUrl: res.url }))

@@ -152,8 +152,8 @@ export function SettingsPage() {
     try {
       const uploaded = await storageService.uploadImage(file, {
         folder: 'branding',
-        maxDimension: kind === 'logo' ? 1200 : 512,
-        maxBytes: kind === 'logo' ? (storageService.isCloudflareEnabled() ? 250_000 : 120_000) : 90_000,
+        maxDimension: kind === 'logo' ? 900 : 512,
+        maxBytes: kind === 'logo' ? 90_000 : 60_000,
         ownerId: session?.userId,
       })
       if (kind === 'logo') {

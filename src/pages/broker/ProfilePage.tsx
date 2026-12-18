@@ -118,8 +118,8 @@ export function ProfilePage() {
       const previousAvatar = user.avatarUrl
       const res = await storageService.uploadImage(file, {
         folder: 'avatars',
-        maxDimension: 512,
-        maxBytes: 75_000,
+        maxDimension: 400,
+        maxBytes: 45_000,
         ownerId: session.userId,
       })
       await userService.updateProfile(session.userId, { avatarUrl: res.url }, session)

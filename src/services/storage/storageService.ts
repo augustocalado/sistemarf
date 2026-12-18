@@ -235,11 +235,12 @@ export const storageService = {
       ownerId?: string
     },
   ): Promise<UploadedImageResult> {
-    // Em R2 podemos manter boa qualidade sem o limite rígido de localStorage (default 350 KB, ou o informado)
+    // Compressão WebP otimizada para escala (muitos clientes no Cloudflare R2 + carregamento rápido / SEO):
+    // ~70–95 KB por foto de imóvel em 1280px = mais de 110.000 fotos nos 10 GB gratuitos do R2.
     const r2Enabled = isR2Active()
     const compressed = await compressImageFile(file, {
-      maxDimension: options.maxDimension ?? (r2Enabled ? 1600 : 1080),
-      maxBytes: options.maxBytes ?? (r2Enabled ? 350 * 1024 : 130 * 1024),
+      maxDimension: options.maxDimension ?? (r2Enabled ? 1280 : 1000),
+      maxBytes: options.maxBytes ?? (r2Enabled ? 95 * 1024 : 85 * 1024),
     })
 
     if (!r2Enabled) {

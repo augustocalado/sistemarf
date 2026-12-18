@@ -133,8 +133,8 @@ export function CompanyProfilePage() {
       const previousLogo = company.logoUrl
       const res = await storageService.uploadImage(file, {
         folder: 'companies',
-        maxDimension: 512,
-        maxBytes: 85_000,
+        maxDimension: 400,
+        maxBytes: 45_000,
         ownerId: session.userId,
       })
       await companyService.update(company.id, { logoUrl: res.url }, session)

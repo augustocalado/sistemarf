@@ -37,8 +37,8 @@ export interface CompressedImageResult {
   height: number
 }
 
-const DEFAULT_MAX_DIMENSION = 1080
-const TARGET_MAX_BYTES = 130 * 1024
+const DEFAULT_MAX_DIMENSION = 1280
+const TARGET_MAX_BYTES = 95 * 1024
 
 function dataUrlToBlob(dataUrl: string): Blob {
   const [header, base64 = ''] = dataUrl.split(',')
@@ -113,15 +113,19 @@ export async function compressImageFile(
       return { dataUrl: encodeCanvas(canvas, quality), width, height }
     }
 
-    let attempt = renderAtScale(maxDimension, 0.76)
+    const steps: Array<{ dim: number; quality: number }> = [
+      { dim: maxDimension, quality: 0.72 },
+      { dim: Math.min(maxDimension, 1120), quality: 0.62 },
+      { dim: Math.min(maxDimension, 980), quality: 0.54 },
+      { dim: Math.min(maxDimension, 860), quality: 0.46 },
+      { dim: Math.min(maxDimension, 760), quality: 0.40 },
+    ]
+
+    let attempt = renderAtScale(steps[0].dim, steps[0].quality)
     let bytes = estimateDataUrlBytes(attempt.dataUrl)
 
-    if (bytes > maxBytes) {
-      attempt = renderAtScale(Math.min(maxDimension, 920), 0.64)
-      bytes = estimateDataUrlBytes(attempt.dataUrl)
-    }
-    if (bytes > maxBytes) {
-      attempt = renderAtScale(Math.min(maxDimension, 800), 0.54)
+    for (let i = 1; i < steps.length && bytes > maxBytes; i += 1) {
+      attempt = renderAtScale(steps[i].dim, steps[i].quality)
       bytes = estimateDataUrlBytes(attempt.dataUrl)
     }
 
