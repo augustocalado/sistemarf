@@ -36,7 +36,15 @@ export function PublicPropertiesPage() {
   const city = searchParams.get('cidade') ?? ''
   const neighborhood = searchParams.get('bairro') ?? ''
   const bedrooms = searchParams.get('dormitorios') ?? ''
+  const priceMin = searchParams.get('precoMin') ?? ''
   const priceMax = searchParams.get('precoMax') ?? ''
+  const maxDownPayment = searchParams.get('entradaMax') ?? ''
+  const directFinancing = searchParams.get('finDireto') === '1'
+  const bankFinancing = searchParams.get('finBancario') === '1'
+  const mcmv = searchParams.get('mcmv') === '1'
+  const excludeMultipropriedade = searchParams.get('semMultipropriedade') === '1'
+  const belowAppraisal = searchParams.get('abaixoLaudo') === '1'
+  const acceptsExchange = searchParams.get('permuta') === '1'
   const sort = (searchParams.get('ordem') ?? 'recent') as 'recent' | 'price_asc' | 'price_desc'
 
   const { data: activeBanners } = useQuery(() => bannerService.listActiveForHome(), [])
@@ -83,13 +91,40 @@ export function PublicPropertiesPage() {
         city: city || undefined,
         neighborhood: neighborhood || undefined,
         bedrooms: bedrooms ? Number(bedrooms) : undefined,
+        priceMin: priceMin ? Number(priceMin) : undefined,
         priceMax: priceMax ? Number(priceMax) : undefined,
+        directFinancing: directFinancing || undefined,
+        bankFinancing: bankFinancing || undefined,
+        mcmv: mcmv || undefined,
+        maxDownPayment: maxDownPayment ? Number(maxDownPayment) : undefined,
+        excludeMultipropriedade: excludeMultipropriedade || undefined,
+        belowAppraisal: belowAppraisal || undefined,
+        acceptsExchange: acceptsExchange || undefined,
         page: 1,
         pageSize: limit,
         sortBy: sortConfig.sortBy,
         sortDir: sortConfig.sortDir,
       }),
-    [debouncedTerm, purpose, type, city, neighborhood, bedrooms, priceMax, limit, sortConfig.sortBy, sortConfig.sortDir],
+    [
+      debouncedTerm,
+      purpose,
+      type,
+      city,
+      neighborhood,
+      bedrooms,
+      priceMin,
+      priceMax,
+      directFinancing,
+      bankFinancing,
+      mcmv,
+      maxDownPayment,
+      excludeMultipropriedade,
+      belowAppraisal,
+      acceptsExchange,
+      limit,
+      sortConfig.sortBy,
+      sortConfig.sortDir,
+    ],
   )
 
   const updateParam = (updates: Record<string, string>) => {
@@ -155,7 +190,23 @@ export function PublicPropertiesPage() {
     }
   }
 
-  const hasFilters = Boolean(termInput || purpose || type || city || neighborhood || bedrooms || priceMax)
+  const hasFilters = Boolean(
+    termInput ||
+      purpose ||
+      type ||
+      city ||
+      neighborhood ||
+      bedrooms ||
+      priceMin ||
+      priceMax ||
+      maxDownPayment ||
+      directFinancing ||
+      bankFinancing ||
+      mcmv ||
+      excludeMultipropriedade ||
+      belowAppraisal ||
+      acceptsExchange,
+  )
   const properties = propertiesResult?.data ?? []
   const total = propertiesResult?.total ?? 0
   const hasMore = properties.length < total
@@ -347,6 +398,99 @@ export function PublicPropertiesPage() {
                 <option value="price_asc">Menor valor</option>
                 <option value="price_desc">Maior valor</option>
               </select>
+            </div>
+          </div>
+
+          {/* Condições de Pagamento */}
+          <div className="mt-4 border-t border-line pt-4">
+            <p className="mb-2.5 text-[11px] font-bold tracking-wider text-navy-800 uppercase">Condições de Pagamento</p>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-slate-50/70 px-3 py-2 text-xs font-semibold text-navy-900 hover:border-navy-300">
+                <input
+                  type="checkbox"
+                  checked={directFinancing}
+                  onChange={(e) => updateParam({ finDireto: e.target.checked ? '1' : '' })}
+                  className="h-4 w-4 rounded border-slate-300 accent-accent-500"
+                />
+                Financiamento Direto
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-slate-50/70 px-3 py-2 text-xs font-semibold text-navy-900 hover:border-navy-300">
+                <input
+                  type="checkbox"
+                  checked={bankFinancing}
+                  onChange={(e) => updateParam({ finBancario: e.target.checked ? '1' : '' })}
+                  className="h-4 w-4 rounded border-slate-300 accent-accent-500"
+                />
+                Financiamento Bancário
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-slate-50/70 px-3 py-2 text-xs font-semibold text-navy-900 hover:border-navy-300">
+                <input
+                  type="checkbox"
+                  checked={mcmv}
+                  onChange={(e) => updateParam({ mcmv: e.target.checked ? '1' : '' })}
+                  className="h-4 w-4 rounded border-slate-300 accent-accent-500"
+                />
+                Minha Casa Minha Vida
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-slate-50/70 px-3 py-2 text-xs font-semibold text-navy-900 hover:border-navy-300">
+                <input
+                  type="checkbox"
+                  checked={excludeMultipropriedade}
+                  onChange={(e) => updateParam({ semMultipropriedade: e.target.checked ? '1' : '' })}
+                  className="h-4 w-4 rounded border-slate-300 accent-accent-500"
+                />
+                Desabilitar Multipropriedade
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-slate-50/70 px-3 py-2 text-xs font-semibold text-navy-900 hover:border-navy-300">
+                <input
+                  type="checkbox"
+                  checked={belowAppraisal}
+                  onChange={(e) => updateParam({ abaixoLaudo: e.target.checked ? '1' : '' })}
+                  className="h-4 w-4 rounded border-slate-300 accent-accent-500"
+                />
+                Preço abaixo do laudo
+              </label>
+              <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-line bg-slate-50/70 px-3 py-2 text-xs font-semibold text-navy-900 hover:border-navy-300">
+                <input
+                  type="checkbox"
+                  checked={acceptsExchange}
+                  onChange={(e) => updateParam({ permuta: e.target.checked ? '1' : '' })}
+                  className="h-4 w-4 rounded border-slate-300 accent-accent-500"
+                />
+                Aceita Permuta
+              </label>
+            </div>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div>
+                <input
+                  type="number"
+                  min={0}
+                  value={maxDownPayment}
+                  onChange={(e) => updateParam({ entradaMax: e.target.value })}
+                  placeholder="Valor Máx. de Entrada (R$)"
+                  aria-label="Valor máximo de entrada para financiamento direto"
+                  className="field-input text-xs"
+                />
+                <p className="mt-1 text-[10px] text-slate-400">*Valor máximo de entrada para financiamento direto</p>
+              </div>
+              <input
+                type="number"
+                min={0}
+                value={priceMin}
+                onChange={(e) => updateParam({ precoMin: e.target.value })}
+                placeholder="Valor Mínimo (R$)"
+                aria-label="Valor mínimo"
+                className="field-input h-10 text-xs"
+              />
+              <input
+                type="number"
+                min={0}
+                value={priceMax}
+                onChange={(e) => updateParam({ precoMax: e.target.value })}
+                placeholder="Valor Máximo (R$)"
+                aria-label="Valor máximo"
+                className="field-input h-10 text-xs"
+              />
             </div>
           </div>
 

@@ -3,6 +3,8 @@ import { Bath, BedDouble, Car, FileText, MapPin, Maximize, MessageCircle } from 
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { SmartImage } from '@/components/ui/Misc'
 import { PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
+import { useAuth } from '@/contexts/AuthContext'
+import { propertyContactService } from '@/services/contacts/propertyContactService'
 import type { PropertyView } from '@/services/properties/propertyService'
 import { formatArea, formatCurrency } from '@/utils/format'
 import { buildPropertyShareText, openWhatsApp } from '@/utils/share'
@@ -22,7 +24,17 @@ const PURPOSE_TONES: Record<string, BadgeTone> = {
 }
 
 export function PublicPropertyCard({ property }: { property: PropertyView }) {
+  const { session } = useAuth()
   const detailPath = buildPublicPropertyPath(property)
+
+  const handlePublicWhatsApp = () => {
+    void propertyContactService.recordContact({
+      property,
+      channel: 'whatsapp_public',
+      viewerUserId: session?.userId ?? null,
+    })
+    openWhatsApp(buildPropertyShareText(property), property.contactPhone)
+  }
   return (
     <article className="card group flex flex-col overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-pop">
       <Link to={detailPath} className="relative block aspect-[16/10] overflow-hidden bg-navy-100">
@@ -126,7 +138,7 @@ export function PublicPropertyCard({ property }: { property: PropertyView }) {
           )}
           <button
             type="button"
-            onClick={() => openWhatsApp(buildPropertyShareText(property), property.contactPhone)}
+            onClick={handlePublicWhatsApp}
             className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition hover:bg-emerald-500 hover:text-white"
             aria-label="Falar no WhatsApp com o anunciante"
             title="Falar no WhatsApp com o anunciante"

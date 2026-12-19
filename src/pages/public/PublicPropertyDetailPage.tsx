@@ -29,6 +29,7 @@ import { APP_NAME, PROPERTY_PURPOSE_LABELS, PROPERTY_TYPE_LABELS } from '@/confi
 import { useAuth } from '@/contexts/AuthContext'
 import { useQuery } from '@/hooks/useQuery'
 import { bannerService } from '@/services/banners/bannerService'
+import { propertyContactService } from '@/services/contacts/propertyContactService'
 import { propertyService } from '@/services/properties/propertyService'
 import { settingsService } from '@/services/settings/settingsService'
 import { formatArea, formatCurrency } from '@/utils/format'
@@ -109,6 +110,15 @@ export function PublicPropertyDetailPage() {
   const safeIndex = Math.min(imageIndex, images.length - 1)
   const shareText = buildPropertyShareText(property)
 
+  const handlePublicWhatsApp = () => {
+    void propertyContactService.recordContact({
+      property,
+      channel: 'whatsapp_public',
+      viewerUserId: session?.userId ?? null,
+    })
+    openWhatsApp(shareText, property.contactPhone)
+  }
+
   return (
     <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 text-xs font-medium text-slate-500">
@@ -152,7 +162,7 @@ export function PublicPropertyDetailPage() {
               Abrir no painel admin
             </Link>
           )}
-          <Button variant="success" size="sm" leftIcon={<MessageCircle className="h-4 w-4" />} onClick={() => openWhatsApp(shareText, property.contactPhone)}>
+          <Button variant="success" size="sm" leftIcon={<MessageCircle className="h-4 w-4" />} onClick={handlePublicWhatsApp}>
             Falar pelo WhatsApp
           </Button>
         </div>
@@ -236,6 +246,27 @@ export function PublicPropertyDetailPage() {
               ))}
             </div>
 
+            {(property.paymentDirectFinancing ||
+              property.paymentBankFinancing ||
+              property.paymentMcmv ||
+              property.belowAppraisal ||
+              property.acceptsExchange) && (
+              <div className="mt-5 flex flex-wrap gap-2 border-t border-line pt-4">
+                {property.paymentDirectFinancing && (
+                  <Badge tone="navy">
+                    Financiamento Direto
+                    {property.directFinancingDownPayment !== undefined && property.directFinancingDownPayment > 0
+                      ? ` · Entrada ${formatCurrency(property.directFinancingDownPayment)}`
+                      : ''}
+                  </Badge>
+                )}
+                {property.paymentBankFinancing && <Badge tone="blue">Financiamento Bancário</Badge>}
+                {property.paymentMcmv && <Badge tone="green">Minha Casa Minha Vida</Badge>}
+                {property.belowAppraisal && <Badge tone="orange">Preço abaixo do laudo</Badge>}
+                {property.acceptsExchange && <Badge tone="purple">Aceita Permuta</Badge>}
+              </div>
+            )}
+
             <div className="mt-6">
               <h2 className="section-title mb-2">Descrição</h2>
               <p className="text-sm leading-relaxed whitespace-pre-line text-slate-600">{property.description}</p>
@@ -264,7 +295,7 @@ export function PublicPropertyDetailPage() {
             )}
 
             <div className="mt-5 space-y-2.5 border-t border-line pt-4">
-              <Button variant="success" className="w-full" leftIcon={<MessageCircle className="h-4 w-4" />} onClick={() => openWhatsApp(shareText, property.contactPhone)}>
+              <Button variant="success" className="w-full" leftIcon={<MessageCircle className="h-4 w-4" />} onClick={handlePublicWhatsApp}>
                 Solicitar atendimento no WhatsApp
               </Button>
               {property.pdfUrl && (

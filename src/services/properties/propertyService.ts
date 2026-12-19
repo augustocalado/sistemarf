@@ -157,6 +157,7 @@ async function enrich(properties: Property[], viewerId?: string): Promise<Proper
       address: canViewPrivate ? p.address : '',
       ownerName: canViewPrivate ? p.ownerName : '',
       ownerContact: canViewPrivate ? (p.ownerContact ?? '') : '',
+      salesCommission: viewerId ? (p.salesCommission ?? '') : '',
       builderName: maps.builders.get(p.builderId) ?? 'Construtora não informada',
       developerName: p.developerId ? (maps.developers.get(p.developerId) ?? '—') : '—',
       companyName,
@@ -359,6 +360,101 @@ export const propertyService = {
     await auditService.log(actor, 'property.status', 'properties', `Alterou a disponibilidade do imóvel ${current.code} para ${status}`, id)
   },
 
+  async transferOwnership(params: {
+    propertyId: string
+    targetType: 'broker' | 'company'
+    targetUserId?: string
+    targetCompanyId?: string
+    syncWhatsApp?: boolean
+    actor: Session
+  }): Promise<Property> {
+    const { propertyId, targetType, targetUserId, targetCompanyId, syncWhatsApp = true, actor } = params
+    if (actor.role !== 'master' && actor.role !== 'admin') {
+      throw new Error('Somente administradores podem transferir a titularidade de um imóvel.')
+    }
+
+    const current = await repositories.properties.getById(propertyId)
+    if (!current) throw new Error('Imóvel não encontrado.')
+
+    const previousUser = await repositories.users.getById(current.createdByUserId)
+
+    let nextCreatedByUserId = ''
+    let nextCompanyId: string | null = null
+    let nextPhone = ''
+    let targetLabel = ''
+    let targetRole: 'broker' | 'company' = 'broker'
+
+    if (targetType === 'broker') {
+      if (!targetUserId) throw new Error('Selecione o corretor que receberá o imóvel.')
+      const targetUser = await repositories.users.getById(targetUserId)
+      if (!targetUser || targetUser.deletedAt) throw new Error('Corretor selecionado não encontrado.')
+      nextCreatedByUserId = targetUser.id
+      nextCompanyId = targetUser.companyId ?? null
+      nextPhone = targetUser.phone ?? ''
+      targetLabel = `${targetUser.name} (Corretor)`
+      targetRole = 'broker'
+    } else {
+      if (!targetCompanyId) throw new Error('Selecione a imobiliária que receberá o imóvel.')
+      const company = await repositories.companies.getById(targetCompanyId)
+      if (!company) throw new Error('Imobiliária selecionada não encontrada.')
+
+      const [usersPage, members] = await Promise.all([
+        repositories.users.list({ pageSize: 2000 }),
+        repositories.companies.listMembers(company.id),
+      ])
+      const activeUsers = usersPage.data.filter((u) => !u.deletedAt)
+      const companyAdminUser =
+        activeUsers.find((u) => u.companyId === company.id && u.role === 'company') ??
+        activeUsers.find((u) => members.some((m) => m.userId === u.id && m.role === 'admin')) ??
+        activeUsers.find((u) => u.companyId === company.id) ??
+        activeUsers.find((u) => members.some((m) => m.userId === u.id))
+
+      if (!companyAdminUser) {
+        throw new Error(`A imobiliária ${company.name} não possui um usuário ativo vinculado para receber a titularidade do imóvel.`)
+      }
+
+      nextCreatedByUserId = companyAdminUser.id
+      nextCompanyId = company.id
+      nextPhone = company.phone || companyAdminUser.phone || ''
+      targetLabel = `${company.name} (Imobiliária)`
+      targetRole = 'company'
+    }
+
+    const patch: Partial<Property> = {
+      createdByUserId: nextCreatedByUserId,
+      companyId: nextCompanyId,
+    }
+    if (syncWhatsApp && nextPhone.trim()) {
+      patch.advertiserWhatsapp = nextPhone.trim()
+    }
+
+    const updated = await repositories.properties.update(current.id, patch)
+
+    try {
+      await repositories.notifications.create({
+        role: targetRole,
+        targetUserId: nextCreatedByUserId,
+        propertyId: current.id,
+        title: 'Imóvel transferido para sua carteira',
+        message: `O imóvel ${current.code} — ${current.title} foi transferido para sua responsabilidade pela administração.`,
+        type: 'info',
+        href: `/imovel/${current.id}`,
+      })
+    } catch {
+      // Notificação não impede a transferência
+    }
+
+    await auditService.log(
+      actor,
+      'property.transfer',
+      'properties',
+      `Transferiu a titularidade do imóvel ${current.code} de ${previousUser?.name ?? 'anunciante anterior'} para ${targetLabel}`,
+      current.id,
+    )
+
+    return updated
+  },
+
   async notifyPropertyCreator(params: {
     propertyId: string
     title: string
@@ -453,6 +549,13 @@ export function describeFilters(filters: SearchFilters): string {
   if (filters.bedrooms) parts.push(`${filters.bedrooms}+ dormitórios`)
   if (filters.priceMax) parts.push(`até ${formatCurrency(filters.priceMax)}`)
   if (filters.priceMin && !filters.priceMax) parts.push(`a partir de ${formatCurrency(filters.priceMin)}`)
+  if (filters.directFinancing) parts.push('financiamento direto')
+  if (filters.bankFinancing) parts.push('financiamento bancário')
+  if (filters.mcmv) parts.push('MCMV')
+  if (filters.maxDownPayment !== undefined) parts.push(`entrada até ${formatCurrency(filters.maxDownPayment)}`)
+  if (filters.belowAppraisal) parts.push('abaixo do laudo')
+  if (filters.acceptsExchange) parts.push('aceita permuta')
+  if (filters.excludeMultipropriedade) parts.push('sem multipropriedade')
   const label = parts.filter(Boolean).join(' ').trim()
   return label ? label.charAt(0).toUpperCase() + label.slice(1) : 'Todos os imóveis'
 }

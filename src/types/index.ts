@@ -121,6 +121,16 @@ export interface Property {
   ownerContact: string
   /** WhatsApp público de atendimento de quem cadastrou o imóvel */
   advertiserWhatsapp?: string
+  /** Comissão da venda — dado restrito a corretores, imobiliárias e administradores autenticados (nunca aparece no site público) */
+  salesCommission?: string
+  /** Condições de pagamento e diferenciais comerciais */
+  paymentDirectFinancing?: boolean
+  paymentBankFinancing?: boolean
+  paymentMcmv?: boolean
+  directFinancingDownPayment?: number
+  isMultipropriedade?: boolean
+  belowAppraisal?: boolean
+  acceptsExchange?: boolean
   state: string
   city: string
   neighborhood: string
@@ -282,6 +292,13 @@ export interface SearchFilters {
   developerId?: string
   developmentId?: string
   status?: PropertyStatus | ''
+  directFinancing?: boolean
+  bankFinancing?: boolean
+  mcmv?: boolean
+  maxDownPayment?: number
+  excludeMultipropriedade?: boolean
+  belowAppraisal?: boolean
+  acceptsExchange?: boolean
 }
 
 export interface SearchHistory {

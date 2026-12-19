@@ -7,6 +7,7 @@ import { PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS }
 import { canManageProperty } from '@/config/permissions'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
+import { propertyContactService } from '@/services/contacts/propertyContactService'
 import type { PropertyView } from '@/services/properties/propertyService'
 import { cn } from '@/utils/cn'
 import { downloadBrokerPropertiesExcel, downloadSinglePropertyExcel } from '@/utils/exportPropertiesExcel'
@@ -56,6 +57,11 @@ export function PropertyCard({
       openWhatsApp(shareText)
       return
     }
+    void propertyContactService.recordContact({
+      property,
+      channel: 'whatsapp_internal',
+      viewerUserId: session?.userId ?? null,
+    })
     if (!property.contactPhone) {
       toast.info('O anunciante não cadastrou número de WhatsApp. Abrindo WhatsApp para escolher o contato.')
     }
@@ -187,6 +193,12 @@ export function PropertyCard({
             {property.builderName}
           </p>
         </div>
+
+        {property.salesCommission && (
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1 text-[11px] font-bold text-amber-900">
+            Comissão: {property.salesCommission}
+          </p>
+        )}
 
         {showExcelDownloads && (
           <p className="mt-2.5 flex items-center gap-1.5 truncate text-[11px] text-slate-500" title={`Cadastrado por ${property.contactName}`}>

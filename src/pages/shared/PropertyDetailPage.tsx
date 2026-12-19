@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
+  ArrowRightLeft,
   Bath,
   BedDouble,
   Building,
@@ -40,11 +41,13 @@ import { DevelopmentStatusBadge, PropertyStatusBadge } from '@/components/ui/Sta
 import { PropertyCard } from '@/components/property/PropertyCard'
 import { PropertyFormModal } from '@/components/property/PropertyFormModal'
 import { PropertyFeaturesDisplay } from '@/components/property/PropertyFeaturesDisplay'
+import { TransferPropertyModal } from '@/components/property/TransferPropertyModal'
 import { PROPERTY_PURPOSE_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
 import { canManageProperty } from '@/config/permissions'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
+import { propertyContactService } from '@/services/contacts/propertyContactService'
 import { propertyService, toProperty, type PropertyView } from '@/services/properties/propertyService'
 import { cn } from '@/utils/cn'
 import { formatArea, formatCurrency, formatDateTime, formatRelative } from '@/utils/format'
@@ -57,8 +60,10 @@ export function PropertyDetailPage() {
   const { session } = useAuth()
   const { toast } = useToast()
   const isBroker = session?.role === 'broker'
+  const isAdmin = session?.role === 'master' || session?.role === 'admin'
   const [imageIndex, setImageIndex] = useState(0)
   const [editOpen, setEditOpen] = useState(false)
+  const [transferOpen, setTransferOpen] = useState(false)
   const [favBusy, setFavBusy] = useState(false)
   const [downloadingSingle, setDownloadingSingle] = useState(false)
   const [downloadingBroker, setDownloadingBroker] = useState(false)
@@ -73,6 +78,7 @@ export function PropertyDetailPage() {
   useEffect(() => {
     setImageIndex(0)
     setEditOpen(false)
+    setTransferOpen(false)
   }, [id])
 
   if (error) return <ErrorState message={error} onRetry={reload} />
@@ -120,6 +126,13 @@ export function PropertyDetailPage() {
   const isRent = property.purpose === 'locacao'
 
   const handleContactWhatsApp = () => {
+    if (!isOwner) {
+      void propertyContactService.recordContact({
+        property,
+        channel: 'whatsapp_internal',
+        viewerUserId: session?.userId ?? null,
+      })
+    }
     if (!property.contactPhone) {
       toast.info('O anunciante não cadastrou número de WhatsApp. Abrindo WhatsApp para escolher o contato.')
     }
@@ -332,6 +345,44 @@ export function PropertyDetailPage() {
                 </div>
               ))}
             </div>
+
+            {property.salesCommission && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 text-sm text-amber-950">
+                <span className="inline-flex items-center gap-2 font-bold">
+                  <Lock className="h-4 w-4 text-amber-600" />
+                  Comissão da venda (restrito a corretores e imobiliárias)
+                </span>
+                <span className="rounded-lg bg-white px-3 py-1 font-display text-sm font-extrabold text-navy-900 ring-1 ring-amber-200">
+                  {property.salesCommission}
+                </span>
+              </div>
+            )}
+
+            {(property.paymentDirectFinancing ||
+              property.paymentBankFinancing ||
+              property.paymentMcmv ||
+              property.belowAppraisal ||
+              property.acceptsExchange ||
+              property.isMultipropriedade) && (
+              <div className="mt-4 border-t border-line pt-4">
+                <p className="mb-2 text-[11px] font-bold tracking-wider text-slate-400 uppercase">Condições de pagamento</p>
+                <div className="flex flex-wrap gap-2">
+                  {property.paymentDirectFinancing && (
+                    <Badge tone="navy">
+                      Financiamento Direto
+                      {property.directFinancingDownPayment !== undefined && property.directFinancingDownPayment > 0
+                        ? ` · Entrada ${formatCurrency(property.directFinancingDownPayment)}`
+                        : ''}
+                    </Badge>
+                  )}
+                  {property.paymentBankFinancing && <Badge tone="blue">Financiamento Bancário</Badge>}
+                  {property.paymentMcmv && <Badge tone="green">Minha Casa Minha Vida</Badge>}
+                  {property.belowAppraisal && <Badge tone="orange">Preço abaixo do laudo</Badge>}
+                  {property.acceptsExchange && <Badge tone="purple">Aceita Permuta</Badge>}
+                  {property.isMultipropriedade && <Badge tone="slate">Multipropriedade</Badge>}
+                </div>
+              </div>
+            )}
           </section>
 
           {/* Descrição */}
@@ -540,6 +591,16 @@ export function PropertyDetailPage() {
                   Editar imóvel
                 </Button>
               )}
+              {isAdmin && (
+                <Button
+                  className="w-full"
+                  variant="outline"
+                  leftIcon={<ArrowRightLeft className="h-4 w-4 text-accent-600" />}
+                  onClick={() => setTransferOpen(true)}
+                >
+                  Transferir propriedade
+                </Button>
+              )}
             </div>
 
             <div className="mt-5 space-y-2 border-t border-line pt-4 text-[13px] text-slate-600">
@@ -603,14 +664,38 @@ export function PropertyDetailPage() {
                         <MessageCircle className="h-4 w-4 shrink-0 text-emerald-600" />
                         <span>WhatsApp: {property.contactPhone}</span>
                       </button>
-                      <a href={`tel:${property.contactPhone.replace(/[^\d+]/g, '')}`} className="flex items-center gap-2 text-slate-600 transition hover:text-navy-900">
+                      <a
+                        href={`tel:${property.contactPhone.replace(/[^\d+]/g, '')}`}
+                        onClick={() => {
+                          if (!isOwner) {
+                            void propertyContactService.recordContact({
+                              property,
+                              channel: 'phone',
+                              viewerUserId: session?.userId ?? null,
+                            })
+                          }
+                        }}
+                        className="flex items-center gap-2 text-slate-600 transition hover:text-navy-900"
+                      >
                         <Phone className="h-4 w-4 text-slate-400" />
                         {property.contactPhone}
                       </a>
                     </>
                   )}
                   {property.contactEmail && (
-                    <a href={`mailto:${property.contactEmail}`} className="flex items-center gap-2 break-all text-slate-600 transition hover:text-navy-900">
+                    <a
+                      href={`mailto:${property.contactEmail}`}
+                      onClick={() => {
+                        if (!isOwner) {
+                          void propertyContactService.recordContact({
+                            property,
+                            channel: 'email',
+                            viewerUserId: session?.userId ?? null,
+                          })
+                        }
+                      }}
+                      className="flex items-center gap-2 break-all text-slate-600 transition hover:text-navy-900"
+                    >
                       <Mail className="h-4 w-4 shrink-0 text-slate-400" />
                       {property.contactEmail}
                     </a>
@@ -667,6 +752,18 @@ export function PropertyDetailPage() {
           property={toProperty(property)}
           onSaved={() => {
             setEditOpen(false)
+            reload()
+          }}
+        />
+      )}
+
+      {isAdmin && (
+        <TransferPropertyModal
+          open={transferOpen}
+          onClose={() => setTransferOpen(false)}
+          property={property}
+          onTransferred={() => {
+            setTransferOpen(false)
             reload()
           }}
         />

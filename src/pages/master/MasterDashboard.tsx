@@ -8,6 +8,7 @@ import {
   ImageOff,
   Layers,
   Mail,
+  MessageCircle,
   Send,
   Sparkles,
   Trash2,
@@ -30,6 +31,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
+import { propertyContactService } from '@/services/contacts/propertyContactService'
 import { reportService } from '@/services/reports/reportService'
 import type { AdminMessageCategory } from '@/types'
 import { formatCurrency, formatRelative } from '@/utils/format'
@@ -49,6 +51,7 @@ export function MasterDashboard() {
   const [messageModalOpen, setMessageModalOpen] = useState(false)
 
   const { data: metrics, loading, error, reload } = useQuery(() => reportService.getMasterMetrics(), [])
+  const { data: monthlyContacts } = useQuery(() => propertyContactService.getMasterMonthlyOverview(), [])
   const { data: recentLogs } = useQuery(() => repositories.auditLogs.list({ pageSize: 6, sortBy: 'createdAt', sortDir: 'desc' }), [])
   const { data: sentMessages, reload: reloadMessages } = useQuery(() => repositories.adminMessages.listAll(), [])
 
@@ -167,8 +170,34 @@ export function MasterDashboard() {
         />
       </section>
 
-      {/* Alertas de qualidade da carteira */}
-      <section className="mt-4 grid gap-4 md:grid-cols-2" aria-label="Alertas de imóveis">
+      {/* Alertas de qualidade da carteira + contatos do mês */}
+      <section className="mt-4 grid gap-4 md:grid-cols-3" aria-label="Alertas e contatos de imóveis">
+        <button
+          type="button"
+          onClick={() => navigate('/master/relatorios#contatos')}
+          className="card flex items-center justify-between gap-4 border-emerald-200/80 bg-emerald-50/45 p-5 text-left transition hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-pop"
+        >
+          <div className="flex items-start gap-3.5">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+              <MessageCircle className="h-5 w-5" />
+            </span>
+            <div>
+              <p className="text-xs font-bold tracking-wide text-emerald-700 uppercase">Contatos no mês</p>
+              <p className="mt-0.5 font-display text-lg font-extrabold text-navy-900">
+                {monthlyContacts
+                  ? `${monthlyContacts.totalContacts} contato${monthlyContacts.totalContacts === 1 ? '' : 's'}`
+                  : 'Carregando...'}
+              </p>
+              <p className="mt-0.5 text-xs text-slate-600">
+                {monthlyContacts
+                  ? `${monthlyContacts.uniqueAdvertisersContacted} anunciante(s) em ${monthlyContacts.monthLabel}. Clique para detalhar.`
+                  : 'Cliques de clientes no WhatsApp dos imóveis.'}
+              </p>
+            </div>
+          </div>
+          <ArrowRight className="h-5 w-5 shrink-0 text-emerald-600" />
+        </button>
+
         <button
           type="button"
           onClick={() => navigate('/master/imoveis?alert=no_photo')}

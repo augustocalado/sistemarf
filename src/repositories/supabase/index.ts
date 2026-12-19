@@ -301,6 +301,8 @@ function developmentToRow(data: Partial<Development>): Row {
 function mapProperty(r: Row): Property {
   const privRaw = r.property_private_details
   const priv = (Array.isArray(privRaw) ? privRaw[0] : privRaw) as Row | null | undefined
+  const brokerRaw = r.property_broker_details
+  const broker = (Array.isArray(brokerRaw) ? brokerRaw[0] : brokerRaw) as Row | null | undefined
   return {
     id: String(r.id),
     code: String(r.code ?? ''),
@@ -314,6 +316,14 @@ function mapProperty(r: Row): Property {
     ownerName: String(priv?.owner_name ?? r.owner_name ?? ''),
     ownerContact: String(priv?.owner_contact ?? r.owner_contact ?? ''),
     advertiserWhatsapp: r.advertiser_whatsapp ? String(r.advertiser_whatsapp) : '',
+    salesCommission: broker?.sales_commission ? String(broker.sales_commission) : '',
+    paymentDirectFinancing: Boolean(r.payment_direct_financing),
+    paymentBankFinancing: Boolean(r.payment_bank_financing),
+    paymentMcmv: Boolean(r.payment_mcmv),
+    directFinancingDownPayment: toOptNum(r.direct_financing_down_payment),
+    isMultipropriedade: Boolean(r.is_multipropriedade),
+    belowAppraisal: Boolean(r.below_appraisal),
+    acceptsExchange: Boolean(r.accepts_exchange),
     state: String(r.state ?? ''),
     city: String(r.city ?? ''),
     neighborhood: String(r.neighborhood ?? ''),
@@ -362,11 +372,18 @@ function propertyToRow(data: Partial<Property>): Row {
   if (data.images !== undefined) row.images = data.images
   if (data.pdfUrl !== undefined) row.pdf_url = data.pdfUrl || null
   if (data.advertiserWhatsapp !== undefined) row.advertiser_whatsapp = data.advertiserWhatsapp.trim()
+  if (data.paymentDirectFinancing !== undefined) row.payment_direct_financing = Boolean(data.paymentDirectFinancing)
+  if (data.paymentBankFinancing !== undefined) row.payment_bank_financing = Boolean(data.paymentBankFinancing)
+  if (data.paymentMcmv !== undefined) row.payment_mcmv = Boolean(data.paymentMcmv)
+  if (data.directFinancingDownPayment !== undefined) row.direct_financing_down_payment = data.directFinancingDownPayment ?? null
+  if (data.isMultipropriedade !== undefined) row.is_multipropriedade = Boolean(data.isMultipropriedade)
+  if (data.belowAppraisal !== undefined) row.below_appraisal = Boolean(data.belowAppraisal)
+  if (data.acceptsExchange !== undefined) row.accepts_exchange = Boolean(data.acceptsExchange)
   if (data.features !== undefined) row.features = data.features
   return row
 }
 
-const PROPERTY_SELECT = '*, property_private_details(owner_name, owner_contact, address)'
+const PROPERTY_SELECT = '*, property_private_details(owner_name, owner_contact, address), property_broker_details(sales_commission)'
 
 function mapPriceHistory(r: Row): PriceHistory {
   return {
@@ -839,6 +856,15 @@ export class SupabasePropertyRepository implements PropertyRepository {
     if (query.builderId) req = req.eq('builder_id', query.builderId)
     if (query.developerId) req = req.eq('developer_id', query.developerId)
     if (query.developmentId) req = req.eq('development_id', query.developmentId)
+    if (query.directFinancing) req = req.eq('payment_direct_financing', true)
+    if (query.bankFinancing) req = req.eq('payment_bank_financing', true)
+    if (query.mcmv) req = req.eq('payment_mcmv', true)
+    if (query.maxDownPayment !== undefined) {
+      req = req.eq('payment_direct_financing', true).lte('direct_financing_down_payment', query.maxDownPayment)
+    }
+    if (query.excludeMultipropriedade) req = req.eq('is_multipropriedade', false)
+    if (query.belowAppraisal) req = req.eq('below_appraisal', true)
+    if (query.acceptsExchange) req = req.eq('accepts_exchange', true)
 
     const needsVisibilityContext = !query.includeUnpaid
     const search = query.term || query.search
@@ -918,6 +944,19 @@ export class SupabasePropertyRepository implements PropertyRepository {
         )
         .then(() => undefined)
     }
+    if (data.salesCommission?.trim()) {
+      await sb()
+        .from('property_broker_details')
+        .upsert(
+          {
+            property_id: propId,
+            sales_commission: data.salesCommission.trim(),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'property_id' },
+        )
+        .then(() => undefined)
+    }
     const full = await this.getById(propId)
     return full ?? mapProperty(created as Row)
   }
@@ -934,6 +973,19 @@ export class SupabasePropertyRepository implements PropertyRepository {
       if (data.ownerContact !== undefined) privPatch.owner_contact = data.ownerContact
       if (data.address !== undefined) privPatch.address = data.address
       await sb().from('property_private_details').upsert(privPatch, { onConflict: 'property_id' }).then(() => undefined)
+    }
+    if (data.salesCommission !== undefined) {
+      await sb()
+        .from('property_broker_details')
+        .upsert(
+          {
+            property_id: id,
+            sales_commission: data.salesCommission.trim(),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'property_id' },
+        )
+        .then(() => undefined)
     }
     const full = await this.getById(id)
     if (!full) throw new Error(`Imóvel não encontrado: ${id}`)

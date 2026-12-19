@@ -24,6 +24,7 @@ import { PropertyAlertsBanner } from '@/components/ui/PropertyAlertsBanner'
 import { DevelopmentStatusBadge } from '@/components/ui/StatusBadges'
 import { PropertyCard } from '@/components/property/PropertyCard'
 import { PropertyFormModal } from '@/components/property/PropertyFormModal'
+import { MonthlyContactsCard } from '@/components/contacts/MonthlyContactsCard'
 import { DEVELOPMENT_STATUS_LABELS } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
@@ -160,6 +161,9 @@ export function BrokerDashboard() {
           </div>
         </div>
       </section>
+
+      {/* Contatos recebidos no mês */}
+      {userId && <MonthlyContactsCard mode="broker" userId={userId} />}
 
       {/* Indicadores */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

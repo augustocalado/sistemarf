@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { BellRing, Clock, Eye, FileSpreadsheet, FileText, House, ImageOff, Link2, Pencil, Plus, Search, Trash } from 'lucide-react'
+import { ArrowRightLeft, BellRing, Clock, Eye, FileSpreadsheet, FileText, House, ImageOff, Link2, Pencil, Plus, Search, Trash } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button, buttonStyles } from '@/components/ui/Button'
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable'
@@ -12,6 +12,7 @@ import { PropertyStatusBadge } from '@/components/ui/StatusBadges'
 import { PdfLinkModal } from '@/components/imports/PdfLinkModal'
 import { PropertyFormModal } from '@/components/property/PropertyFormModal'
 import { PropertyNotifyModal } from '@/components/property/PropertyNotifyModal'
+import { TransferPropertyModal } from '@/components/property/TransferPropertyModal'
 import { PlanQuotaBanner } from '@/components/subscription/PlanQuotaBanner'
 import { PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
 import { canManageProperty } from '@/config/permissions'
@@ -54,6 +55,7 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
   const [editing, setEditing] = useState<Property | null>(null)
   const [deleting, setDeleting] = useState<PropertyView | null>(null)
   const [notifying, setNotifying] = useState<PropertyView | null>(null)
+  const [transferring, setTransferring] = useState<PropertyView | null>(null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -372,6 +374,17 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
           >
             <Eye className="h-4 w-4" />
           </Link>
+          {scope === 'master' && (session?.role === 'master' || session?.role === 'admin') && (
+            <button
+              type="button"
+              onClick={() => setTransferring(row)}
+              title="Transferir propriedade para corretor ou imobiliária"
+              aria-label={`Transferir imóvel ${row.code}`}
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 transition hover:bg-accent-50 hover:text-accent-600"
+            >
+              <ArrowRightLeft className="h-4 w-4" />
+            </button>
+          )}
           {session && canManageProperty(session, row) && (
             <>
               <button
@@ -629,6 +642,18 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
         onClose={() => setNotifying(null)}
         property={notifying}
       />
+
+      {scope === 'master' && (session?.role === 'master' || session?.role === 'admin') && (
+        <TransferPropertyModal
+          open={Boolean(transferring)}
+          onClose={() => setTransferring(null)}
+          property={transferring}
+          onTransferred={() => {
+            setTransferring(null)
+            reload()
+          }}
+        />
+      )}
     </div>
   )
 }

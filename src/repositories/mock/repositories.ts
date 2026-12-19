@@ -301,6 +301,16 @@ export class MockPropertyRepository implements PropertyRepository {
       if (query.builderId && p.builderId !== query.builderId) return false
       if (query.developerId && p.developerId !== query.developerId) return false
       if (query.developmentId && p.developmentId !== query.developmentId) return false
+      if (query.directFinancing && !p.paymentDirectFinancing) return false
+      if (query.bankFinancing && !p.paymentBankFinancing) return false
+      if (query.mcmv && !p.paymentMcmv) return false
+      if (query.maxDownPayment !== undefined) {
+        if (!p.paymentDirectFinancing) return false
+        if (p.directFinancingDownPayment === undefined || p.directFinancingDownPayment > query.maxDownPayment) return false
+      }
+      if (query.excludeMultipropriedade && p.isMultipropriedade) return false
+      if (query.belowAppraisal && !p.belowAppraisal) return false
+      if (query.acceptsExchange && !p.acceptsExchange) return false
       if (query.alertFilter === 'no_photo' && p.images.length > 0) return false
       if (query.alertFilter === 'stale_15' && daysSince(p.updatedAt) <= 15) return false
       if (query.alertFilter === 'attention' && p.images.length > 0 && daysSince(p.updatedAt) <= 15) return false

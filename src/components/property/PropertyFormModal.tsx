@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { FileUp, ImagePlus, Link2, Lock as LockIcon, MessageCircle, Save, Star, Trash2 } from 'lucide-react'
 import { PropertyFeaturesSelector } from '@/components/property/PropertyFeaturesSelector'
 import { Button } from '@/components/ui/Button'
-import { Input, Select, Textarea } from '@/components/ui/Field'
+import { Checkbox, Input, Select, Textarea } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Feedback'
 import { BRAZILIAN_STATES, PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
@@ -67,6 +67,14 @@ const schema = z.object({
   ownerName: z.string(),
   ownerContact: z.string(),
   advertiserWhatsapp: z.string().trim(),
+  salesCommission: z.string().trim(),
+  paymentDirectFinancing: z.boolean(),
+  paymentBankFinancing: z.boolean(),
+  paymentMcmv: z.boolean(),
+  directFinancingDownPayment: optionalNumber,
+  isMultipropriedade: z.boolean(),
+  belowAppraisal: z.boolean(),
+  acceptsExchange: z.boolean(),
   description: z.string().trim().min(20, 'Descreva o imóvel com pelo menos 20 caracteres'),
   pdfUrl: z
     .string()
@@ -101,6 +109,14 @@ function emptyValues(companyId: string, defaultWhatsapp = ''): FormValues {
     ownerName: '',
     ownerContact: '',
     advertiserWhatsapp: defaultWhatsapp,
+    salesCommission: '',
+    paymentDirectFinancing: false,
+    paymentBankFinancing: false,
+    paymentMcmv: false,
+    directFinancingDownPayment: '',
+    isMultipropriedade: false,
+    belowAppraisal: false,
+    acceptsExchange: false,
     description: '',
     pdfUrl: '',
     features: '',
@@ -133,6 +149,14 @@ function toFormValues(p: Property): FormValues {
     ownerName: p.ownerName,
     ownerContact: p.ownerContact ?? '',
     advertiserWhatsapp: p.advertiserWhatsapp ?? '',
+    salesCommission: p.salesCommission ?? '',
+    paymentDirectFinancing: Boolean(p.paymentDirectFinancing),
+    paymentBankFinancing: Boolean(p.paymentBankFinancing),
+    paymentMcmv: Boolean(p.paymentMcmv),
+    directFinancingDownPayment: p.directFinancingDownPayment !== undefined ? String(p.directFinancingDownPayment) : '',
+    isMultipropriedade: Boolean(p.isMultipropriedade),
+    belowAppraisal: Boolean(p.belowAppraisal),
+    acceptsExchange: Boolean(p.acceptsExchange),
     description: p.description,
     pdfUrl: p.pdfUrl ?? '',
     features: custom.join(', '),
@@ -327,6 +351,17 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
           ownerName: values.ownerName.trim(),
           ownerContact: values.ownerContact.trim(),
           advertiserWhatsapp: values.advertiserWhatsapp.trim(),
+          salesCommission: values.salesCommission.trim(),
+          paymentDirectFinancing: values.paymentDirectFinancing,
+          paymentBankFinancing: values.paymentBankFinancing,
+          paymentMcmv: values.paymentMcmv,
+          directFinancingDownPayment:
+            values.paymentDirectFinancing && values.directFinancingDownPayment.trim()
+              ? num(values.directFinancingDownPayment)
+              : undefined,
+          isMultipropriedade: values.isMultipropriedade,
+          belowAppraisal: values.belowAppraisal,
+          acceptsExchange: values.acceptsExchange,
           state: values.state,
           city: values.city.trim(),
           neighborhood: values.neighborhood.trim(),
@@ -444,6 +479,81 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
                 />
               )}
             </div>
+          </section>
+
+          <section className="rounded-2xl border border-amber-200/90 bg-amber-50/50 p-4">
+            <h4 className="section-title mb-1.5 flex items-center gap-2 text-amber-950">
+              <LockIcon className="h-4 w-4 text-amber-600" />
+              Comissão da venda (restrito a corretores e imobiliárias)
+            </h4>
+            <p className="mb-3 text-xs text-amber-900/80">
+              Esta informação fica visível apenas para corretores e imobiliárias logados no painel e nunca aparece no site público.
+            </p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                label="Comissão da venda"
+                placeholder="Ex.: 5% (ou 6% — parceria 50/50)"
+                error={errors.salesCommission?.message}
+                {...register('salesCommission')}
+              />
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-line bg-slate-50/70 p-4">
+            <h4 className="section-title mb-3">Condições de Pagamento</h4>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Checkbox
+                id="prop-direct-financing"
+                label="Financiamento Direto"
+                checked={watch('paymentDirectFinancing')}
+                onChange={(e) => setValue('paymentDirectFinancing', e.target.checked, { shouldDirty: true })}
+              />
+              <Checkbox
+                id="prop-bank-financing"
+                label="Financiamento Bancário"
+                checked={watch('paymentBankFinancing')}
+                onChange={(e) => setValue('paymentBankFinancing', e.target.checked, { shouldDirty: true })}
+              />
+              <Checkbox
+                id="prop-mcmv"
+                label="Minha Casa Minha Vida"
+                checked={watch('paymentMcmv')}
+                onChange={(e) => setValue('paymentMcmv', e.target.checked, { shouldDirty: true })}
+              />
+              <Checkbox
+                id="prop-below-appraisal"
+                label="Preço abaixo do laudo"
+                checked={watch('belowAppraisal')}
+                onChange={(e) => setValue('belowAppraisal', e.target.checked, { shouldDirty: true })}
+              />
+              <Checkbox
+                id="prop-accepts-exchange"
+                label="Aceita Permuta"
+                checked={watch('acceptsExchange')}
+                onChange={(e) => setValue('acceptsExchange', e.target.checked, { shouldDirty: true })}
+              />
+              <Checkbox
+                id="prop-multipropriedade"
+                label="Imóvel de Multipropriedade"
+                description="Marque se este imóvel for cota/multipropriedade."
+                checked={watch('isMultipropriedade')}
+                onChange={(e) => setValue('isMultipropriedade', e.target.checked, { shouldDirty: true })}
+              />
+            </div>
+            {watch('paymentDirectFinancing') && (
+              <div className="mt-4 grid gap-4 border-t border-line pt-4 sm:grid-cols-2">
+                <Input
+                  label="Valor de Entrada — Financiamento Direto (R$)"
+                  type="number"
+                  min={0}
+                  step="any"
+                  placeholder="Ex.: 80000"
+                  hint="Usado no filtro 'Valor Máx. de Entrada' para financiamento direto."
+                  error={errors.directFinancingDownPayment?.message}
+                  {...register('directFinancingDownPayment')}
+                />
+              </div>
+            )}
           </section>
 
           <section className="rounded-2xl border border-emerald-200/80 bg-emerald-50/45 p-4">

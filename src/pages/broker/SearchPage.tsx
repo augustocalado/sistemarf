@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { Pagination } from '@/components/ui/DataTable'
 import { CardSkeleton, EmptyState, ErrorState } from '@/components/ui/Feedback'
-import { Input, Select } from '@/components/ui/Field'
+import { Checkbox, Input, Select } from '@/components/ui/Field'
 import { PageHeader } from '@/components/ui/Misc'
 import { PropertyCard } from '@/components/property/PropertyCard'
 import {
@@ -209,6 +209,13 @@ export function SearchPage() {
       const name = developmentOptions.find((d) => d.value === filters.developmentId)?.label ?? 'selecionado'
       add('developmentId', `Empreendimento: ${name}`)
     }
+    if (filters.directFinancing) add('directFinancing', 'Financiamento Direto')
+    if (filters.bankFinancing) add('bankFinancing', 'Financiamento Bancário')
+    if (filters.mcmv) add('mcmv', 'Minha Casa Minha Vida')
+    if (filters.maxDownPayment !== undefined) add('maxDownPayment', `Entrada máx. ${formatCurrency(filters.maxDownPayment)}`)
+    if (filters.excludeMultipropriedade) add('excludeMultipropriedade', 'Sem Multipropriedade')
+    if (filters.belowAppraisal) add('belowAppraisal', 'Preço abaixo do laudo')
+    if (filters.acceptsExchange) add('acceptsExchange', 'Aceita Permuta')
     return list
   }, [filters, builderOptions, developerOptions, developmentOptions])
 
@@ -405,30 +412,81 @@ export function SearchPage() {
               </div>
 
               <div className="border-t border-line pt-4">
-                <p className="mb-3 text-[11px] font-bold tracking-[0.12em] text-slate-400 uppercase">Faixa de preço</p>
-                <div className="grid grid-cols-2 gap-3">
-                  <Input
-                    label="Mínimo (R$)"
-                    type="number"
-                    min={0}
-                    placeholder="0"
-                    value={filters.priceMin ?? ''}
-                    onChange={(e) => update('priceMin', toOptionalNumber(e.target.value))}
+                <p className="mb-3 text-[11px] font-bold tracking-[0.12em] text-slate-400 uppercase">Condições de Pagamento</p>
+                <div className="space-y-2.5">
+                  <Checkbox
+                    id="filter-direct-financing"
+                    label="Financiamento Direto"
+                    checked={Boolean(filters.directFinancing)}
+                    onChange={(e) => update('directFinancing', e.target.checked ? true : undefined)}
                   />
-                  <Input
-                    label="Máximo (R$)"
-                    type="number"
-                    min={0}
-                    placeholder={options ? String(options.priceMax) : '0'}
-                    value={filters.priceMax ?? ''}
-                    onChange={(e) => update('priceMax', toOptionalNumber(e.target.value))}
+                  <Checkbox
+                    id="filter-bank-financing"
+                    label="Financiamento Bancário"
+                    checked={Boolean(filters.bankFinancing)}
+                    onChange={(e) => update('bankFinancing', e.target.checked ? true : undefined)}
                   />
+                  <Checkbox
+                    id="filter-mcmv"
+                    label="Minha Casa Minha Vida"
+                    checked={Boolean(filters.mcmv)}
+                    onChange={(e) => update('mcmv', e.target.checked ? true : undefined)}
+                  />
+                  <div className="pt-1">
+                    <Input
+                      label="Valor Máx. de Entrada (R$)"
+                      type="number"
+                      min={0}
+                      placeholder="Ex.: 100000"
+                      hint="*Valor máximo de entrada para financiamento direto"
+                      value={filters.maxDownPayment ?? ''}
+                      onChange={(e) => update('maxDownPayment', toOptionalNumber(e.target.value))}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 pt-1">
+                    <Input
+                      label="Valor Mínimo (R$)"
+                      type="number"
+                      min={0}
+                      placeholder="0"
+                      value={filters.priceMin ?? ''}
+                      onChange={(e) => update('priceMin', toOptionalNumber(e.target.value))}
+                    />
+                    <Input
+                      label="Valor Máximo (R$)"
+                      type="number"
+                      min={0}
+                      placeholder={options ? String(options.priceMax) : '0'}
+                      value={filters.priceMax ?? ''}
+                      onChange={(e) => update('priceMax', toOptionalNumber(e.target.value))}
+                    />
+                  </div>
+                  {options && options.properties.length > 0 && (
+                    <p className="text-[11px] text-slate-400">
+                      Valores cadastrados variam de {formatCurrency(Math.min(...options.properties.map((p) => p.price)))} a {formatCurrency(options.priceMax)}.
+                    </p>
+                  )}
+                  <div className="space-y-2.5 border-t border-line pt-3">
+                    <Checkbox
+                      id="filter-exclude-multipropriedade"
+                      label="Desabilitar Multipropriedade"
+                      checked={Boolean(filters.excludeMultipropriedade)}
+                      onChange={(e) => update('excludeMultipropriedade', e.target.checked ? true : undefined)}
+                    />
+                    <Checkbox
+                      id="filter-below-appraisal"
+                      label="Preço abaixo do laudo"
+                      checked={Boolean(filters.belowAppraisal)}
+                      onChange={(e) => update('belowAppraisal', e.target.checked ? true : undefined)}
+                    />
+                    <Checkbox
+                      id="filter-accepts-exchange"
+                      label="Aceita Permuta"
+                      checked={Boolean(filters.acceptsExchange)}
+                      onChange={(e) => update('acceptsExchange', e.target.checked ? true : undefined)}
+                    />
+                  </div>
                 </div>
-                {options && options.properties.length > 0 && (
-                  <p className="mt-2 text-[11px] text-slate-400">
-                    Valores cadastrados variam de {formatCurrency(Math.min(...options.properties.map((p) => p.price)))} a {formatCurrency(options.priceMax)}.
-                  </p>
-                )}
               </div>
 
               <div className="border-t border-line pt-4">

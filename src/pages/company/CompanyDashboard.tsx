@@ -24,6 +24,7 @@ import { PropertyAlertsBanner } from '@/components/ui/PropertyAlertsBanner'
 import { EntityStatusBadge, SubscriptionStatusBadge } from '@/components/ui/StatusBadges'
 import { PropertyCard } from '@/components/property/PropertyCard'
 import { PropertyFormModal } from '@/components/property/PropertyFormModal'
+import { MonthlyContactsCard } from '@/components/contacts/MonthlyContactsCard'
 import { useAuth } from '@/contexts/AuthContext'
 import { useQuery } from '@/hooks/useQuery'
 import { companyService } from '@/services/companies/companyService'
@@ -130,6 +131,9 @@ export function CompanyDashboard() {
           </div>
         </div>
       </section>
+
+      {/* Contatos recebidos no mês */}
+      <MonthlyContactsCard mode="company" companyId={companyId} userId={session?.userId} />
 
       {/* Indicadores */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">

@@ -1,6 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import { BuildingComplex, ChartColumn, CircleDollarSign, Download, FileSpreadsheet, House, Target, TrendingUp, UserPlus, UsersRound } from 'lucide-react'
 import { HorizontalBarChart, ReportTrendChart, UsersRolePie } from '@/components/charts/Charts'
+import { MasterMonthlyContactsSection } from '@/components/contacts/MasterMonthlyContactsSection'
+import { MonthlyContactsCard } from '@/components/contacts/MonthlyContactsCard'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
 import { DataTable, type Column } from '@/components/ui/DataTable'
@@ -63,6 +66,8 @@ function MasterReport() {
         <StatCard label="Receita confirmada" value={summary ? formatCurrencyCompact(summary.revenue) : '—'} icon={<CircleDollarSign className="h-5 w-5" />} tone="green" hint="Pagamentos recebidos" loading={loading && !summary} />
         <StatCard label="Conversão de visitantes" value={summary ? `${summary.conversionRate.toLocaleString('pt-BR')}%` : '—'} icon={<Target className="h-5 w-5" />} tone="blue" hint="Visitantes que assinaram" loading={loading && !summary} />
       </div>
+
+      <MasterMonthlyContactsSection />
 
       <div className="mt-5 grid gap-5 xl:grid-cols-3">
         <div className="card p-5 xl:col-span-2">
@@ -137,7 +142,7 @@ function MasterReport() {
 /* Relatórios — Imobiliária                                            */
 /* ------------------------------------------------------------------ */
 
-function CompanyReport({ companyId }: { companyId: string }) {
+function CompanyReport({ companyId, userId }: { companyId: string; userId?: string }) {
   const { toast } = useToast()
   const { data: metrics, loading, error, reload } = useQuery(() => reportService.getCompanyMetrics(companyId), [companyId])
   const { data: team } = useQuery(() => companyService.getTeam(companyId), [companyId])
@@ -200,6 +205,10 @@ function CompanyReport({ companyId }: { companyId: string }) {
         <Button variant="outline" leftIcon={<Download className="h-4 w-4" />} onClick={exportCsv} disabled={!team}>
           Exportar CSV
         </Button>
+      </div>
+
+      <div className="mb-5">
+        <MonthlyContactsCard mode="company" companyId={companyId} userId={userId} />
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -292,6 +301,15 @@ function CompanyReport({ companyId }: { companyId: string }) {
 
 export function ReportsPage({ mode }: { mode: 'master' | 'company' }) {
   const { session } = useAuth()
+  const { hash } = useLocation()
+
+  useEffect(() => {
+    if (hash === '#contatos') {
+      const el = document.getElementById('contatos')
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [hash])
+
   return (
     <div>
       <PageHeader
@@ -299,11 +317,11 @@ export function ReportsPage({ mode }: { mode: 'master' | 'company' }) {
         title="Relatórios"
         subtitle={
           mode === 'master'
-            ? 'Indicadores consolidados de crescimento, receita, conversão e distribuição geográfica da base de imóveis.'
-            : 'Relatórios de utilização da plataforma pela sua equipe e pela carteira de imóveis da imobiliária.'
+            ? 'Indicadores consolidados de crescimento, receita, contatos de anunciantes e distribuição geográfica da base de imóveis.'
+            : 'Relatórios de utilização da plataforma, contatos recebidos e carteira de imóveis da imobiliária.'
         }
       />
-      {mode === 'master' ? <MasterReport /> : session?.companyId ? <CompanyReport companyId={session.companyId} /> : <ErrorState message="Seu usuário não está vinculado a uma imobiliária." />}
+      {mode === 'master' ? <MasterReport /> : session?.companyId ? <CompanyReport companyId={session.companyId} userId={session.userId} /> : <ErrorState message="Seu usuário não está vinculado a uma imobiliária." />}
     </div>
   )
 }
