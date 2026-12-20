@@ -37,7 +37,7 @@ export function PublicPropertyCard({ property }: { property: PropertyView }) {
     openWhatsApp(buildPropertyShareText(property), property.contactPhone)
   }
   return (
-    <article className="card group flex flex-col overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-pop">
+    <article className="card group flex w-full min-w-0 flex-col overflow-hidden transition-all duration-200 hover:-translate-y-1 hover:shadow-pop">
       <Link to={detailPath} className="relative block aspect-[16/10] overflow-hidden bg-navy-100">
         <SmartImage
           src={property.images[0]}
@@ -62,7 +62,7 @@ export function PublicPropertyCard({ property }: { property: PropertyView }) {
         </span>
       </Link>
 
-      <div className="flex flex-1 flex-col p-5">
+      <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
         <Link to={detailPath} className="hover:text-accent-600">
           <h3 className="line-clamp-2 text-base leading-snug font-bold text-navy-900" title={property.title}>
             {property.title}
@@ -117,10 +117,10 @@ export function PublicPropertyCard({ property }: { property: PropertyView }) {
           )}
         </div>
 
-        <div className="mt-4 flex items-center gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           <Link
             to={detailPath}
-            className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-navy-900 px-4 text-sm font-semibold text-white transition hover:bg-navy-800 active:scale-[0.98]"
+            className="inline-flex h-10 min-w-[120px] flex-1 items-center justify-center rounded-xl bg-navy-900 px-4 text-sm font-semibold text-white transition hover:bg-navy-800 active:scale-[0.98]"
           >
             Ver detalhes
           </Link>

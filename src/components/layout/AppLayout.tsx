@@ -26,17 +26,17 @@ export function AppLayout() {
   }, [location.pathname])
 
   return (
-    <div className="min-h-screen bg-surface">
+    <div className="min-h-screen overflow-x-clip bg-surface">
       <Sidebar
         collapsed={collapsed}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
         onToggleCollapse={() => setCollapsed((v) => !v)}
       />
-      <div className={cn('flex min-h-screen flex-col transition-[padding] duration-200', collapsed ? 'lg:pl-[78px]' : 'lg:pl-[268px]')}>
+      <div className={cn('flex min-h-screen min-w-0 flex-col transition-[padding] duration-200', collapsed ? 'lg:pl-[78px]' : 'lg:pl-[268px]')}>
         <Header collapsed={collapsed} onOpenMobileNav={() => setMobileOpen(true)} onToggleCollapse={() => setCollapsed((v) => !v)} />
-        <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-          <div className="mx-auto w-full max-w-[1440px] animate-fade-in">
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+          <div className="mx-auto w-full min-w-0 max-w-[1440px] animate-fade-in">
             <Outlet />
           </div>
         </main>

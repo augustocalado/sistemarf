@@ -223,8 +223,8 @@ export function PropertyDetailPage() {
       </div>
 
       {/* Galeria */}
-      <section className="grid gap-2.5 lg:grid-cols-[1fr_220px]">
-        <div className="relative aspect-[16/10] overflow-hidden rounded-2xl bg-navy-100 sm:aspect-[16/9]">
+      <section className="grid min-w-0 gap-2.5 lg:grid-cols-[1fr_220px]">
+        <div className="relative min-w-0 aspect-[16/10] overflow-hidden rounded-2xl bg-navy-100 sm:aspect-[16/9]">
           <SmartImage src={currentImage} alt={property.title} className="h-full w-full object-cover" />
           <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
             <Badge tone={property.purpose === 'lancamento' ? 'orange' : property.purpose === 'locacao' ? 'purple' : 'navy'} className="shadow-sm">
@@ -262,7 +262,7 @@ export function PropertyDetailPage() {
             </>
           )}
         </div>
-        <div className="flex gap-2.5 overflow-x-auto lg:grid lg:grid-cols-2 lg:grid-rows-3 lg:overflow-visible">
+        <div className="flex min-w-0 gap-2.5 overflow-x-auto lg:grid lg:grid-cols-2 lg:grid-rows-3 lg:overflow-visible">
           {images.slice(0, 6).map((img, idx) => (
             <button
               key={`${img}-${idx}`}
@@ -281,11 +281,11 @@ export function PropertyDetailPage() {
         </div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[1fr_360px]">
         <div className="min-w-0 space-y-6">
           {/* Título e localização */}
-          <section className="card p-5 sm:p-6">
-            <h1 className="font-display text-2xl leading-tight font-extrabold text-navy-900 sm:text-[28px]">{property.title}</h1>
+          <section className="card min-w-0 p-4 sm:p-6">
+            <h1 className="break-words font-display text-2xl leading-tight font-extrabold text-navy-900 sm:text-[28px]">{property.title}</h1>
             <p className="mt-2 flex items-start gap-1.5 text-sm text-slate-600">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-accent-500" />
               <span>
@@ -474,8 +474,8 @@ export function PropertyDetailPage() {
         </div>
 
         {/* Coluna lateral */}
-        <aside className="space-y-5 lg:sticky lg:top-24 lg:self-start">
-          <section className="card p-5 sm:p-6">
+        <aside className="min-w-0 space-y-5 lg:sticky lg:top-24 lg:self-start">
+          <section className="card min-w-0 p-4 sm:p-6">
             <p className="text-[11px] font-bold tracking-[0.12em] text-slate-400 uppercase">{isRent ? 'Valor do aluguel' : 'Valor de venda'}</p>
             <p className="mt-1 font-display text-[32px] leading-none font-extrabold tracking-tight text-navy-900">
               {formatCurrency(property.price)}
@@ -485,9 +485,9 @@ export function PropertyDetailPage() {
 
             <div className="mt-5 space-y-2.5">
               {isOwner ? (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Button
-                    className="flex-1"
+                    className="min-w-[180px] flex-1"
                     size="lg"
                     variant="success"
                     leftIcon={<MessageCircle className="h-4.5 w-4.5" />}
@@ -504,9 +504,9 @@ export function PropertyDetailPage() {
                 </div>
               ) : (
                 <>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Button
-                      className="flex-1"
+                      className="min-w-[180px] flex-1"
                       size="lg"
                       variant="success"
                       leftIcon={<MessageCircle className="h-4.5 w-4.5" />}

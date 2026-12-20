@@ -102,7 +102,7 @@ export function PropertyCard({
   }
 
   return (
-    <article className="card group flex flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-pop">
+    <article className="card group flex w-full min-w-0 flex-col overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-pop">
       <div className="relative aspect-[16/10] overflow-hidden bg-navy-100">
         <SmartImage
           src={property.images[0]}
@@ -144,7 +144,7 @@ export function PropertyCard({
         </span>
       </div>
 
-      <div className="flex flex-1 flex-col p-4">
+      <div className="flex min-w-0 flex-1 flex-col p-4">
         <h3 className="line-clamp-2 text-[15px] leading-snug font-bold text-navy-900" title={property.title}>
           {property.title}
         </h3>
@@ -210,10 +210,10 @@ export function PropertyCard({
           </p>
         )}
 
-        <div className="mt-3.5 flex items-center gap-2">
+        <div className="mt-3.5 flex flex-wrap items-center gap-2">
           <Link
             to={`/imovel/${property.id}`}
-            className="inline-flex h-10 flex-1 items-center justify-center rounded-xl bg-navy-900 px-3 text-sm font-semibold text-white transition hover:bg-navy-800 active:scale-[0.98]"
+            className="inline-flex h-10 min-w-[116px] flex-1 items-center justify-center rounded-xl bg-navy-900 px-3 text-sm font-semibold text-white transition hover:bg-navy-800 active:scale-[0.98]"
           >
             Ver detalhes
           </Link>

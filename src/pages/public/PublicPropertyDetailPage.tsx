@@ -176,9 +176,9 @@ export function PublicPropertyDetailPage() {
         </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-6">
-          <section className="card overflow-hidden">
+      <div className="grid min-w-0 gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="min-w-0 space-y-6">
+          <section className="card min-w-0 overflow-hidden">
             <div className="relative aspect-[16/9] overflow-hidden bg-navy-100">
               <SmartImage src={images[safeIndex]} alt={property.title} className="h-full w-full object-cover" />
               {images.length > 1 && (
@@ -224,7 +224,7 @@ export function PublicPropertyDetailPage() {
             )}
           </section>
 
-          <section className="card p-6">
+          <section className="card min-w-0 p-4 sm:p-6">
             <div className="flex flex-wrap items-center gap-2">
               <Badge tone={PURPOSE_TONES[property.purpose] ?? 'navy'}>{PROPERTY_PURPOSE_LABELS[property.purpose]}</Badge>
               <Badge tone="slate">{PROPERTY_TYPE_LABELS[property.type]}</Badge>
@@ -232,7 +232,7 @@ export function PublicPropertyDetailPage() {
               <span className="ml-auto font-mono text-xs font-bold text-slate-400">{property.code}</span>
             </div>
 
-            <h1 className="mt-3 font-display text-2xl font-extrabold text-navy-900 sm:text-3xl">{property.title}</h1>
+            <h1 className="mt-3 break-words font-display text-2xl font-extrabold text-navy-900 sm:text-3xl">{property.title}</h1>
             <p className="mt-2 flex items-center gap-1.5 text-sm text-slate-600">
               <MapPin className="h-4 w-4 text-accent-500" />
               {property.neighborhood}, {property.city}/{property.state}
@@ -289,8 +289,8 @@ export function PublicPropertyDetailPage() {
           </section>
         </div>
 
-        <aside className="space-y-5">
-          <section className="card p-5">
+        <aside className="min-w-0 space-y-5">
+          <section className="card min-w-0 p-4 sm:p-5">
             <p className="text-[11px] font-bold tracking-wider text-slate-400 uppercase">
               {property.purpose === 'locacao' ? 'Aluguel mensal' : 'Valor'}
             </p>
@@ -303,8 +303,8 @@ export function PublicPropertyDetailPage() {
             )}
 
             <div className="mt-5 space-y-2.5 border-t border-line pt-4">
-              <div className="flex items-center gap-2">
-                <Button variant="success" className="flex-1" leftIcon={<MessageCircle className="h-4 w-4" />} onClick={handlePublicWhatsApp}>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="success" className="min-w-[180px] flex-1" leftIcon={<MessageCircle className="h-4 w-4" />} onClick={handlePublicWhatsApp}>
                   Solicitar atendimento no WhatsApp
                 </Button>
                 <SocialLinksButtons

@@ -37,7 +37,7 @@ export function PublicLayout() {
   }, [pathname])
 
   return (
-    <div className="flex min-h-screen flex-col bg-surface pb-16 text-navy-900 lg:pb-0">
+    <div className="flex min-h-screen flex-col overflow-x-clip bg-surface pb-16 text-navy-900 lg:pb-0">
       <header className="sticky top-0 z-40 border-b border-line/80 bg-white/95 backdrop-blur-md">
         <div className="mx-auto flex min-h-22 max-w-7xl items-center justify-between gap-4 px-4 py-2 sm:min-h-24 sm:px-6 lg:px-8">
           <Logo size="md" to="/" />
@@ -118,7 +118,7 @@ export function PublicLayout() {
         )}
       </header>
 
-      <main className="flex-1">
+      <main className="min-w-0 flex-1">
         <Outlet />
       </main>
 
