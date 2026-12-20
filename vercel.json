@@ -32,6 +32,19 @@
       ]
     }
   ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "portallitoraneo.com.br"
+        }
+      ],
+      "destination": "https://www.portallitoraneo.com.br/:path*",
+      "statusCode": 301
+    }
+  ],
   "rewrites": [
     {
       "source": "/sitemap.xml",
@@ -46,12 +59,111 @@
       "destination": "/api/llms?full=1"
     },
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|google-inspectiontool|storebot-google|adsbot-google|bingbot|bingpreview|oai-searchbot|chatgpt-user|gptbot|perplexitybot|claudebot|anthropic-ai|google-extended|applebot|whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|telegrambot|slackbot|discordbot|duckduckbot|yandexbot).*"
+        }
+      ],
+      "destination": "/api/seo-page?page=home"
+    },
+    {
+      "source": "/imoveis",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|google-inspectiontool|storebot-google|adsbot-google|bingbot|bingpreview|oai-searchbot|chatgpt-user|gptbot|perplexitybot|claudebot|anthropic-ai|google-extended|applebot|whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|telegrambot|slackbot|discordbot|duckduckbot|yandexbot).*"
+        }
+      ],
+      "destination": "/api/seo-page?page=imoveis"
+    },
+    {
+      "source": "/lancamentos",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|google-inspectiontool|storebot-google|adsbot-google|bingbot|bingpreview|oai-searchbot|chatgpt-user|gptbot|perplexitybot|claudebot|anthropic-ai|google-extended|applebot|whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|telegrambot|slackbot|discordbot|duckduckbot|yandexbot).*"
+        }
+      ],
+      "destination": "/api/seo-page?page=lancamentos"
+    },
+    {
+      "source": "/cidades",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|google-inspectiontool|storebot-google|adsbot-google|bingbot|bingpreview|oai-searchbot|chatgpt-user|gptbot|perplexitybot|claudebot|anthropic-ai|google-extended|applebot|whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|telegrambot|slackbot|discordbot|duckduckbot|yandexbot).*"
+        }
+      ],
+      "destination": "/api/seo-page?page=cidades"
+    },
+    {
+      "source": "/planos",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|google-inspectiontool|storebot-google|adsbot-google|bingbot|bingpreview|oai-searchbot|chatgpt-user|gptbot|perplexitybot|claudebot|anthropic-ai|google-extended|applebot|whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|telegrambot|slackbot|discordbot|duckduckbot|yandexbot).*"
+        }
+      ],
+      "destination": "/api/seo-page?page=planos"
+    },
+    {
+      "source": "/parceiros",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|google-inspectiontool|storebot-google|adsbot-google|bingbot|bingpreview|oai-searchbot|chatgpt-user|gptbot|perplexitybot|claudebot|anthropic-ai|google-extended|applebot|whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|telegrambot|slackbot|discordbot|duckduckbot|yandexbot).*"
+        }
+      ],
+      "destination": "/api/seo-page?page=parceiros"
+    },
+    {
+      "source": "/sobre",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|google-inspectiontool|storebot-google|adsbot-google|bingbot|bingpreview|oai-searchbot|chatgpt-user|gptbot|perplexitybot|claudebot|anthropic-ai|google-extended|applebot|whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|telegrambot|slackbot|discordbot|duckduckbot|yandexbot).*"
+        }
+      ],
+      "destination": "/api/seo-page?page=sobre"
+    },
+    {
+      "source": "/contato",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|google-inspectiontool|storebot-google|adsbot-google|bingbot|bingpreview|oai-searchbot|chatgpt-user|gptbot|perplexitybot|claudebot|anthropic-ai|google-extended|applebot|whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|telegrambot|slackbot|discordbot|duckduckbot|yandexbot).*"
+        }
+      ],
+      "destination": "/api/seo-page?page=contato"
+    },
+    {
+      "source": "/privacidade",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": "(?i).*(googlebot|google-inspectiontool|storebot-google|adsbot-google|bingbot|bingpreview|oai-searchbot|chatgpt-user|gptbot|perplexitybot|claudebot|anthropic-ai|google-extended|applebot|whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|telegrambot|slackbot|discordbot|duckduckbot|yandexbot).*"
+        }
+      ],
+      "destination": "/api/seo-page?page=privacidade"
+    },
+    {
       "source": "/anuncio/:slug",
       "has": [
         {
           "type": "header",
           "key": "user-agent",
-          "value": "(?i).*(googlebot|bingbot|oai-searchbot|chatgpt-user|gptbot|perplexitybot|claudebot|anthropic-ai|google-extended|applebot|whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|telegrambot|slackbot|discordbot|duckduckbot|yandexbot).*"
+          "value": "(?i).*(googlebot|google-inspectiontool|storebot-google|adsbot-google|bingbot|bingpreview|oai-searchbot|chatgpt-user|gptbot|perplexitybot|claudebot|anthropic-ai|google-extended|applebot|whatsapp|facebookexternalhit|facebot|twitterbot|linkedinbot|telegrambot|slackbot|discordbot|duckduckbot|yandexbot).*"
         }
       ],
       "destination": "/api/anuncio?slug=:slug"

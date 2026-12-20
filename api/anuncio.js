@@ -37,8 +37,8 @@ export default async function handler(req, res) {
     return res.status(404).send(renderNotFound())
   }
 
-  // Carrega nome público da construtora e do anunciante (somente campos públicos permitidos por RLS)
-  const [builderRows, userRows, companyRows] = await Promise.all([
+  // Carrega nome público da construtora, do anunciante e imóveis relacionados na mesma cidade
+  const [builderRows, userRows, companyRows, relatedRows] = await Promise.all([
     property.builder_id
       ? supabaseSelect('builders', `select=name&id=eq.${encodeURIComponent(property.builder_id)}&limit=1`).catch(() => [])
       : Promise.resolve([]),
@@ -47,6 +47,12 @@ export default async function handler(req, res) {
       : Promise.resolve([]),
     property.company_id
       ? supabaseSelect('companies', `select=name,phone&id=eq.${encodeURIComponent(property.company_id)}&limit=1`).catch(() => [])
+      : Promise.resolve([]),
+    property.city
+      ? supabaseSelect(
+          'properties',
+          `select=id,code,title,type,purpose,bedrooms,city,neighborhood,state,price&city=eq.${encodeURIComponent(property.city)}&id=neq.${encodeURIComponent(property.id)}&order=updated_at.desc&limit=8`,
+        ).catch(() => [])
       : Promise.resolve([]),
   ])
 
@@ -231,7 +237,29 @@ export default async function handler(req, res) {
       <p><strong>${escapeHtml(advertiserName)}</strong>${advertiserPhone ? ` · WhatsApp: ${escapeHtml(advertiserPhone)}` : ''}</p>
       <p><a href="${escapeHtml(canonicalUrl)}">Ver anúncio completo no Portal Litorâneo</a></p>
     </section>
+    ${
+      relatedRows.length > 0
+        ? `<section style="margin-top:28px;border-top:1px solid #e2e8f0;padding-top:18px;">
+      <h2>Outros imóveis em ${escapeHtml(property.city)}</h2>
+      <ul>${relatedRows
+        .map(
+          (r) =>
+            `<li><a href="${escapeHtml(buildPropertyUrl(r))}">${escapeHtml(r.title)} — ${escapeHtml(r.neighborhood)}, ${escapeHtml(r.city)}/${escapeHtml(r.state)} (${escapeHtml(formatBrl(r.price))})</a></li>`,
+        )
+        .join('')}</ul>
+    </section>`
+        : ''
+    }
   </main>
+  <footer style="margin-top:32px;border-top:1px solid #e2e8f0;padding-top:14px;font-size:13px;color:#475569;">
+    <a href="${SITE_URL}/">Início</a> ·
+    <a href="${SITE_URL}/imoveis">Imóveis</a> ·
+    <a href="${SITE_URL}/lancamentos">Lançamentos</a> ·
+    <a href="${SITE_URL}/cidades">Cidades</a> ·
+    <a href="${SITE_URL}/planos">Planos</a> ·
+    <a href="${SITE_URL}/sobre">Sobre</a> ·
+    <a href="${SITE_URL}/contato">Contato</a>
+  </footer>
 </body>
 </html>`
 
