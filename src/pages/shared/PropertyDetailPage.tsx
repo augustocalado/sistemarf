@@ -41,6 +41,7 @@ import { DevelopmentStatusBadge, PropertyStatusBadge } from '@/components/ui/Sta
 import { PropertyCard } from '@/components/property/PropertyCard'
 import { PropertyFormModal } from '@/components/property/PropertyFormModal'
 import { PropertyFeaturesDisplay } from '@/components/property/PropertyFeaturesDisplay'
+import { SocialLinksButtons } from '@/components/social/SocialLinksBar'
 import { TransferPropertyModal } from '@/components/property/TransferPropertyModal'
 import { PROPERTY_PURPOSE_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
 import { canManageProperty } from '@/config/permissions'
@@ -484,26 +485,42 @@ export function PropertyDetailPage() {
 
             <div className="mt-5 space-y-2.5">
               {isOwner ? (
-                <Button
-                  className="w-full"
-                  size="lg"
-                  variant="success"
-                  leftIcon={<MessageCircle className="h-4.5 w-4.5" />}
-                  onClick={() => openWhatsApp(shareText)}
-                >
-                  Compartilhar no WhatsApp
-                </Button>
-              ) : (
-                <>
+                <div className="flex items-center gap-2">
                   <Button
-                    className="w-full"
+                    className="flex-1"
                     size="lg"
                     variant="success"
                     leftIcon={<MessageCircle className="h-4.5 w-4.5" />}
-                    onClick={handleContactWhatsApp}
+                    onClick={() => openWhatsApp(shareText)}
                   >
-                    Falar no WhatsApp
+                    Compartilhar no WhatsApp
                   </Button>
+                  <SocialLinksButtons
+                    instagramUrl={property.contactInstagram}
+                    facebookUrl={property.contactFacebook}
+                    tiktokUrl={property.contactTiktok}
+                    advertiserName={property.contactName}
+                  />
+                </div>
+              ) : (
+                <>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      className="flex-1"
+                      size="lg"
+                      variant="success"
+                      leftIcon={<MessageCircle className="h-4.5 w-4.5" />}
+                      onClick={handleContactWhatsApp}
+                    >
+                      Falar no WhatsApp
+                    </Button>
+                    <SocialLinksButtons
+                      instagramUrl={property.contactInstagram}
+                      facebookUrl={property.contactFacebook}
+                      tiktokUrl={property.contactTiktok}
+                      advertiserName={property.contactName}
+                    />
+                  </div>
                   <Button
                     className="w-full"
                     variant="outline"

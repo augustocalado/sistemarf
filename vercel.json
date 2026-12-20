@@ -53,7 +53,7 @@
       "destination": "/api/anuncio?slug=:slug"
     },
     {
-      "source": "/((?!api/|assets/|robots\\.txt|sitemap\\.xml|llms\\.txt|llms-full\\.txt|manifest\\.webmanifest|sw\\.js|favicon\\.svg|icons\\.svg|pwa-icon\\.png|pwa-icon-192\\.png|pwa-icon-512\\.png|pwa-icon-maskable-512\\.png|apple-touch-icon\\.png|logo-portal-litoraneo\\.jpg).*)",
+      "source": "/((?!api/|assets/|robots\\.txt|sitemap\\.xml|llms\\.txt|llms-full\\.txt|manifest\\.webmanifest|sw\\.js|favicon\\.ico|favicon-48x48\\.png|favicon-96x96\\.png|favicon-144x144\\.png|favicon\\.svg|icons\\.svg|pwa-icon\\.png|pwa-icon-192\\.png|pwa-icon-512\\.png|pwa-icon-maskable-512\\.png|apple-touch-icon\\.png|logo-portal-litoraneo\\.jpg).*)",
       "destination": "/index.html"
     }
   ]

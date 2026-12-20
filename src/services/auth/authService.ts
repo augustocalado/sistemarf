@@ -203,6 +203,9 @@ export const authService = {
           companyName: payload.companyName,
           cnpj: payload.cnpj,
           planId: payload.planId,
+          instagramUrl: payload.instagramUrl,
+          facebookUrl: payload.facebookUrl,
+          tiktokUrl: payload.tiktokUrl,
         }),
       })
 
@@ -233,6 +236,9 @@ export const authService = {
         city: payload.city,
         state: payload.state,
         address: '',
+        instagramUrl: payload.instagramUrl,
+        facebookUrl: payload.facebookUrl,
+        tiktokUrl: payload.tiktokUrl,
         status: 'active',
         planId: payload.planId ?? 'plan_pro',
       })
@@ -247,6 +253,9 @@ export const authService = {
       companyId,
       city: payload.city,
       state: payload.state,
+      instagramUrl: payload.instagramUrl,
+      facebookUrl: payload.facebookUrl,
+      tiktokUrl: payload.tiktokUrl,
       status: 'active',
       planId: payload.role === 'broker' ? (payload.planId ?? 'plan_free') : null,
       password: payload.password,

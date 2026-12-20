@@ -20,6 +20,7 @@ import {
 import { PropertyFeaturesDisplay } from '@/components/property/PropertyFeaturesDisplay'
 import { PublicBannerSlot } from '@/components/public/PublicBannerSlot'
 import { PublicPropertyCard } from '@/components/public/PublicPropertyCard'
+import { SocialLinksButtons } from '@/components/social/SocialLinksBar'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button, buttonStyles } from '@/components/ui/Button'
 import { EmptyState, Skeleton } from '@/components/ui/Feedback'
@@ -165,6 +166,13 @@ export function PublicPropertyDetailPage() {
           <Button variant="success" size="sm" leftIcon={<MessageCircle className="h-4 w-4" />} onClick={handlePublicWhatsApp}>
             Falar pelo WhatsApp
           </Button>
+          <SocialLinksButtons
+            instagramUrl={property.contactInstagram}
+            facebookUrl={property.contactFacebook}
+            tiktokUrl={property.contactTiktok}
+            advertiserName={property.contactName}
+            size="sm"
+          />
         </div>
       </div>
 
@@ -295,9 +303,17 @@ export function PublicPropertyDetailPage() {
             )}
 
             <div className="mt-5 space-y-2.5 border-t border-line pt-4">
-              <Button variant="success" className="w-full" leftIcon={<MessageCircle className="h-4 w-4" />} onClick={handlePublicWhatsApp}>
-                Solicitar atendimento no WhatsApp
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button variant="success" className="flex-1" leftIcon={<MessageCircle className="h-4 w-4" />} onClick={handlePublicWhatsApp}>
+                  Solicitar atendimento no WhatsApp
+                </Button>
+                <SocialLinksButtons
+                  instagramUrl={property.contactInstagram}
+                  facebookUrl={property.contactFacebook}
+                  tiktokUrl={property.contactTiktok}
+                  advertiserName={property.contactName}
+                />
+              </div>
               {property.pdfUrl && (
                 <a
                   href={property.pdfUrl}

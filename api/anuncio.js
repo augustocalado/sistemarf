@@ -162,6 +162,10 @@ export default async function handler(req, res) {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="${SITE_URL}/favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="48x48" href="${SITE_URL}/favicon-48x48.png" />
+  <link rel="icon" type="image/png" sizes="96x96" href="${SITE_URL}/favicon-96x96.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="${SITE_URL}/pwa-icon-192.png" />
   <title>${escapeHtml(pageTitle)}</title>
   <meta name="description" content="${escapeHtml(description)}" />
   <meta name="robots" content="index, follow, max-image-preview:large" />

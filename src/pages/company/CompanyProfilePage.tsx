@@ -28,6 +28,9 @@ const schema = z.object({
   state: z.string().length(2, 'Selecione o estado'),
   address: z.string().trim().min(5, 'Informe o endereço completo'),
   description: z.string().trim().max(800, 'Use no máximo 800 caracteres'),
+  instagramUrl: z.string().trim().max(300, 'Use no máximo 300 caracteres'),
+  facebookUrl: z.string().trim().max(300, 'Use no máximo 300 caracteres'),
+  tiktokUrl: z.string().trim().max(300, 'Use no máximo 300 caracteres'),
 })
 
 type FormValues = z.infer<typeof schema>
@@ -55,7 +58,7 @@ export function CompanyProfilePage() {
     formState: { errors, isSubmitting, isDirty },
   } = useForm<FormValues>({
     resolver: zodResolver(schema),
-    defaultValues: { name: '', cnpj: '', email: '', phone: '', city: '', state: 'SC', address: '', description: '' },
+    defaultValues: { name: '', cnpj: '', email: '', phone: '', city: '', state: 'SC', address: '', description: '', instagramUrl: '', facebookUrl: '', tiktokUrl: '' },
   })
 
   useEffect(() => {
@@ -69,6 +72,9 @@ export function CompanyProfilePage() {
       state: company.state,
       address: company.address,
       description: company.description ?? '',
+      instagramUrl: company.instagramUrl ?? '',
+      facebookUrl: company.facebookUrl ?? '',
+      tiktokUrl: company.tiktokUrl ?? '',
     })
   }, [company, reset])
 
@@ -114,6 +120,9 @@ export function CompanyProfilePage() {
           state: values.state,
           address: values.address.trim(),
           description: values.description.trim() || undefined,
+          instagramUrl: values.instagramUrl.trim(),
+          facebookUrl: values.facebookUrl.trim(),
+          tiktokUrl: values.tiktokUrl.trim(),
         },
         session,
       )
@@ -292,6 +301,18 @@ export function CompanyProfilePage() {
                 {...register('description')}
               />
             </div>
+
+            <div className="border-t border-line pt-5">
+              <h3 className="section-title mb-1">Redes sociais (opcional)</h3>
+              <p className="mb-3 text-xs text-slate-500">
+                Os ícones das redes da imobiliária aparecem ao lado do botão de WhatsApp nos imóveis da sua carteira.
+              </p>
+              <div className="grid gap-4 sm:grid-cols-3">
+                <Input label="Instagram" placeholder="@suaimobiliaria ou link" error={errors.instagramUrl?.message} {...register('instagramUrl')} />
+                <Input label="Facebook" placeholder="facebook.com/suaimobiliaria" error={errors.facebookUrl?.message} {...register('facebookUrl')} />
+                <Input label="TikTok" placeholder="@suaimobiliaria ou link" error={errors.tiktokUrl?.message} {...register('tiktokUrl')} />
+              </div>
+            </div>
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-end gap-2 border-t border-line pt-5">
@@ -309,6 +330,9 @@ export function CompanyProfilePage() {
                   state: company.state,
                   address: company.address,
                   description: company.description ?? '',
+                  instagramUrl: company.instagramUrl ?? '',
+                  facebookUrl: company.facebookUrl ?? '',
+                  tiktokUrl: company.tiktokUrl ?? '',
                 })
               }
             >

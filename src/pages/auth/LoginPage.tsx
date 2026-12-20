@@ -89,6 +89,9 @@ const signupSchema = z
     companyName: z.string(),
     cnpj: z.string(),
     planId: z.string().min(1, 'Selecione um plano'),
+    instagramUrl: z.string().trim().max(300, 'Link muito longo'),
+    facebookUrl: z.string().trim().max(300, 'Link muito longo'),
+    tiktokUrl: z.string().trim().max(300, 'Link muito longo'),
   })
   .superRefine((data, ctx) => {
     if (data.role === 'company') {
@@ -153,6 +156,9 @@ export function LoginPage() {
       companyName: '',
       cnpj: '',
       planId: queryPlanId || (queryRole === 'company' ? 'plan_empresa' : 'plan_free'),
+      instagramUrl: '',
+      facebookUrl: '',
+      tiktokUrl: '',
     },
   })
 
@@ -226,6 +232,9 @@ export function LoginPage() {
         companyName: values.role === 'company' ? values.companyName : undefined,
         cnpj: values.role === 'company' ? values.cnpj : undefined,
         planId: values.planId,
+        instagramUrl: values.instagramUrl.trim() || undefined,
+        facebookUrl: values.facebookUrl.trim() || undefined,
+        tiktokUrl: values.tiktokUrl.trim() || undefined,
       })
       toast.success('Conta criada com sucesso! Sua assinatura já está configurada.')
       navigate(ROLE_HOME[next.role], { replace: true })
@@ -505,6 +514,18 @@ export function LoginPage() {
                 <div className="grid gap-4 sm:grid-cols-3">
                   <Input label="Cidade" required className="sm:col-span-2" placeholder="Ex.: Balneário Camboriú" error={signupForm.formState.errors.city?.message} {...signupForm.register('city')} />
                   <Select label="Estado" required options={BRAZILIAN_STATES.map((uf) => ({ value: uf, label: uf }))} error={signupForm.formState.errors.state?.message} {...signupForm.register('state')} />
+                </div>
+
+                <div className="rounded-xl border border-line bg-slate-50/70 p-3.5">
+                  <p className="text-xs font-bold text-navy-900">Redes sociais (opcional)</p>
+                  <p className="mt-0.5 mb-3 text-[11px] text-slate-500">
+                    Informe seus links ou @usuário para exibir ao lado do botão de WhatsApp nos seus imóveis.
+                  </p>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Input label="Instagram" placeholder="@seuinstagram" error={signupForm.formState.errors.instagramUrl?.message} {...signupForm.register('instagramUrl')} />
+                    <Input label="Facebook" placeholder="facebook.com/sua..." error={signupForm.formState.errors.facebookUrl?.message} {...signupForm.register('facebookUrl')} />
+                    <Input label="TikTok" placeholder="@seutiktok" error={signupForm.formState.errors.tiktokUrl?.message} {...signupForm.register('tiktokUrl')} />
+                  </div>
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Input

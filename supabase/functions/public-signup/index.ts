@@ -108,6 +108,9 @@ Deno.serve(async (req: Request) => {
   const companyName = String(payload.companyName ?? "").trim();
   const cnpj = String(payload.cnpj ?? "").trim();
   const planId = String(payload.planId ?? (role === "company" ? "plan_empresa" : "plan_free")).trim();
+  const instagramUrl = String(payload.instagramUrl ?? "").trim().slice(0, 300);
+  const facebookUrl = String(payload.facebookUrl ?? "").trim().slice(0, 300);
+  const tiktokUrl = String(payload.tiktokUrl ?? "").trim().slice(0, 300);
 
   if (name.length < 3) return json({ error: "Informe seu nome completo." }, 400, req);
   if (!email.includes("@")) return json({ error: "Informe um e-mail válido." }, 400, req);
@@ -160,6 +163,9 @@ Deno.serve(async (req: Request) => {
           city,
           state,
           address: "",
+          instagram_url: instagramUrl,
+          facebook_url: facebookUrl,
+          tiktok_url: tiktokUrl,
           status: "active",
           plan_id: planId,
         })
@@ -179,6 +185,9 @@ Deno.serve(async (req: Request) => {
       company_id: companyId,
       city,
       state,
+      instagram_url: instagramUrl,
+      facebook_url: facebookUrl,
+      tiktok_url: tiktokUrl,
       status: "active",
       plan_id: role === "broker" ? planId : null,
     });

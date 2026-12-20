@@ -418,7 +418,12 @@ export const userService = {
 
   async updateProfile(
     id: string,
-    data: Partial<Pick<User, 'name' | 'phone' | 'city' | 'state' | 'bio' | 'specialty' | 'creci' | 'avatarUrl'>>,
+    data: Partial<
+      Pick<
+        User,
+        'name' | 'phone' | 'city' | 'state' | 'bio' | 'specialty' | 'creci' | 'avatarUrl' | 'instagramUrl' | 'facebookUrl' | 'tiktokUrl'
+      >
+    >,
     actor: Session,
   ): Promise<User> {
     const updated = await repositories.users.update(id, data)

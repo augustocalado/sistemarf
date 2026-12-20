@@ -154,6 +154,9 @@ function mapUser(r: Row): User {
     bio: r.bio ? String(r.bio) : undefined,
     companyId: r.company_id ? String(r.company_id) : null,
     avatarUrl: r.avatar_url ? String(r.avatar_url) : undefined,
+    instagramUrl: r.instagram_url ? String(r.instagram_url) : undefined,
+    facebookUrl: r.facebook_url ? String(r.facebook_url) : undefined,
+    tiktokUrl: r.tiktok_url ? String(r.tiktok_url) : undefined,
     city: String(r.city ?? ''),
     state: String(r.state ?? ''),
     status: (r.status as User['status']) ?? 'active',
@@ -178,6 +181,9 @@ function userToRow(data: Partial<User> & { id?: string; authUserId?: string }): 
   if (data.bio !== undefined) row.bio = data.bio || null
   if (data.companyId !== undefined) row.company_id = cleanUuid(data.companyId)
   if (data.avatarUrl !== undefined) row.avatar_url = data.avatarUrl || null
+  if (data.instagramUrl !== undefined) row.instagram_url = data.instagramUrl.trim()
+  if (data.facebookUrl !== undefined) row.facebook_url = data.facebookUrl.trim()
+  if (data.tiktokUrl !== undefined) row.tiktok_url = data.tiktokUrl.trim()
   if (data.city !== undefined) row.city = data.city
   if (data.state !== undefined) row.state = data.state
   if (data.status !== undefined) row.status = data.status
@@ -198,6 +204,9 @@ function mapCompany(r: Row): Company {
     address: String(r.address ?? ''),
     description: r.description ? String(r.description) : undefined,
     logoUrl: r.logo_url ? String(r.logo_url) : undefined,
+    instagramUrl: r.instagram_url ? String(r.instagram_url) : undefined,
+    facebookUrl: r.facebook_url ? String(r.facebook_url) : undefined,
+    tiktokUrl: r.tiktok_url ? String(r.tiktok_url) : undefined,
     status: (r.status as Company['status']) ?? 'active',
     planId: r.plan_id ? String(r.plan_id) : null,
     createdAt: String(r.created_at ?? new Date().toISOString()),
@@ -215,6 +224,9 @@ function companyToRow(data: Partial<Company>): Row {
   if (data.address !== undefined) row.address = data.address
   if (data.description !== undefined) row.description = data.description || null
   if (data.logoUrl !== undefined) row.logo_url = data.logoUrl || null
+  if (data.instagramUrl !== undefined) row.instagram_url = data.instagramUrl.trim()
+  if (data.facebookUrl !== undefined) row.facebook_url = data.facebookUrl.trim()
+  if (data.tiktokUrl !== undefined) row.tiktok_url = data.tiktokUrl.trim()
   if (data.status !== undefined) row.status = data.status
   if (data.planId !== undefined) row.plan_id = data.planId || null
   return row
@@ -316,6 +328,9 @@ function mapProperty(r: Row): Property {
     ownerName: String(priv?.owner_name ?? r.owner_name ?? ''),
     ownerContact: String(priv?.owner_contact ?? r.owner_contact ?? ''),
     advertiserWhatsapp: r.advertiser_whatsapp ? String(r.advertiser_whatsapp) : '',
+    instagramUrl: r.instagram_url ? String(r.instagram_url) : '',
+    facebookUrl: r.facebook_url ? String(r.facebook_url) : '',
+    tiktokUrl: r.tiktok_url ? String(r.tiktok_url) : '',
     salesCommission: broker?.sales_commission ? String(broker.sales_commission) : '',
     paymentDirectFinancing: Boolean(r.payment_direct_financing),
     paymentBankFinancing: Boolean(r.payment_bank_financing),
@@ -372,6 +387,9 @@ function propertyToRow(data: Partial<Property>): Row {
   if (data.images !== undefined) row.images = data.images
   if (data.pdfUrl !== undefined) row.pdf_url = data.pdfUrl || null
   if (data.advertiserWhatsapp !== undefined) row.advertiser_whatsapp = data.advertiserWhatsapp.trim()
+  if (data.instagramUrl !== undefined) row.instagram_url = data.instagramUrl.trim()
+  if (data.facebookUrl !== undefined) row.facebook_url = data.facebookUrl.trim()
+  if (data.tiktokUrl !== undefined) row.tiktok_url = data.tiktokUrl.trim()
   if (data.paymentDirectFinancing !== undefined) row.payment_direct_financing = Boolean(data.paymentDirectFinancing)
   if (data.paymentBankFinancing !== undefined) row.payment_bank_financing = Boolean(data.paymentBankFinancing)
   if (data.paymentMcmv !== undefined) row.payment_mcmv = Boolean(data.paymentMcmv)

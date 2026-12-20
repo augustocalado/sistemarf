@@ -33,6 +33,9 @@ export interface User {
   /** Vínculo com uma imobiliária (company_members) */
   companyId?: string | null
   avatarUrl?: string
+  instagramUrl?: string
+  facebookUrl?: string
+  tiktokUrl?: string
   city: string
   state: string
   status: EntityStatus
@@ -56,6 +59,9 @@ export interface Company {
   address: string
   description?: string
   logoUrl?: string
+  instagramUrl?: string
+  facebookUrl?: string
+  tiktokUrl?: string
   status: EntityStatus
   planId: string | null
   createdAt: string
@@ -121,6 +127,10 @@ export interface Property {
   ownerContact: string
   /** WhatsApp público de atendimento de quem cadastrou o imóvel */
   advertiserWhatsapp?: string
+  /** Links opcionais de redes sociais exibidos ao lado do WhatsApp (sobrescrevem os do perfil se preenchidos) */
+  instagramUrl?: string
+  facebookUrl?: string
+  tiktokUrl?: string
   /** Comissão da venda — dado restrito a corretores, imobiliárias e administradores autenticados (nunca aparece no site público) */
   salesCommission?: string
   /** Condições de pagamento e diferenciais comerciais */
@@ -513,6 +523,9 @@ export interface SignUpPayload {
   companyName?: string
   cnpj?: string
   planId?: string
+  instagramUrl?: string
+  facebookUrl?: string
+  tiktokUrl?: string
 }
 
 /* ------------------------------------------------------------------ */

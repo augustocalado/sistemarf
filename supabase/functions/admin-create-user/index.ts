@@ -387,6 +387,9 @@ Deno.serve(async (req: Request) => {
   const companyIdInput = payload.companyId ? String(payload.companyId).trim() : null;
   const companyName = payload.companyName ? String(payload.companyName).trim() : "";
   const cnpj = payload.cnpj ? String(payload.cnpj).trim() : "";
+  const instagramUrl = payload.instagramUrl ? String(payload.instagramUrl).trim().slice(0, 300) : "";
+  const facebookUrl = payload.facebookUrl ? String(payload.facebookUrl).trim().slice(0, 300) : "";
+  const tiktokUrl = payload.tiktokUrl ? String(payload.tiktokUrl).trim().slice(0, 300) : "";
   const status = ["active", "pending", "suspended"].includes(String(payload.status ?? "active"))
     ? String(payload.status ?? "active")
     : "active";
@@ -438,6 +441,9 @@ Deno.serve(async (req: Request) => {
           city,
           state,
           address: "",
+          instagram_url: instagramUrl,
+          facebook_url: facebookUrl,
+          tiktok_url: tiktokUrl,
           status: "active",
           plan_id: planIdInput || "plan_empresa",
         })
@@ -463,6 +469,9 @@ Deno.serve(async (req: Request) => {
         company_id: companyId,
         city,
         state,
+        instagram_url: instagramUrl,
+        facebook_url: facebookUrl,
+        tiktok_url: tiktokUrl,
         status,
         plan_id: userPlanId,
       })

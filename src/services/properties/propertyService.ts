@@ -31,6 +31,9 @@ export interface PropertyView extends Property {
   contactPhone: string
   contactEmail: string
   contactCreci: string
+  contactInstagram: string
+  contactFacebook: string
+  contactTiktok: string
   /** Imobiliária à qual o corretor que cadastrou está vinculado */
   contactCompanyName: string | null
   /** Indica se o imóvel está oculto no sistema porque o plano do anunciante venceu ou foi cancelado */
@@ -69,6 +72,9 @@ export function toProperty(view: PropertyView): Property {
     contactPhone: _cp,
     contactEmail: _ce,
     contactCreci: _cc,
+    contactInstagram: _ci,
+    contactFacebook: _cf,
+    contactTiktok: _ct,
     contactCompanyName: _ccn,
     ...property
   } = view
@@ -82,6 +88,9 @@ export function toProperty(view: PropertyView): Property {
   void _cp
   void _ce
   void _cc
+  void _ci
+  void _cf
+  void _ct
   void _ccn
   return property
 }
@@ -126,6 +135,9 @@ async function enrich(properties: Property[], viewerId?: string): Promise<Proper
     let contactPhone = ''
     let contactEmail = ''
     let contactCreci = ''
+    let contactInstagram = ''
+    let contactFacebook = ''
+    let contactTiktok = ''
     let contactCompanyName: string | null = null
 
     if (creator) {
@@ -135,11 +147,17 @@ async function enrich(properties: Property[], viewerId?: string): Promise<Proper
         contactName = company?.name ?? creator.name
         contactPhone = company?.phone || creator.phone || ''
         contactEmail = company?.email || creator.email || ''
+        contactInstagram = company?.instagramUrl || creator.instagramUrl || ''
+        contactFacebook = company?.facebookUrl || creator.facebookUrl || ''
+        contactTiktok = company?.tiktokUrl || creator.tiktokUrl || ''
       } else {
         contactName = creator.name
         contactPhone = creator.phone || ''
         contactEmail = creator.email || ''
         contactCreci = creator.creci ?? ''
+        contactInstagram = creator.instagramUrl || propertyCompany?.instagramUrl || ''
+        contactFacebook = creator.facebookUrl || propertyCompany?.facebookUrl || ''
+        contactTiktok = creator.tiktokUrl || propertyCompany?.tiktokUrl || ''
         if (creator.role === 'broker' && propertyCompany) contactCompanyName = propertyCompany.name
       }
     } else if (propertyCompany) {
@@ -147,10 +165,16 @@ async function enrich(properties: Property[], viewerId?: string): Promise<Proper
       contactName = propertyCompany.name
       contactPhone = propertyCompany.phone ?? ''
       contactEmail = propertyCompany.email ?? ''
+      contactInstagram = propertyCompany.instagramUrl ?? ''
+      contactFacebook = propertyCompany.facebookUrl ?? ''
+      contactTiktok = propertyCompany.tiktokUrl ?? ''
     }
 
     const explicitWhatsapp = p.advertiserWhatsapp?.trim() || ''
     const resolvedContactPhone = explicitWhatsapp || contactPhone
+    const resolvedInstagram = p.instagramUrl?.trim() || contactInstagram
+    const resolvedFacebook = p.facebookUrl?.trim() || contactFacebook
+    const resolvedTiktok = p.tiktokUrl?.trim() || contactTiktok
 
     return {
       ...p,
@@ -168,6 +192,9 @@ async function enrich(properties: Property[], viewerId?: string): Promise<Proper
       contactPhone: resolvedContactPhone,
       contactEmail,
       contactCreci,
+      contactInstagram: resolvedInstagram,
+      contactFacebook: resolvedFacebook,
+      contactTiktok: resolvedTiktok,
       contactCompanyName,
       subscriptionBlocked: isPropertyHiddenBySubscription(p, maps),
     }

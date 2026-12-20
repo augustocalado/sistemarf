@@ -67,6 +67,9 @@ const schema = z.object({
   ownerName: z.string(),
   ownerContact: z.string(),
   advertiserWhatsapp: z.string().trim(),
+  instagramUrl: z.string().trim().max(300, 'Link muito longo'),
+  facebookUrl: z.string().trim().max(300, 'Link muito longo'),
+  tiktokUrl: z.string().trim().max(300, 'Link muito longo'),
   salesCommission: z.string().trim(),
   paymentDirectFinancing: z.boolean(),
   paymentBankFinancing: z.boolean(),
@@ -84,7 +87,10 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>
 
-function emptyValues(companyId: string, defaultWhatsapp = ''): FormValues {
+function emptyValues(
+  companyId: string,
+  defaults?: { whatsapp?: string; instagramUrl?: string; facebookUrl?: string; tiktokUrl?: string },
+): FormValues {
   return {
     code: '',
     title: '',
@@ -108,7 +114,10 @@ function emptyValues(companyId: string, defaultWhatsapp = ''): FormValues {
     address: '',
     ownerName: '',
     ownerContact: '',
-    advertiserWhatsapp: defaultWhatsapp,
+    advertiserWhatsapp: defaults?.whatsapp ?? '',
+    instagramUrl: defaults?.instagramUrl ?? '',
+    facebookUrl: defaults?.facebookUrl ?? '',
+    tiktokUrl: defaults?.tiktokUrl ?? '',
     salesCommission: '',
     paymentDirectFinancing: false,
     paymentBankFinancing: false,
@@ -149,6 +158,9 @@ function toFormValues(p: Property): FormValues {
     ownerName: p.ownerName,
     ownerContact: p.ownerContact ?? '',
     advertiserWhatsapp: p.advertiserWhatsapp ?? '',
+    instagramUrl: p.instagramUrl ?? '',
+    facebookUrl: p.facebookUrl ?? '',
+    tiktokUrl: p.tiktokUrl ?? '',
     salesCommission: p.salesCommission ?? '',
     paymentDirectFinancing: Boolean(p.paymentDirectFinancing),
     paymentBankFinancing: Boolean(p.paymentBankFinancing),
@@ -232,16 +244,18 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
       setPhotos(property.images.map((url) => ({ id: uid('img'), url })))
     } else {
       reset(
-        emptyValues(
-          defaultCompanyId ?? (isMaster ? '' : (session?.companyId ?? '')),
-          user?.phone ? maskPhone(user.phone) : '',
-        ),
+        emptyValues(defaultCompanyId ?? (isMaster ? '' : (session?.companyId ?? '')), {
+          whatsapp: user?.phone ? maskPhone(user.phone) : '',
+          instagramUrl: user?.instagramUrl ?? '',
+          facebookUrl: user?.facebookUrl ?? '',
+          tiktokUrl: user?.tiktokUrl ?? '',
+        }),
       )
       setSelectedFeatures([])
       setPhotos([])
     }
     setCompressingPhotos(false)
-  }, [open, property, defaultCompanyId, isMaster, session?.companyId, user?.phone, reset])
+  }, [open, property, defaultCompanyId, isMaster, session?.companyId, user?.phone, user?.instagramUrl, user?.facebookUrl, user?.tiktokUrl, reset])
 
   const handlePhotoFiles = async (fileList: FileList | null) => {
     if (!fileList || fileList.length === 0) return
@@ -351,6 +365,9 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
           ownerName: values.ownerName.trim(),
           ownerContact: values.ownerContact.trim(),
           advertiserWhatsapp: values.advertiserWhatsapp.trim(),
+          instagramUrl: values.instagramUrl.trim(),
+          facebookUrl: values.facebookUrl.trim(),
+          tiktokUrl: values.tiktokUrl.trim(),
           salesCommission: values.salesCommission.trim(),
           paymentDirectFinancing: values.paymentDirectFinancing,
           paymentBankFinancing: values.paymentBankFinancing,
@@ -559,7 +576,7 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
           <section className="rounded-2xl border border-emerald-200/80 bg-emerald-50/45 p-4">
             <h4 className="section-title mb-2 flex items-center gap-2 text-emerald-950">
               <MessageCircle className="h-4 w-4 text-emerald-600" />
-              WhatsApp de atendimento (quem cadastrou o imóvel)
+              WhatsApp e Redes Sociais de atendimento
             </h4>
             <div className="grid gap-4 sm:grid-cols-2">
               <Input
@@ -570,6 +587,25 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
                 error={errors.advertiserWhatsapp?.message}
                 value={watch('advertiserWhatsapp')}
                 onChange={(e) => setValue('advertiserWhatsapp', maskPhone(e.target.value), { shouldDirty: true })}
+              />
+              <Input
+                label="Instagram (opcional)"
+                placeholder="@seuinstagram ou https://instagram.com/..."
+                hint="Aparece como ícone ao lado do WhatsApp."
+                error={errors.instagramUrl?.message}
+                {...register('instagramUrl')}
+              />
+              <Input
+                label="Facebook (opcional)"
+                placeholder="facebook.com/suapagina"
+                error={errors.facebookUrl?.message}
+                {...register('facebookUrl')}
+              />
+              <Input
+                label="TikTok (opcional)"
+                placeholder="@seutiktok ou https://tiktok.com/@..."
+                error={errors.tiktokUrl?.message}
+                {...register('tiktokUrl')}
               />
             </div>
           </section>

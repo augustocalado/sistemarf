@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Bath, BedDouble, Car, FileText, MapPin, Maximize, MessageCircle } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
+import { SocialLinksButtons } from '@/components/social/SocialLinksBar'
 import { SmartImage } from '@/components/ui/Misc'
 import { PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
 import { useAuth } from '@/contexts/AuthContext'
@@ -145,6 +146,12 @@ export function PublicPropertyCard({ property }: { property: PropertyView }) {
           >
             <MessageCircle className="h-4.5 w-4.5" />
           </button>
+          <SocialLinksButtons
+            instagramUrl={property.contactInstagram}
+            facebookUrl={property.contactFacebook}
+            tiktokUrl={property.contactTiktok}
+            advertiserName={property.contactName}
+          />
         </div>
       </div>
     </article>

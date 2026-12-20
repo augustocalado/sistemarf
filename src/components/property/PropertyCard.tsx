@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { BedDouble, Bath, Car, Download, FileSpreadsheet, FileText, Heart, MapPin, Maximize, MessageCircle, Pencil, UserRound } from 'lucide-react'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
+import { SocialLinksButtons } from '@/components/social/SocialLinksBar'
 import { SmartImage } from '@/components/ui/Misc'
 import { PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
 import { canManageProperty } from '@/config/permissions'
@@ -256,6 +257,12 @@ export function PropertyCard({
           >
             <MessageCircle className="h-4.5 w-4.5" />
           </button>
+          <SocialLinksButtons
+            instagramUrl={property.contactInstagram}
+            facebookUrl={property.contactFacebook}
+            tiktokUrl={property.contactTiktok}
+            advertiserName={property.contactName}
+          />
         </div>
 
         {showExcelDownloads && (
