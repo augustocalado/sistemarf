@@ -208,10 +208,10 @@ export default async function handler(req, res) {
       return true
     })
 
-    const params = new URLSearchParams()
-    if (rawCity) params.set('cidade', rawCity)
-    if (rawNeighborhood) params.set('bairro', rawNeighborhood)
-    const canonicalUrl = `${SITE_URL}/imoveis${params.toString() ? `?${params.toString()}` : ''}`
+    const queryParts = []
+    if (rawCity) queryParts.push(`cidade=${encodeURIComponent(rawCity)}`)
+    if (rawNeighborhood) queryParts.push(`bairro=${encodeURIComponent(rawNeighborhood)}`)
+    const canonicalUrl = `${SITE_URL}/imoveis${queryParts.length > 0 ? `?${queryParts.join('&')}` : ''}`
 
     const locationLabel = [rawNeighborhood, rawCity].filter(Boolean).join(', ')
     const title = locationLabel
