@@ -510,6 +510,7 @@ export interface Session {
 export interface AuthCredentials {
   email: string
   password: string
+  captchaToken?: string
 }
 
 export interface SignUpPayload {
@@ -526,6 +527,7 @@ export interface SignUpPayload {
   instagramUrl?: string
   facebookUrl?: string
   tiktokUrl?: string
+  captchaToken?: string
 }
 
 /* ------------------------------------------------------------------ */

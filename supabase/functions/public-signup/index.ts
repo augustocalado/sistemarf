@@ -36,6 +36,56 @@ function validateStrongPassword(password: string): string | null {
   return null;
 }
 
+async function verifyTurnstileIfConfigured(token: string, req: Request): Promise<string | null> {
+  const secret = (Deno.env.get("TURNSTILE_SECRET") ?? "").trim();
+  if (!secret) return null; // Ainda não ativado no servidor
+
+  const expectedHostnames = new Set(
+    (Deno.env.get("TURNSTILE_HOSTNAMES") ?? "www.portallitoraneo.com.br,portallitoraneo.com.br")
+      .split(",")
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean),
+  );
+
+  if (!token || token.length > 2048 || expectedHostnames.size === 0) {
+    return "Verificação de segurança (Cloudflare Turnstile) obrigatória.";
+  }
+
+  const forwarded = req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for") ?? "";
+  const clientIp = forwarded.split(",")[0]?.trim() ?? "";
+
+  try {
+    const body = new URLSearchParams({ secret, response: token });
+    if (clientIp) body.set("remoteip", clientIp);
+
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      signal: AbortSignal.timeout(10_000),
+      body,
+    });
+    if (!res.ok) {
+      return "Não foi possível validar a verificação de segurança. Tente novamente.";
+    }
+    const data = (await res.json().catch(() => null)) as {
+      success?: boolean;
+      action?: string;
+      hostname?: string;
+    } | null;
+
+    if (
+      !data?.success ||
+      data.action !== "signup" ||
+      !expectedHostnames.has(String(data.hostname ?? "").toLowerCase())
+    ) {
+      return "Verificação anti-bot inválida ou expirada. Recarregue e tente novamente.";
+    }
+    return null;
+  } catch {
+    return "Falha ao validar a verificação anti-bot. Tente novamente.";
+  }
+}
+
 const DEFAULT_WELCOME_TITLE = "Bem-vindo(a) ao Portal Litorâneo!";
 const DEFAULT_WELCOME_BODY =
   "Olá, {nome}! Seja muito bem-vindo(a) ao {plataforma}.\n\nSua conta já está ativa e pronta para uso. Agora você pode cadastrar e divulgar seus imóveis, explorar oportunidades no litoral brasileiro e acompanhar tudo pelo seu painel.\n\nQualquer dúvida, nossa equipe está à disposição. Bons negócios!";
@@ -91,6 +141,13 @@ Deno.serve(async (req: Request) => {
   const payload = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!payload) {
     return json({ error: "Dados de cadastro inválidos." }, 400, req);
+  }
+
+  // Validação server-side Cloudflare Turnstile (fail-closed quando TURNSTILE_SECRET está configurado)
+  const captchaToken = String(payload["cf-turnstile-response"] ?? payload.captchaToken ?? "").trim();
+  const captchaError = await verifyTurnstileIfConfigured(captchaToken, req);
+  if (captchaError) {
+    return json({ error: captchaError }, 403, req);
   }
 
   // Segurança estrita: cadastro público NUNCA pode criar master ou admin

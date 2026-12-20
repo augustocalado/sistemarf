@@ -22,11 +22,12 @@ import {
 } from 'lucide-react'
 import { Logo, LogoMark } from '@/components/brand/Logo'
 import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
+import { TurnstileWidget } from '@/components/security/TurnstileWidget'
 import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Field'
 import { PasswordRequirements } from '@/components/ui/PasswordRequirements'
 import { ROLE_HOME, ROLE_LABELS, BRAZILIAN_STATES } from '@/config/app'
-import { env } from '@/config/env'
+import { env, isTurnstileEnabled } from '@/config/env'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
@@ -122,7 +123,12 @@ export function LoginPage() {
   const [pendingDemo, setPendingDemo] = useState<string | null>(null)
   const [avatarFile, setAvatarFile] = useState<File | null>(null)
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+  const [loginCaptchaToken, setLoginCaptchaToken] = useState('')
+  const [loginCaptchaReset, setLoginCaptchaReset] = useState(0)
+  const [signupCaptchaToken, setSignupCaptchaToken] = useState('')
+  const [signupCaptchaReset, setSignupCaptchaReset] = useState(0)
   const signupPhotoInputRef = useRef<HTMLInputElement | null>(null)
+  const turnstileOn = isTurnstileEnabled()
 
   useEffect(() => {
     return () => {
@@ -228,12 +234,17 @@ export function LoginPage() {
   if (hasValidSession && user) return <Navigate to={ROLE_HOME[user.role]} replace />
 
   const onLogin = loginForm.handleSubmit(async (values) => {
+    if (turnstileOn && !loginCaptchaToken) {
+      toast.warning('Complete a verificação de segurança (Cloudflare Turnstile) antes de entrar.')
+      return
+    }
     try {
-      const next = await login(values)
+      const next = await login({ ...values, captchaToken: loginCaptchaToken || undefined })
       toast.success(`Bem-vindo(a), ${next.name.split(' ')[0]}!`)
       navigate(ROLE_HOME[next.role], { replace: true })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível entrar.')
+      if (turnstileOn) setLoginCaptchaReset((n) => n + 1)
     }
   })
 
@@ -251,6 +262,10 @@ export function LoginPage() {
   }
 
   const onSignup = signupForm.handleSubmit(async (values) => {
+    if (turnstileOn && !signupCaptchaToken) {
+      toast.warning('Complete a verificação de segurança (Cloudflare Turnstile) antes de criar sua conta.')
+      return
+    }
     try {
       const next = await signUp({
         name: values.name,
@@ -266,6 +281,7 @@ export function LoginPage() {
         instagramUrl: values.instagramUrl.trim() || undefined,
         facebookUrl: values.facebookUrl.trim() || undefined,
         tiktokUrl: values.tiktokUrl.trim() || undefined,
+        captchaToken: signupCaptchaToken || undefined,
       })
 
       if (avatarFile) {
@@ -289,7 +305,16 @@ export function LoginPage() {
       toast.success('Conta criada com sucesso! Sua assinatura já está configurada.')
       navigate(ROLE_HOME[next.role], { replace: true })
     } catch (error) {
+      if (error instanceof Error && error.message === 'SIGNUP_OK_LOGIN_REQUIRED') {
+        toast.success('Conta criada com sucesso! Confirme a verificação abaixo para fazer login.')
+        loginForm.setValue('email', values.email.trim().toLowerCase())
+        loginForm.setValue('password', '')
+        switchMode('login')
+        setLoginCaptchaReset((n) => n + 1)
+        return
+      }
       toast.error(error instanceof Error ? error.message : 'Não foi possível criar a conta.')
+      if (turnstileOn) setSignupCaptchaReset((n) => n + 1)
     }
   })
 
@@ -440,6 +465,15 @@ export function LoginPage() {
                   }
                   {...loginForm.register('password')}
                 />
+                {turnstileOn && (
+                  <TurnstileWidget
+                    siteKey={env.turnstileSiteKey}
+                    action="login"
+                    resetKey={loginCaptchaReset}
+                    onTokenChange={setLoginCaptchaToken}
+                    className="pt-1"
+                  />
+                )}
                 <Button type="submit" variant="accent" size="lg" className="w-full" loading={loginForm.formState.isSubmitting} rightIcon={<ArrowRight className="h-4 w-4" />}>
                   Entrar na plataforma
                 </Button>
@@ -679,6 +713,15 @@ export function LoginPage() {
                   </div>
                 )}
 
+                {turnstileOn && (
+                  <TurnstileWidget
+                    siteKey={env.turnstileSiteKey}
+                    action="signup"
+                    resetKey={signupCaptchaReset}
+                    onTokenChange={setSignupCaptchaToken}
+                    className="pt-1"
+                  />
+                )}
                 <Button type="submit" variant="accent" size="lg" className="w-full" loading={signupForm.formState.isSubmitting} rightIcon={<ArrowRight className="h-4 w-4" />}>
                   Criar minha conta
                 </Button>

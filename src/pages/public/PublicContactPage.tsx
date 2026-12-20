@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, Compass, Mail, MapPin, Megaphone, MessageCircle, Phone, Send } from 'lucide-react'
 import { PublicBannerSlot } from '@/components/public/PublicBannerSlot'
+import { TurnstileWidget } from '@/components/security/TurnstileWidget'
 import { Button } from '@/components/ui/Button'
 import { Input, Select, Textarea } from '@/components/ui/Field'
 import { APP_NAME, APP_SLOGAN } from '@/config/app'
-import { isSupabaseActive } from '@/config/env'
+import { env, isSupabaseActive, isTurnstileEnabled } from '@/config/env'
 import { tryGetSupabaseClient } from '@/lib/supabase'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
@@ -53,6 +54,9 @@ export function PublicContactPage() {
   const [message, setMessage] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState<SubmittedContact | null>(null)
+  const [captchaToken, setCaptchaToken] = useState('')
+  const [captchaReset, setCaptchaReset] = useState(0)
+  const turnstileOn = isTurnstileEnabled()
 
   const { data: activeBanners } = useQuery(() => bannerService.listActiveForHome(), [])
 
@@ -81,6 +85,10 @@ export function PublicContactPage() {
     }
     if (message.trim().length < 10) {
       toast.warning('Escreva uma mensagem com pelo menos 10 caracteres.')
+      return
+    }
+    if (turnstileOn && !captchaToken) {
+      toast.warning('Complete a verificação de segurança antes de enviar a mensagem.')
       return
     }
 
@@ -128,8 +136,10 @@ export function PublicContactPage() {
       setPhone('')
       setCityState('')
       setMessage('')
+      if (turnstileOn) setCaptchaReset((n) => n + 1)
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Não foi possível enviar a mensagem.')
+      if (turnstileOn) setCaptchaReset((n) => n + 1)
     } finally {
       setSubmitting(false)
     }
@@ -253,6 +263,15 @@ export function PublicContactPage() {
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder="Conte como podemos ajudar (imóvel procurado, parceria ou interesse em banners)..."
                   />
+
+                  {turnstileOn && (
+                    <TurnstileWidget
+                      siteKey={env.turnstileSiteKey}
+                      action="contact"
+                      resetKey={captchaReset}
+                      onTokenChange={setCaptchaToken}
+                    />
+                  )}
 
                   <div className="flex flex-wrap items-center gap-3 pt-1">
                     <Button type="submit" variant="accent" size="lg" loading={submitting} leftIcon={<Send className="h-4 w-4" />}>

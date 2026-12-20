@@ -44,6 +44,7 @@ export const env = {
   r2PublicUrl,
   mercadoPagoPublicKey: ((import.meta.env.VITE_MERCADOPAGO_PUBLIC_KEY as string | undefined) ?? '').trim(),
   mercadoPagoCheckoutEndpoint: ((import.meta.env.VITE_MERCADOPAGO_CHECKOUT_ENDPOINT as string | undefined) ?? '').trim(),
+  turnstileSiteKey: ((import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined) ?? '').trim(),
   isDemo: resolvedDataProvider === 'mock',
   storagePrefix: 'sistemafr',
 } as const
@@ -66,4 +67,8 @@ export function isR2Active(): boolean {
 
 export function isMercadoPagoConfigured(): boolean {
   return Boolean(env.mercadoPagoPublicKey && env.mercadoPagoCheckoutEndpoint)
+}
+
+export function isTurnstileEnabled(): boolean {
+  return Boolean(env.turnstileSiteKey)
 }

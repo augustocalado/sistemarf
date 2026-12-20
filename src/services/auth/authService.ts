@@ -113,6 +113,7 @@ export const authService = {
       const { data, error } = await sb.auth.signInWithPassword({
         email,
         password: credentials.password,
+        options: credentials.captchaToken ? { captchaToken: credentials.captchaToken } : undefined,
       })
       if (error || !data.user) {
         throw new Error(error?.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.' : (error?.message || 'Não foi possível entrar.'))
@@ -206,6 +207,8 @@ export const authService = {
           instagramUrl: payload.instagramUrl,
           facebookUrl: payload.facebookUrl,
           tiktokUrl: payload.tiktokUrl,
+          captchaToken: payload.captchaToken,
+          'cf-turnstile-response': payload.captchaToken,
         }),
       })
 
@@ -214,12 +217,22 @@ export const authService = {
         throw new Error(result.error || 'Não foi possível concluir o cadastro.')
       }
 
-      // Autentica imediatamente o novo usuário recém-criado
-      const session = await this.login({ email, password: payload.password })
-      await auditService
-        .log(session, 'auth.signup', 'users', `Criou conta como ${payload.role === 'company' ? 'imobiliária' : 'corretor'}`, session.userId)
-        .catch(() => undefined)
-      return session
+      // Autentica imediatamente o novo usuário recém-criado.
+      // Se o Supabase Auth estiver com CAPTCHA obrigatório no login (token de uso único já consumido no cadastro),
+      // sinaliza para a tela de login permitir a entrada imediata com um novo token Turnstile.
+      try {
+        const session = await this.login({ email, password: payload.password })
+        await auditService
+          .log(session, 'auth.signup', 'users', `Criou conta como ${payload.role === 'company' ? 'imobiliária' : 'corretor'}`, session.userId)
+          .catch(() => undefined)
+        return session
+      } catch (loginErr) {
+        const msg = loginErr instanceof Error ? loginErr.message.toLowerCase() : ''
+        if (msg.includes('captcha')) {
+          throw new Error('SIGNUP_OK_LOGIN_REQUIRED')
+        }
+        throw loginErr
+      }
     }
 
     const existing = await repositories.users.findByEmail(email)
