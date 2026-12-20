@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -21,7 +21,6 @@ import {
   Users,
 } from 'lucide-react'
 import { Logo, LogoMark } from '@/components/brand/Logo'
-import { PwaInstallButton } from '@/components/pwa/PwaInstallButton'
 import { TurnstileWidget } from '@/components/security/TurnstileWidget'
 import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Field'
@@ -393,7 +392,6 @@ export function LoginPage() {
             <Logo size="sm" to="/login" />
           </div>
           <div className="flex items-center gap-2">
-            <PwaInstallButton variant="button" label="Instalar app" />
             {env.isDemo && (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-50 px-3 py-1.5 text-[11px] font-bold text-accent-700 ring-1 ring-accent-200 ring-inset">
                 <Sparkles className="h-3.5 w-3.5" />
@@ -484,41 +482,6 @@ export function LoginPage() {
                   </p>
                 )}
               </form>
-
-              {allowPublicSignup && (
-                <div className="mt-6 rounded-2xl border border-accent-200/80 bg-accent-50/45 p-4">
-                  <div className="flex items-start gap-3">
-                    <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-500 text-white shadow-sm">
-                      <BuildingComplex className="h-4.5 w-4.5" />
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-navy-900">É corretor ou imobiliária?</p>
-                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
-                        Cadastre-se agora no Portal Litorâneo, escolha o plano ideal para a sua operação (incluindo plano gratuito para corretores e teste grátis nos planos pagos) e comece a anunciar seus imóveis.
-                      </p>
-                      <div className="mt-3 flex flex-wrap items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => switchMode('signup')}
-                          className="inline-flex items-center gap-1.5 text-xs font-bold text-accent-600 transition hover:text-accent-700 hover:underline"
-                        >
-                          Cadastre-se aqui
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
-                        <span className="text-slate-300">·</span>
-                        <Link
-                          to="/planos"
-                          className="text-xs font-semibold text-navy-800 transition hover:text-accent-600 hover:underline"
-                        >
-                          Ver planos e valores
-                        </Link>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              <PwaInstallButton variant="card" className="mt-4" />
 
               {env.isDemo && (
                 <>
