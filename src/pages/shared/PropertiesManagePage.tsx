@@ -374,7 +374,7 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
           >
             <Eye className="h-4 w-4" />
           </Link>
-          {scope === 'master' && (session?.role === 'master' || session?.role === 'admin') && (
+          {scope === 'master' && session?.role === 'master' && (
             <button
               type="button"
               onClick={() => setTransferring(row)}
@@ -643,7 +643,7 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
         property={notifying}
       />
 
-      {scope === 'master' && (session?.role === 'master' || session?.role === 'admin') && (
+      {scope === 'master' && session?.role === 'master' && (
         <TransferPropertyModal
           open={Boolean(transferring)}
           onClose={() => setTransferring(null)}

@@ -348,7 +348,7 @@ async function handleDelete(request: Request, env: Env): Promise<Response> {
   }
 
   const ownerId = head.customMetadata?.uploadedBy
-  if (ownerId && ownerId !== user.id) {
+  if (!ownerId || ownerId !== user.id) {
     const master = await isMasterUser(user, env)
     if (!master) {
       logEvent('delete.forbidden', { userId: user.id, key })

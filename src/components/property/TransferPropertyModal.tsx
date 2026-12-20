@@ -27,7 +27,7 @@ export function TransferPropertyModal({ open, onClose, property, onTransferred }
   const [syncWhatsApp, setSyncWhatsApp] = useState(true)
   const [saving, setSaving] = useState(false)
 
-  const isAdmin = session?.role === 'master' || session?.role === 'admin'
+  const isAdmin = session?.role === 'master'
 
   const { data, loading } = useQuery(async () => {
     if (!open || !isAdmin) return null

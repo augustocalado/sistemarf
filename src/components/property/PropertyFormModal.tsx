@@ -9,6 +9,7 @@ import { Checkbox, Input, Select, Textarea } from '@/components/ui/Field'
 import { Modal } from '@/components/ui/Modal'
 import { Spinner } from '@/components/ui/Feedback'
 import { BRAZILIAN_STATES, PROPERTY_PURPOSE_LABELS, PROPERTY_STATUS_LABELS, PROPERTY_TYPE_LABELS } from '@/config/app'
+import { canManageProperty } from '@/config/permissions'
 import { splitPropertyFeatures } from '@/config/propertyFeatures'
 import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
@@ -188,8 +189,8 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
   const { toast } = useToast()
   const isEdit = Boolean(property)
   const isMaster = session?.role === 'master' || session?.role === 'admin'
-  // Endereço e proprietário só são exibidos/editáveis por quem cadastrou o imóvel.
-  const canEditPrivate = !property || property.createdByUserId === session?.userId
+  // Endereço e proprietário são editáveis por quem cadastrou o imóvel e pelo Administrador Master.
+  const canEditPrivate = !property || session?.role === 'master' || property.createdByUserId === session?.userId
   const photoInputRef = useRef<HTMLInputElement | null>(null)
   const pdfInputRef = useRef<HTMLInputElement | null>(null)
   const [photos, setPhotos] = useState<PhotoItem[]>([])
@@ -343,8 +344,8 @@ export function PropertyFormModal({ open, onClose, property, defaultCompanyId, o
 
   const onSubmit = handleSubmit(async (values) => {
     if (!session) return
-    if (property && property.createdByUserId !== session.userId) {
-      toast.error('Somente quem cadastrou este imóvel pode alterá-lo.')
+    if (property && !canManageProperty(session, property)) {
+      toast.error('Somente quem cadastrou este imóvel ou o Administrador Master pode alterá-lo.')
       return
     }
     if (canEditPrivate && values.address.trim().length < 3) {

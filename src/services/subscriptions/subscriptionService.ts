@@ -1,4 +1,5 @@
 import { getReferenceDate } from '@/config/app'
+import { isSupabaseActive } from '@/config/env'
 import { can } from '@/config/permissions'
 import { repositories } from '@/repositories'
 import type { PaymentQuery, PlanQuery, SubscriptionQuery } from '@/repositories'
@@ -239,6 +240,9 @@ export const subscriptionService = {
   },
 
   async changePlan(subscriptionId: string, planId: string, cycle: BillingCycle, actor: Session): Promise<Subscription> {
+    if (isSupabaseActive() && actor.role !== 'master') {
+      throw new Error('Alterações de plano são processadas via pagamento validado no servidor ou pelo Administrador Master.')
+    }
     if (!can(actor.role, 'master.subscriptions') && actor.role !== 'company' && actor.role !== 'broker') {
       throw new Error('Você não tem permissão para alterar assinaturas.')
     }
@@ -276,6 +280,9 @@ export const subscriptionService = {
   },
 
   async cancel(subscriptionId: string, actor: Session): Promise<Subscription> {
+    if (isSupabaseActive() && actor.role !== 'master') {
+      throw new Error('Para cancelar sua assinatura com segurança, solicite ao suporte ou aguarde o atendimento do Administrador Master.')
+    }
     const sub = await repositories.subscriptions.getById(subscriptionId)
     if (!sub) throw new Error('Assinatura não encontrada.')
     const isOwner = actor.role === 'company' ? sub.holderId === actor.companyId : actor.role === 'broker' ? sub.holderId === actor.userId : false
@@ -334,6 +341,9 @@ export const subscriptionService = {
 
   /** Gera uma nova cobrança (simulada) para a assinatura. */
   async generateInvoice(subscriptionId: string, method: PaymentMethod, actor: Session): Promise<Payment> {
+    if (isSupabaseActive() && actor.role !== 'master') {
+      throw new Error('A geração de cobranças em produção é feita pelo servidor de pagamentos ou pelo Administrador Master.')
+    }
     const sub = await repositories.subscriptions.getById(subscriptionId)
     if (!sub) throw new Error('Assinatura não encontrada.')
     if (actor.role === 'broker' && sub.holderId !== actor.userId) throw new Error('Sem permissão para esta assinatura.')
@@ -399,6 +409,9 @@ export const subscriptionService = {
     actor: Session
   }): Promise<Payment> {
     const { subscriptionId, planId, cycle, method, amount, invoiceNumber, externalId, status, pixCode, cardBrand, cardLast4, actor } = params
+    if (isSupabaseActive() && actor.role !== 'master') {
+      throw new Error('Pagamentos e liberações de plano em produção são confirmados exclusivamente via webhook do servidor ou pelo Administrador Master.')
+    }
     const sub = await repositories.subscriptions.getById(subscriptionId)
     if (!sub) throw new Error('Assinatura não encontrada.')
     if (actor.role === 'broker' && sub.holderId !== actor.userId) throw new Error('Sem permissão para esta assinatura.')
@@ -456,6 +469,9 @@ export const subscriptionService = {
 
   /** Confirma um PIX gerado via Mercado Pago e libera imediatamente o plano contratado. */
   async confirmMercadoPagoPix(paymentId: string, actor: Session): Promise<Payment> {
+    if (isSupabaseActive() && actor.role !== 'master') {
+      throw new Error('A confirmação de pagamentos PIX em produção é feita automaticamente pelo webhook do servidor ou pelo Administrador Master.')
+    }
     const payment = await repositories.payments.listAll().then((list) => list.find((p) => p.id === paymentId))
     if (!payment) throw new Error('Pagamento não encontrado.')
     const sub = await repositories.subscriptions.getById(payment.subscriptionId)

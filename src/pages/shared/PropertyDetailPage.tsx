@@ -61,7 +61,7 @@ export function PropertyDetailPage() {
   const { session } = useAuth()
   const { toast } = useToast()
   const isBroker = session?.role === 'broker'
-  const isAdmin = session?.role === 'master' || session?.role === 'admin'
+  const isAdmin = session?.role === 'master'
   const [imageIndex, setImageIndex] = useState(0)
   const [editOpen, setEditOpen] = useState(false)
   const [transferOpen, setTransferOpen] = useState(false)

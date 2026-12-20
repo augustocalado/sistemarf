@@ -401,7 +401,15 @@ function propertyToRow(data: Partial<Property>): Row {
   return row
 }
 
-const PROPERTY_SELECT = '*, property_private_details(owner_name, owner_contact, address), property_broker_details(sales_commission)'
+const PROPERTY_SELECT_PUBLIC = '*'
+const PROPERTY_SELECT_AUTH = '*, property_private_details(owner_name, owner_contact, address), property_broker_details(sales_commission)'
+const PUBLIC_USER_COLUMNS =
+  'id, name, phone, role, creci, specialty, bio, company_id, avatar_url, instagram_url, facebook_url, tiktok_url, city, state, status, created_at'
+
+async function hasActiveAuthSession(): Promise<boolean> {
+  const { data } = await sb().auth.getSession()
+  return Boolean(data.session)
+}
 
 function mapPriceHistory(r: Row): PriceHistory {
   return {
@@ -693,8 +701,15 @@ function bannerToRow(data: Partial<PromotionalBanner>): Row {
 
 export class SupabaseUserRepository implements UserRepository {
   async list(query: UserQuery = {}): Promise<PaginatedResult<User>> {
-    let req = sb().from('users').select('*')
-    req = query.onlyDeleted ? req.not('deleted_at', 'is', null) : req.is('deleted_at', null)
+    const authed = await hasActiveAuthSession()
+    let req = sb()
+      .from('users')
+      .select(authed ? '*' : PUBLIC_USER_COLUMNS)
+    if (authed) {
+      req = query.onlyDeleted ? req.not('deleted_at', 'is', null) : req.is('deleted_at', null)
+    } else if (query.onlyDeleted) {
+      return paginate([], query)
+    }
     if (query.role) req = req.eq('role', query.role)
     if (query.status) req = req.eq('status', query.status)
     if (query.companyId !== undefined) {
@@ -708,7 +723,7 @@ export class SupabaseUserRepository implements UserRepository {
     throwIfError(error)
 
     const companyNames = new Map((compRows ?? []).map((c) => [String(c.id), String(c.name)]))
-    const mapped = (data ?? []).map((r) => mapUser(r as Row))
+    const mapped = (data ?? []).map((r) => mapUser(r as unknown as Row))
     const filtered = query.search
       ? mapped.filter((u) => matchSearch(query.search, [u.name, u.email, u.phone, u.creci, companyNames.get(u.companyId ?? '')]))
       : mapped
@@ -717,9 +732,14 @@ export class SupabaseUserRepository implements UserRepository {
   }
 
   async getById(id: string): Promise<User | null> {
-    const { data, error } = await sb().from('users').select('*').eq('id', id).maybeSingle()
+    const authed = await hasActiveAuthSession()
+    const { data, error } = await sb()
+      .from('users')
+      .select(authed ? '*' : PUBLIC_USER_COLUMNS)
+      .eq('id', id)
+      .maybeSingle()
     throwIfError(error)
-    return data ? mapUser(data as Row) : null
+    return data ? mapUser(data as unknown as Row) : null
   }
 
   async findByEmail(email: string): Promise<User | null> {
@@ -855,7 +875,10 @@ export class SupabaseCompanyRepository implements CompanyRepository {
 
 export class SupabasePropertyRepository implements PropertyRepository {
   async list(query: PropertyQuery = {}): Promise<PaginatedResult<Property>> {
-    let req = sb().from('properties').select(PROPERTY_SELECT)
+    const authed = await hasActiveAuthSession()
+    let req = sb()
+      .from('properties')
+      .select(authed ? PROPERTY_SELECT_AUTH : PROPERTY_SELECT_PUBLIC)
     if (query.companyId) req = req.eq('company_id', query.companyId)
     if (query.createdByUserId) req = req.eq('created_by_user_id', query.createdByUserId)
     if (query.status) req = req.eq('status', query.status)
@@ -896,7 +919,7 @@ export class SupabasePropertyRepository implements PropertyRepository {
       developmentsRes,
     ] = await Promise.all([
       req.order('created_at', { ascending: false }),
-      needsVisibilityContext ? sb().from('subscriptions').select('*') : Promise.resolve({ data: [] as Row[] }),
+      needsVisibilityContext && authed ? sb().from('subscriptions').select('*') : Promise.resolve({ data: [] as Row[] }),
       needsVisibilityContext ? sb().from('users').select('id, status') : Promise.resolve({ data: [] as Row[] }),
       needsVisibilityContext ? sb().from('companies').select('id, status') : Promise.resolve({ data: [] as Row[] }),
       search ? sb().from('builders').select('id, name') : Promise.resolve({ data: [] as Row[] }),
@@ -910,7 +933,7 @@ export class SupabasePropertyRepository implements PropertyRepository {
     const builders = new Map((buildersRes.data ?? []).map((b) => [String(b.id), String(b.name)]))
     const developments = new Map((developmentsRes.data ?? []).map((d) => [String(d.id), String(d.name)]))
 
-    const mapped = (propRows ?? []).map((r) => mapProperty(r as Row))
+    const mapped = (propRows ?? []).map((r) => mapProperty(r as unknown as Row))
     const filtered = mapped.filter((p) => {
       if (needsVisibilityContext && isPropertyHiddenBySubscription(p, { subscriptions, users, companies })) return false
       if (query.alertFilter === 'no_photo' && p.images.length > 0) return false
@@ -933,15 +956,24 @@ export class SupabasePropertyRepository implements PropertyRepository {
   }
 
   async listAll(): Promise<Property[]> {
-    const { data, error } = await sb().from('properties').select(PROPERTY_SELECT).order('created_at', { ascending: false })
+    const authed = await hasActiveAuthSession()
+    const { data, error } = await sb()
+      .from('properties')
+      .select(authed ? PROPERTY_SELECT_AUTH : PROPERTY_SELECT_PUBLIC)
+      .order('created_at', { ascending: false })
     throwIfError(error)
-    return (data ?? []).map((r) => mapProperty(r as Row))
+    return (data ?? []).map((r) => mapProperty(r as unknown as Row))
   }
 
   async getById(id: string): Promise<Property | null> {
-    const { data, error } = await sb().from('properties').select(PROPERTY_SELECT).eq('id', id).maybeSingle()
+    const authed = await hasActiveAuthSession()
+    const { data, error } = await sb()
+      .from('properties')
+      .select(authed ? PROPERTY_SELECT_AUTH : PROPERTY_SELECT_PUBLIC)
+      .eq('id', id)
+      .maybeSingle()
     throwIfError(error)
-    return data ? mapProperty(data as Row) : null
+    return data ? mapProperty(data as unknown as Row) : null
   }
 
   async create(data: Omit<Property, 'id' | 'createdAt' | 'updatedAt'>): Promise<Property> {
@@ -1221,6 +1253,7 @@ export class SupabasePlanRepository implements PlanRepository {
 
 export class SupabaseSubscriptionRepository implements SubscriptionRepository {
   async list(query: SubscriptionQuery = {}): Promise<PaginatedResult<Subscription>> {
+    if (!(await hasActiveAuthSession())) return paginate([], query)
     let req = sb().from('subscriptions').select('*')
     if (query.status) req = req.eq('status', query.status)
     if (query.planId) req = req.eq('plan_id', query.planId)
@@ -1232,18 +1265,21 @@ export class SupabaseSubscriptionRepository implements SubscriptionRepository {
   }
 
   async listAll(): Promise<Subscription[]> {
+    if (!(await hasActiveAuthSession())) return []
     const { data, error } = await sb().from('subscriptions').select('*').order('created_at', { ascending: false })
     throwIfError(error)
     return (data ?? []).map((r) => mapSubscription(r as Row))
   }
 
   async getById(id: string): Promise<Subscription | null> {
+    if (!(await hasActiveAuthSession())) return null
     const { data, error } = await sb().from('subscriptions').select('*').eq('id', id).maybeSingle()
     throwIfError(error)
     return data ? mapSubscription(data as Row) : null
   }
 
   async getByHolder(holderType: 'user' | 'company', holderId: string): Promise<Subscription | null> {
+    if (!(await hasActiveAuthSession())) return null
     const { data, error } = await sb()
       .from('subscriptions')
       .select('*')

@@ -134,25 +134,27 @@ export function can(role: Role | undefined | null, permission: Permission): bool
 
 /**
  * Verifica se o usuário pode editar, alterar status ou excluir um imóvel específico.
- * Regra estrita: somente quem cadastrou o imóvel pode alterá-lo ou excluí-lo.
+ * Regra estrita: o Administrador Master pode tudo; demais usuários somente o que cadastraram.
  */
 export function canManageProperty(
   session: Session | null,
   property: { createdByUserId: string },
 ): boolean {
   if (!session) return false
+  if (session.role === 'master') return true
   return property.createdByUserId === session.userId
 }
 
 /**
  * Endereço completo, nome do proprietário e contato do proprietário são privados:
- * somente o usuário que cadastrou o imóvel pode visualizá-los.
+ * visíveis para quem cadastrou o imóvel e para o Administrador Master.
  */
 export function canViewPropertyPrivateInfo(
   session: Session | null,
   property: { createdByUserId: string },
 ): boolean {
   if (!session) return false
+  if (session.role === 'master') return true
   return property.createdByUserId === session.userId
 }
 

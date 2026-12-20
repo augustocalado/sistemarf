@@ -124,8 +124,10 @@ async function lookupMaps() {
  */
 async function enrich(properties: Property[], viewerId?: string): Promise<PropertyView[]> {
   const maps = await lookupMaps()
+  const viewer = viewerId ? maps.users.get(viewerId) : undefined
+  const viewerIsMaster = viewer?.role === 'master'
   return properties.map((p) => {
-    const canViewPrivate = Boolean(viewerId && p.createdByUserId === viewerId)
+    const canViewPrivate = Boolean(viewerId && (viewerIsMaster || p.createdByUserId === viewerId))
     const propertyCompany = p.companyId ? maps.companies.get(p.companyId) : undefined
     const companyName = p.companyId ? (propertyCompany?.name ?? 'Imobiliária não informada') : 'Corretor autônomo'
 
@@ -396,8 +398,8 @@ export const propertyService = {
     actor: Session
   }): Promise<Property> {
     const { propertyId, targetType, targetUserId, targetCompanyId, syncWhatsApp = true, actor } = params
-    if (actor.role !== 'master' && actor.role !== 'admin') {
-      throw new Error('Somente administradores podem transferir a titularidade de um imóvel.')
+    if (actor.role !== 'master') {
+      throw new Error('Somente o Administrador Master pode transferir a titularidade de um imóvel.')
     }
 
     const current = await repositories.properties.getById(propertyId)
