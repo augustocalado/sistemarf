@@ -55,6 +55,10 @@ export interface BrokerInput {
   planId?: string | null
   status?: EntityStatus
   password?: string
+  avatarUrl?: string
+  instagramUrl?: string
+  facebookUrl?: string
+  tiktokUrl?: string
 }
 
 export interface CreateUserByMasterInput {
@@ -71,6 +75,10 @@ export interface CreateUserByMasterInput {
   cnpj?: string
   planId?: string | null
   status?: EntityStatus
+  avatarUrl?: string
+  instagramUrl?: string
+  facebookUrl?: string
+  tiktokUrl?: string
 }
 
 async function callAdminUserFunction(body: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -139,12 +147,21 @@ export const userService = {
         specialty: input.specialty?.trim() || undefined,
         companyName: input.companyName?.trim() || undefined,
         cnpj: input.cnpj?.trim() || undefined,
+        instagramUrl: input.instagramUrl?.trim() || undefined,
+        facebookUrl: input.facebookUrl?.trim() || undefined,
+        tiktokUrl: input.tiktokUrl?.trim() || undefined,
         planId: input.planId ?? undefined,
         status: input.status ?? 'active',
       })
       const createdId = String((res.user as { id?: string } | undefined)?.id ?? '')
-      const created = createdId ? await repositories.users.getById(createdId) : await repositories.users.findByEmail(input.email)
+      let created = createdId ? await repositories.users.getById(createdId) : await repositories.users.findByEmail(input.email)
       if (!created) throw new Error('Usuário criado, mas não foi possível carregar o perfil.')
+      if (input.avatarUrl) {
+        created = await repositories.users.update(created.id, { avatarUrl: input.avatarUrl })
+        if (created.role === 'company' && created.companyId) {
+          await repositories.companies.update(created.companyId, { logoUrl: input.avatarUrl }).catch(() => undefined)
+        }
+      }
       const roleLabel = input.role === 'admin' ? 'administrador (moderação)' : input.role === 'company' ? 'imobiliária' : 'corretor'
       await auditService.log(actor, 'user.create', 'users', `Cadastrou ${roleLabel} ${created.name} (${created.email})`, created.id).catch(() => undefined)
       return created
@@ -204,12 +221,18 @@ export const userService = {
         city: input.city.trim(),
         state: input.state.trim().toUpperCase(),
         companyId: input.companyId ?? null,
+        instagramUrl: input.instagramUrl?.trim() || undefined,
+        facebookUrl: input.facebookUrl?.trim() || undefined,
+        tiktokUrl: input.tiktokUrl?.trim() || undefined,
         planId: input.planId ?? 'plan_free',
         status: input.status ?? 'active',
       })
       const createdId = String((res.user as { id?: string } | undefined)?.id ?? '')
-      const user = createdId ? await repositories.users.getById(createdId) : await repositories.users.findByEmail(input.email)
+      let user = createdId ? await repositories.users.getById(createdId) : await repositories.users.findByEmail(input.email)
       if (!user) throw new Error('Corretor criado, mas não foi possível carregar o perfil.')
+      if (input.avatarUrl) {
+        user = await repositories.users.update(user.id, { avatarUrl: input.avatarUrl })
+      }
       await auditService
         .log(
           actor,
@@ -231,6 +254,10 @@ export const userService = {
       city: input.city,
       state: input.state,
       companyId: input.companyId ?? null,
+      avatarUrl: input.avatarUrl,
+      instagramUrl: input.instagramUrl,
+      facebookUrl: input.facebookUrl,
+      tiktokUrl: input.tiktokUrl,
       planId: input.planId ?? 'plan_free',
       status: input.status ?? 'active',
       password: input.password || 'demo1234',

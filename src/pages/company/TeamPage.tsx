@@ -217,7 +217,7 @@ export function TeamPage() {
       header: 'Membro',
       render: (row) => (
         <div className="flex items-center gap-3">
-          <Avatar name={row.user.name} size="md" />
+          <Avatar name={row.user.name} src={row.user.avatarUrl} size="md" />
           <div className="min-w-0">
             <p className="truncate font-semibold text-navy-900">{row.user.name}</p>
             <p className="mt-0.5 flex items-center gap-1 truncate text-xs text-slate-500">

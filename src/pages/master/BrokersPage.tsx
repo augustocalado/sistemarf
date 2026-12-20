@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Ban, House, KeyRound, Pencil, Plus, Search, Trash, UserCheck, UserRound } from 'lucide-react'
+import { Ban, Camera, House, KeyRound, Pencil, Plus, Search, Trash, UserCheck, UserRound } from 'lucide-react'
 import { ResetPasswordModal, type ResetPasswordTarget } from '@/components/master/ResetPasswordModal'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -18,9 +18,11 @@ import { useToast } from '@/contexts/ToastContext'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
+import { storageService } from '@/services/storage/storageService'
 import { userService, type UserView } from '@/services/users/userService'
 import type { EntityStatus } from '@/types'
 import { formatCurrency, formatDate } from '@/utils/format'
+import { formatFileSize } from '@/utils/images'
 
 const brokerSchema = z.object({
   name: z.string().trim().min(3, 'Informe o nome completo'),
@@ -33,6 +35,9 @@ const brokerSchema = z.object({
   companyId: z.string(),
   planId: z.string().min(1, 'Selecione o plano'),
   status: z.enum(['active', 'pending', 'suspended']),
+  instagramUrl: z.string().trim().max(300, 'Link muito longo'),
+  facebookUrl: z.string().trim().max(300, 'Link muito longo'),
+  tiktokUrl: z.string().trim().max(300, 'Link muito longo'),
 })
 
 type BrokerFormValues = z.infer<typeof brokerSchema>
@@ -48,6 +53,9 @@ const emptyValues: BrokerFormValues = {
   companyId: '',
   planId: 'plan_free',
   status: 'active',
+  instagramUrl: '',
+  facebookUrl: '',
+  tiktokUrl: '',
 }
 
 export function BrokersPage() {
@@ -64,6 +72,9 @@ export function BrokersPage() {
   const [resetTarget, setResetTarget] = useState<ResetPasswordTarget | null>(null)
   const [deleting, setDeleting] = useState<UserView | null>(null)
   const [busy, setBusy] = useState(false)
+  const [avatarUrl, setAvatarUrl] = useState('')
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const photoInputRef = useRef<HTMLInputElement | null>(null)
 
   const { data: companies } = useQuery(() => repositories.companies.listAll(), [])
   const { data: plans } = useQuery(() => repositories.plans.list(), [])
@@ -99,12 +110,14 @@ export function BrokersPage() {
 
   const openCreate = () => {
     setEditing(null)
+    setAvatarUrl('')
     reset(emptyValues)
     setFormOpen(true)
   }
 
   const openEdit = (broker: UserView) => {
     setEditing(broker)
+    setAvatarUrl(broker.avatarUrl ?? '')
     reset({
       name: broker.name,
       email: broker.email,
@@ -116,8 +129,30 @@ export function BrokersPage() {
       companyId: broker.companyId ?? '',
       planId: broker.planId ?? 'plan_free',
       status: broker.status,
+      instagramUrl: broker.instagramUrl ?? '',
+      facebookUrl: broker.facebookUrl ?? '',
+      tiktokUrl: broker.tiktokUrl ?? '',
     })
     setFormOpen(true)
+  }
+
+  const handlePhotoUpload = async (file: File | undefined) => {
+    if (!file || !session) return
+    setUploadingPhoto(true)
+    try {
+      const res = await storageService.uploadImage(file, {
+        folder: 'avatars',
+        maxDimension: 400,
+        maxBytes: 45_000,
+        ownerId: editing?.id ?? session.userId,
+      })
+      setAvatarUrl(res.url)
+      toast.success(`Foto carregada (${formatFileSize(res.compressedBytes)}). Clique em salvar para aplicar.`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível enviar a foto.')
+    } finally {
+      setUploadingPhoto(false)
+    }
   }
 
   const onSubmit = handleSubmit(async (values) => {
@@ -137,6 +172,10 @@ export function BrokersPage() {
             companyId: values.companyId || null,
             planId: values.planId,
             status: values.status,
+            avatarUrl: avatarUrl || '',
+            instagramUrl: values.instagramUrl.trim(),
+            facebookUrl: values.facebookUrl.trim(),
+            tiktokUrl: values.tiktokUrl.trim(),
           },
           session,
         )
@@ -154,6 +193,10 @@ export function BrokersPage() {
             companyId: values.companyId || null,
             planId: values.planId,
             status: values.status,
+            avatarUrl: avatarUrl || undefined,
+            instagramUrl: values.instagramUrl.trim() || undefined,
+            facebookUrl: values.facebookUrl.trim() || undefined,
+            tiktokUrl: values.tiktokUrl.trim() || undefined,
           },
           session,
         )
@@ -199,7 +242,7 @@ export function BrokersPage() {
       sortable: true,
       render: (row) => (
         <div className="flex items-center gap-3">
-          <Avatar name={row.name} size="sm" />
+          <Avatar name={row.name} src={row.avatarUrl} size="sm" />
           <div className="min-w-0">
             <p className="truncate font-semibold text-navy-900">{row.name}</p>
             <p className="truncate text-xs text-slate-500">{row.email}</p>
@@ -373,6 +416,45 @@ export function BrokersPage() {
         }
       >
         <form id="broker-form" onSubmit={onSubmit} className="space-y-4" noValidate>
+          <div className="flex items-center gap-4 rounded-xl border border-line bg-slate-50/70 p-3.5">
+            <input
+              ref={photoInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                void handlePhotoUpload(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+            <button
+              type="button"
+              disabled={uploadingPhoto}
+              onClick={() => photoInputRef.current?.click()}
+              title="Clique para enviar ou trocar a foto do corretor"
+              className="group relative shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-accent-500"
+            >
+              <Avatar name={editing?.name || 'Corretor'} src={avatarUrl || undefined} size="lg" />
+              <span className="absolute right-0 bottom-0 flex h-6 w-6 items-center justify-center rounded-full bg-navy-900 text-white ring-2 ring-white transition group-hover:bg-accent-500">
+                <Camera className="h-3 w-3" />
+              </span>
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-navy-900">Foto do corretor (opcional)</p>
+              <p className="mt-0.5 text-[11px] text-slate-500">Clique no ícone ou no botão ao lado para enviar a foto.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button type="button" variant="outline" size="sm" loading={uploadingPhoto} leftIcon={<Camera className="h-3.5 w-3.5" />} onClick={() => photoInputRef.current?.click()}>
+                  {avatarUrl ? 'Trocar foto' : 'Enviar foto'}
+                </Button>
+                {avatarUrl && (
+                  <Button type="button" variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" onClick={() => setAvatarUrl('')}>
+                    Remover
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-2">
             <Input label="Nome completo" required placeholder="Ex.: Ana Beatriz Souza" error={errors.name?.message} {...register('name')} />
             <Input label="E-mail de acesso" type="email" required placeholder="corretor@email.com" error={errors.email?.message} {...register('email')} />
@@ -403,6 +485,11 @@ export function BrokersPage() {
               error={errors.planId?.message}
               {...register('planId')}
             />
+          </div>
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input label="Instagram (opcional)" placeholder="@corretor" error={errors.instagramUrl?.message} {...register('instagramUrl')} />
+            <Input label="Facebook (opcional)" placeholder="facebook.com/..." error={errors.facebookUrl?.message} {...register('facebookUrl')} />
+            <Input label="TikTok (opcional)" placeholder="@corretor" error={errors.tiktokUrl?.message} {...register('tiktokUrl')} />
           </div>
         </form>
       </Modal>

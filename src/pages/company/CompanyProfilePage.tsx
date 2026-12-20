@@ -191,17 +191,32 @@ export function CompanyProfilePage() {
         <form onSubmit={onSubmit} className="card p-5 sm:p-6" noValidate>
           <div className="mb-6 flex flex-col justify-between gap-4 border-b border-line pb-6 sm:flex-row sm:items-center">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              {company.logoUrl ? (
-                <img
-                  src={company.logoUrl}
-                  alt={company.name}
-                  className="h-16 w-16 shrink-0 rounded-2xl border border-line bg-white object-cover shadow-sm"
-                />
-              ) : (
-                <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-navy-900 text-white shadow-sm">
-                  <BuildingComplex className="h-8 w-8" />
+              <button
+                type="button"
+                disabled={uploadingLogo}
+                onClick={() => logoInputRef.current?.click()}
+                title={company.logoUrl ? 'Clique para trocar a foto / logotipo' : 'Clique para enviar a foto / logotipo'}
+                aria-label={company.logoUrl ? 'Trocar foto ou logotipo da imobiliária' : 'Enviar foto ou logotipo da imobiliária'}
+                className="group relative self-start rounded-2xl focus:outline-none focus:ring-2 focus:ring-accent-500 focus:ring-offset-2 disabled:opacity-60"
+              >
+                {company.logoUrl ? (
+                  <img
+                    src={company.logoUrl}
+                    alt={company.name}
+                    className="h-16 w-16 shrink-0 rounded-2xl border border-line bg-white object-cover shadow-sm"
+                  />
+                ) : (
+                  <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-navy-900 text-white shadow-sm">
+                    <BuildingComplex className="h-8 w-8" />
+                  </span>
+                )}
+                <span className="absolute inset-0 flex items-center justify-center rounded-2xl bg-navy-950/50 text-white opacity-0 transition group-hover:opacity-100">
+                  <Camera className="h-5 w-5" />
                 </span>
-              )}
+                <span className="absolute -right-1 -bottom-1 flex h-7 w-7 items-center justify-center rounded-full bg-navy-900 text-white shadow-sm ring-2 ring-white transition group-hover:bg-accent-500">
+                  <Camera className="h-3.5 w-3.5" />
+                </span>
+              </button>
               <div className="min-w-0">
                 <h2 className="text-lg font-bold text-navy-900">{company.name}</h2>
                 <p className="mt-0.5 flex items-center gap-1.5 text-sm text-slate-500">

@@ -33,6 +33,10 @@ export interface CompanyInput {
   state: string
   address: string
   description?: string
+  logoUrl?: string
+  instagramUrl?: string
+  facebookUrl?: string
+  tiktokUrl?: string
   planId: string | null
   status?: EntityStatus
   adminName?: string
@@ -98,6 +102,10 @@ export const companyService = {
       state: input.state,
       address: input.address,
       description: input.description,
+      logoUrl: input.logoUrl,
+      instagramUrl: input.instagramUrl,
+      facebookUrl: input.facebookUrl,
+      tiktokUrl: input.tiktokUrl,
       status: input.status ?? 'active',
       planId: input.planId,
     })

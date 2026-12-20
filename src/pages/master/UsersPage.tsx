@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Ban, BuildingComplex, Clock, Eye, EyeOff, House, KeyRound, Plus, Search, Shield, ShieldCheck, Trash, UserCheck, UserRound, Users as UsersIcon } from 'lucide-react'
+import { Ban, BuildingComplex, Camera, Clock, Eye, EyeOff, House, KeyRound, Plus, Search, Shield, ShieldCheck, Trash, UserCheck, UserRound, Users as UsersIcon } from 'lucide-react'
 import { ResetPasswordModal, type ResetPasswordTarget } from '@/components/master/ResetPasswordModal'
 import { Badge, type BadgeTone } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -19,9 +19,11 @@ import { useToast } from '@/contexts/ToastContext'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
+import { storageService } from '@/services/storage/storageService'
 import { userService, type UserView } from '@/services/users/userService'
 import type { EntityStatus, Role } from '@/types'
 import { formatCurrency, formatDate, formatDateTime, maskCnpj, maskPhone } from '@/utils/format'
+import { formatFileSize } from '@/utils/images'
 import { strongPasswordSchema } from '@/utils/password'
 
 const ROLE_TONES: Record<Role, BadgeTone> = {
@@ -51,6 +53,9 @@ const createUserSchema = z
     companyName: z.string().trim(),
     cnpj: z.string().trim(),
     planId: z.string(),
+    instagramUrl: z.string().trim().max(300, 'Link muito longo'),
+    facebookUrl: z.string().trim().max(300, 'Link muito longo'),
+    tiktokUrl: z.string().trim().max(300, 'Link muito longo'),
   })
   .superRefine((data, ctx) => {
     if (data.role === 'company') {
@@ -77,6 +82,9 @@ const EMPTY_CREATE_VALUES: CreateUserValues = {
   companyName: '',
   cnpj: '',
   planId: 'plan_free',
+  instagramUrl: '',
+  facebookUrl: '',
+  tiktokUrl: '',
 }
 
 export function UsersPage() {
@@ -95,6 +103,10 @@ export function UsersPage() {
   const [createOpen, setCreateOpen] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [createAvatarUrl, setCreateAvatarUrl] = useState('')
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const createPhotoInputRef = useRef<HTMLInputElement | null>(null)
+  const viewPhotoInputRef = useRef<HTMLInputElement | null>(null)
 
   const { data: plans } = useQuery(() => repositories.plans.list({ status: 'active' }), [])
 
@@ -145,8 +157,49 @@ export function UsersPage() {
 
   const openCreateModal = () => {
     createForm.reset(EMPTY_CREATE_VALUES)
+    setCreateAvatarUrl('')
     setShowPassword(false)
     setCreateOpen(true)
+  }
+
+  const handleCreatePhotoUpload = async (file: File | undefined) => {
+    if (!file || !session) return
+    setUploadingPhoto(true)
+    try {
+      const res = await storageService.uploadImage(file, {
+        folder: createRole === 'company' ? 'companies' : 'avatars',
+        maxDimension: 400,
+        maxBytes: 45_000,
+        ownerId: session.userId,
+      })
+      setCreateAvatarUrl(res.url)
+      toast.success(`Foto carregada (${formatFileSize(res.compressedBytes)}).`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível enviar a foto.')
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
+
+  const handleViewingPhotoUpload = async (file: File | undefined) => {
+    if (!file || !session || !viewing) return
+    setUploadingPhoto(true)
+    try {
+      const res = await storageService.uploadImage(file, {
+        folder: viewing.role === 'company' ? 'companies' : 'avatars',
+        maxDimension: 400,
+        maxBytes: 45_000,
+        ownerId: viewing.id,
+      })
+      await userService.update(viewing.id, { avatarUrl: res.url }, session)
+      setViewing({ ...viewing, avatarUrl: res.url })
+      refreshAll()
+      toast.success(`Foto de ${viewing.name} atualizada!`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível atualizar a foto.')
+    } finally {
+      setUploadingPhoto(false)
+    }
   }
 
   const onCreateSubmit = createForm.handleSubmit(async (values) => {
@@ -165,6 +218,10 @@ export function UsersPage() {
           companyName: values.role === 'company' ? values.companyName : undefined,
           cnpj: values.role === 'company' ? values.cnpj : undefined,
           planId: values.role === 'admin' ? null : values.planId || (values.role === 'company' ? 'plan_empresa' : 'plan_free'),
+          avatarUrl: createAvatarUrl || undefined,
+          instagramUrl: values.instagramUrl.trim() || undefined,
+          facebookUrl: values.facebookUrl.trim() || undefined,
+          tiktokUrl: values.tiktokUrl.trim() || undefined,
         },
         session,
       )
@@ -235,7 +292,7 @@ export function UsersPage() {
       header: 'Usuário',
       render: (row) => (
         <div className="flex items-center gap-3">
-          <Avatar name={row.name} size="sm" />
+          <Avatar name={row.name} src={row.avatarUrl} size="sm" />
           <div className="min-w-0">
             <p className="truncate font-semibold text-navy-900">{row.name}</p>
             <p className="truncate text-xs text-slate-500">{row.email}</p>
@@ -586,6 +643,50 @@ export function UsersPage() {
           {createRole === 'company' && (
             <Select label="Plano da imobiliária" options={planOptions} {...createForm.register('planId')} />
           )}
+
+          <div className="flex items-center gap-4 rounded-xl border border-line bg-slate-50/70 p-3.5">
+            <input
+              ref={createPhotoInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                void handleCreatePhotoUpload(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+            <button
+              type="button"
+              disabled={uploadingPhoto}
+              onClick={() => createPhotoInputRef.current?.click()}
+              title="Clique para enviar foto"
+              className="group relative shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-accent-500"
+            >
+              <Avatar name={createForm.watch('name') || 'Usuário'} src={createAvatarUrl || undefined} size="md" />
+              <span className="absolute -right-0.5 -bottom-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-navy-900 text-white ring-2 ring-white transition group-hover:bg-accent-500">
+                <Camera className="h-3 w-3" />
+              </span>
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-navy-900">Foto de perfil (opcional)</p>
+              <div className="mt-1.5 flex flex-wrap gap-2">
+                <Button type="button" variant="outline" size="sm" loading={uploadingPhoto} leftIcon={<Camera className="h-3.5 w-3.5" />} onClick={() => createPhotoInputRef.current?.click()}>
+                  {createAvatarUrl ? 'Trocar foto' : 'Enviar foto'}
+                </Button>
+                {createAvatarUrl && (
+                  <Button type="button" variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" onClick={() => setCreateAvatarUrl('')}>
+                    Remover
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input label="Instagram (opcional)" placeholder="@usuario" {...createForm.register('instagramUrl')} />
+            <Input label="Facebook (opcional)" placeholder="facebook.com/..." {...createForm.register('facebookUrl')} />
+            <Input label="TikTok (opcional)" placeholder="@usuario" {...createForm.register('tiktokUrl')} />
+          </div>
         </form>
       </Modal>
 
@@ -618,7 +719,28 @@ export function UsersPage() {
         {viewing && (
           <div className="space-y-5">
             <div className="flex items-center gap-4">
-              <Avatar name={viewing.name} size="lg" />
+              <input
+                ref={viewPhotoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  void handleViewingPhotoUpload(e.target.files?.[0])
+                  e.target.value = ''
+                }}
+              />
+              <button
+                type="button"
+                disabled={uploadingPhoto}
+                onClick={() => viewPhotoInputRef.current?.click()}
+                title="Clique para enviar ou trocar a foto deste usuário"
+                className="group relative shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-accent-500"
+              >
+                <Avatar name={viewing.name} src={viewing.avatarUrl} size="lg" />
+                <span className="absolute right-0 bottom-0 flex h-6 w-6 items-center justify-center rounded-full bg-navy-900 text-white ring-2 ring-white transition group-hover:bg-accent-500">
+                  <Camera className="h-3 w-3" />
+                </span>
+              </button>
               <div className="min-w-0">
                 <p className="text-lg font-bold text-navy-900">{viewing.name}</p>
                 <p className="truncate text-sm text-slate-500">{viewing.email}</p>

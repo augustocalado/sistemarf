@@ -174,7 +174,22 @@ export function ProfilePage() {
         <form onSubmit={onSubmit} className="card p-5 sm:p-6" noValidate>
           <div className="mb-6 flex flex-col justify-between gap-4 border-b border-line pb-6 sm:flex-row sm:items-center">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <Avatar name={user.name} src={user.avatarUrl} size="xl" />
+              <button
+                type="button"
+                disabled={uploadingPhoto}
+                onClick={() => photoInputRef.current?.click()}
+                title={user.avatarUrl ? 'Clique para trocar sua foto' : 'Clique para enviar sua foto'}
+                aria-label={user.avatarUrl ? 'Trocar foto de perfil' : 'Enviar foto de perfil'}
+                className="group relative self-start rounded-full focus:outline-none focus:ring-2 focus:ring-accent-500 focus:ring-offset-2 disabled:opacity-60"
+              >
+                <Avatar name={user.name} src={user.avatarUrl} size="xl" />
+                <span className="absolute inset-0 flex items-center justify-center rounded-full bg-navy-950/50 text-white opacity-0 transition group-hover:opacity-100">
+                  <Camera className="h-5 w-5" />
+                </span>
+                <span className="absolute right-0 bottom-0 flex h-7 w-7 items-center justify-center rounded-full bg-navy-900 text-white shadow-sm ring-2 ring-white transition group-hover:bg-accent-500">
+                  <Camera className="h-3.5 w-3.5" />
+                </span>
+              </button>
               <div className="min-w-0">
                 <h2 className="text-lg font-bold text-navy-900">{user.name}</h2>
                 <p className="mt-0.5 text-sm text-slate-500">

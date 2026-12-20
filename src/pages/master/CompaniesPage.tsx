@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Ban, BuildingComplex, CircleCheckBig, KeyRound, MapPin, Pencil, Plus, Search, Trash, Users } from 'lucide-react'
+import { Ban, BuildingComplex, Camera, CircleCheckBig, KeyRound, MapPin, Pencil, Plus, Search, Trash, Users } from 'lucide-react'
 import { ResetPasswordModal, type ResetPasswordTarget } from '@/components/master/ResetPasswordModal'
 import { Badge } from '@/components/ui/Badge'
 import { Button } from '@/components/ui/Button'
@@ -19,8 +19,10 @@ import { useDebounce } from '@/hooks/useDebounce'
 import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
 import { companyService, type CompanyView } from '@/services/companies/companyService'
+import { storageService } from '@/services/storage/storageService'
 import type { EntityStatus } from '@/types'
 import { formatCurrency, formatDate } from '@/utils/format'
+import { formatFileSize } from '@/utils/images'
 
 const companySchema = z.object({
   name: z.string().trim().min(3, 'Informe o nome da imobiliária'),
@@ -34,6 +36,9 @@ const companySchema = z.object({
   planId: z.string().min(1, 'Selecione o plano'),
   status: z.enum(['active', 'pending', 'suspended']),
   adminName: z.string(),
+  instagramUrl: z.string().trim().max(300, 'Link muito longo'),
+  facebookUrl: z.string().trim().max(300, 'Link muito longo'),
+  tiktokUrl: z.string().trim().max(300, 'Link muito longo'),
 })
 
 type CompanyFormValues = z.infer<typeof companySchema>
@@ -50,6 +55,9 @@ const emptyValues: CompanyFormValues = {
   planId: 'plan_pro',
   status: 'active',
   adminName: '',
+  instagramUrl: '',
+  facebookUrl: '',
+  tiktokUrl: '',
 }
 
 export function CompaniesPage() {
@@ -65,6 +73,9 @@ export function CompaniesPage() {
   const [resetTarget, setResetTarget] = useState<ResetPasswordTarget | null>(null)
   const [deleting, setDeleting] = useState<CompanyView | null>(null)
   const [busy, setBusy] = useState(false)
+  const [logoUrl, setLogoUrl] = useState('')
+  const [uploadingLogo, setUploadingLogo] = useState(false)
+  const logoInputRef = useRef<HTMLInputElement | null>(null)
 
   const { data: plans } = useQuery(() => repositories.plans.list(), [])
   const { data: companyUsers } = useQuery(() => repositories.users.list({ role: 'company', pageSize: 500 }), [])
@@ -108,12 +119,14 @@ export function CompaniesPage() {
 
   const openCreate = () => {
     setEditing(null)
+    setLogoUrl('')
     reset(emptyValues)
     setFormOpen(true)
   }
 
   const openEdit = (company: CompanyView) => {
     setEditing(company)
+    setLogoUrl(company.logoUrl ?? '')
     reset({
       name: company.name,
       cnpj: company.cnpj,
@@ -126,8 +139,30 @@ export function CompaniesPage() {
       planId: company.planId ?? 'plan_pro',
       status: company.status,
       adminName: '',
+      instagramUrl: company.instagramUrl ?? '',
+      facebookUrl: company.facebookUrl ?? '',
+      tiktokUrl: company.tiktokUrl ?? '',
     })
     setFormOpen(true)
+  }
+
+  const handleLogoUpload = async (file: File | undefined) => {
+    if (!file || !session) return
+    setUploadingLogo(true)
+    try {
+      const res = await storageService.uploadImage(file, {
+        folder: 'companies',
+        maxDimension: 400,
+        maxBytes: 45_000,
+        ownerId: editing?.id ?? session.userId,
+      })
+      setLogoUrl(res.url)
+      toast.success(`Logotipo carregado (${formatFileSize(res.compressedBytes)}). Clique em salvar para aplicar.`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível enviar o logotipo.')
+    } finally {
+      setUploadingLogo(false)
+    }
   }
 
   const onSubmit = handleSubmit(async (values) => {
@@ -147,6 +182,10 @@ export function CompaniesPage() {
             description: values.description.trim() || undefined,
             planId: values.planId,
             status: values.status,
+            logoUrl: logoUrl || '',
+            instagramUrl: values.instagramUrl.trim(),
+            facebookUrl: values.facebookUrl.trim(),
+            tiktokUrl: values.tiktokUrl.trim(),
           },
           session,
         )
@@ -162,6 +201,10 @@ export function CompaniesPage() {
             state: values.state,
             address: values.address.trim(),
             description: values.description.trim() || undefined,
+            logoUrl: logoUrl || undefined,
+            instagramUrl: values.instagramUrl.trim() || undefined,
+            facebookUrl: values.facebookUrl.trim() || undefined,
+            tiktokUrl: values.tiktokUrl.trim() || undefined,
             planId: values.planId,
             status: values.status,
             adminName: values.adminName.trim() || undefined,
@@ -210,9 +253,13 @@ export function CompaniesPage() {
       sortable: true,
       render: (row) => (
         <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy-800">
-            <BuildingComplex className="h-5 w-5" />
-          </span>
+          {row.logoUrl ? (
+            <img src={row.logoUrl} alt={row.name} className="h-10 w-10 shrink-0 rounded-xl border border-line bg-white object-cover" />
+          ) : (
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-navy-50 text-navy-800">
+              <BuildingComplex className="h-5 w-5" />
+            </span>
+          )}
           <div className="min-w-0">
             <p className="truncate font-semibold text-navy-900">{row.name}</p>
             <p className="flex items-center gap-1 truncate text-xs text-slate-500">
@@ -391,6 +438,49 @@ export function CompaniesPage() {
         }
       >
         <form id="company-form" onSubmit={onSubmit} className="space-y-4" noValidate>
+          <div className="flex items-center gap-4 rounded-xl border border-line bg-slate-50/70 p-3.5">
+            <input
+              ref={logoInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                void handleLogoUpload(e.target.files?.[0])
+                e.target.value = ''
+              }}
+            />
+            <button
+              type="button"
+              disabled={uploadingLogo}
+              onClick={() => logoInputRef.current?.click()}
+              title="Clique para enviar ou trocar o logotipo da imobiliária"
+              className="group relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-line bg-navy-900 text-white"
+            >
+              {logoUrl ? (
+                <img src={logoUrl} alt="Logotipo" className="h-full w-full bg-white object-cover" />
+              ) : (
+                <BuildingComplex className="h-6 w-6" />
+              )}
+              <span className="absolute inset-0 flex items-center justify-center bg-navy-950/45 text-white opacity-0 transition group-hover:opacity-100">
+                <Camera className="h-4 w-4" />
+              </span>
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="text-xs font-bold text-navy-900">Foto / logotipo da imobiliária (opcional)</p>
+              <p className="mt-0.5 text-[11px] text-slate-500">Clique no ícone ou no botão abaixo para enviar.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button type="button" variant="outline" size="sm" loading={uploadingLogo} leftIcon={<Camera className="h-3.5 w-3.5" />} onClick={() => logoInputRef.current?.click()}>
+                  {logoUrl ? 'Trocar foto' : 'Enviar foto'}
+                </Button>
+                {logoUrl && (
+                  <Button type="button" variant="ghost" size="sm" className="text-red-600 hover:bg-red-50" onClick={() => setLogoUrl('')}>
+                    Remover
+                  </Button>
+                )}
+              </div>
+            </div>
+          </div>
+
           <div className="grid gap-4 sm:grid-cols-3">
             <Input label="Nome da imobiliária" required className="sm:col-span-2" placeholder="Ex.: Litoral Prime Imobiliária" error={errors.name?.message} {...register('name')} />
             <Input label="CNPJ" required placeholder="00.000.000/0000-00" error={errors.cnpj?.message} {...register('cnpj')} />
@@ -422,6 +512,11 @@ export function CompaniesPage() {
             <Input label="Nome do administrador" placeholder="Opcional — padrão: Administrador + nome da imobiliária" error={errors.adminName?.message} {...register('adminName')} />
           )}
           <Textarea label="Descrição / especialidades" placeholder="Ex.: Especializada em imóveis de alto padrão no litoral catarinense." error={errors.description?.message} {...register('description')} />
+          <div className="grid gap-4 sm:grid-cols-3">
+            <Input label="Instagram (opcional)" placeholder="@imobiliaria" error={errors.instagramUrl?.message} {...register('instagramUrl')} />
+            <Input label="Facebook (opcional)" placeholder="facebook.com/..." error={errors.facebookUrl?.message} {...register('facebookUrl')} />
+            <Input label="TikTok (opcional)" placeholder="@imobiliaria" error={errors.tiktokUrl?.message} {...register('tiktokUrl')} />
+          </div>
         </form>
       </Modal>
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
   Bell,
+  Camera,
   CheckCheck,
   ChevronDown,
   CircleCheckBig,
@@ -11,6 +12,7 @@ import {
   Layers,
   LogOut,
   Search,
+  Trash2,
   TriangleExclamationPoint,
   User as UserIcon,
   Wallet,
@@ -24,11 +26,15 @@ import { useToast } from '@/contexts/ToastContext'
 import { useDebounce } from '@/hooks/useDebounce'
 import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
+import { companyService } from '@/services/companies/companyService'
 import { developmentService } from '@/services/developments/developmentService'
 import { propertyService } from '@/services/properties/propertyService'
+import { storageService } from '@/services/storage/storageService'
+import { userService } from '@/services/users/userService'
 import type { Role } from '@/types'
 import { cn } from '@/utils/cn'
 import { formatCurrency, formatRelative } from '@/utils/format'
+import { formatFileSize } from '@/utils/images'
 
 /* ------------------------------------------------------------------ */
 /* Hook: fechar ao clicar fora                                         */
@@ -166,14 +172,61 @@ const PROFILE_ROUTES: Record<Role, { profile: string; subscription: string }> = 
 }
 
 export function UserMenu() {
-  const { session, user, logout } = useAuth()
+  const { session, user, logout, refreshUser } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const [uploadingPhoto, setUploadingPhoto] = useState(false)
+  const photoInputRef = useRef<HTMLInputElement | null>(null)
   const ref = useClickOutside<HTMLDivElement>(() => setOpen(false))
 
   if (!session) return null
   const routes = PROFILE_ROUTES[session.role]
+
+  const handlePhotoUpload = async (file: File | undefined) => {
+    if (!file) return
+    setUploadingPhoto(true)
+    try {
+      const previousAvatar = user?.avatarUrl
+      const res = await storageService.uploadImage(file, {
+        folder: session.role === 'company' ? 'companies' : 'avatars',
+        maxDimension: 400,
+        maxBytes: 45_000,
+        ownerId: session.userId,
+      })
+      await userService.updateProfile(session.userId, { avatarUrl: res.url }, session)
+      if (session.role === 'company' && session.companyId) {
+        await companyService.update(session.companyId, { logoUrl: res.url }, session).catch(() => undefined)
+      }
+      if (previousAvatar && previousAvatar !== res.url) {
+        void storageService.deleteFile(previousAvatar)
+      }
+      await refreshUser()
+      toast.success(`Foto de perfil atualizada (${formatFileSize(res.compressedBytes)}).`)
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível enviar a foto.')
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
+
+  const handleRemovePhoto = async () => {
+    setUploadingPhoto(true)
+    try {
+      const previousAvatar = user?.avatarUrl
+      await userService.updateProfile(session.userId, { avatarUrl: '' }, session)
+      if (session.role === 'company' && session.companyId) {
+        await companyService.update(session.companyId, { logoUrl: '' }, session).catch(() => undefined)
+      }
+      if (previousAvatar) void storageService.deleteFile(previousAvatar)
+      await refreshUser()
+      toast.info('Foto de perfil removida.')
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Não foi possível remover a foto.')
+    } finally {
+      setUploadingPhoto(false)
+    }
+  }
 
   const handleLogout = async () => {
     setOpen(false)
@@ -184,6 +237,16 @@ export function UserMenu() {
 
   return (
     <div className="relative" ref={ref}>
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          void handlePhotoUpload(e.target.files?.[0])
+          e.target.value = ''
+        }}
+      />
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
@@ -201,13 +264,44 @@ export function UserMenu() {
       {open && (
         <div className="absolute right-0 z-50 mt-2 w-64 animate-slide-up overflow-hidden rounded-2xl border border-line bg-white shadow-pop">
           <div className="flex items-center gap-3 border-b border-line px-4 py-3.5">
-            <Avatar name={session.name} src={user?.avatarUrl} size="md" />
+            <button
+              type="button"
+              disabled={uploadingPhoto}
+              onClick={() => photoInputRef.current?.click()}
+              title="Clique para enviar ou trocar sua foto"
+              className="group relative shrink-0 rounded-full focus:outline-none focus:ring-2 focus:ring-accent-500"
+            >
+              <Avatar name={session.name} src={user?.avatarUrl} size="md" />
+              <span className="absolute -right-0.5 -bottom-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-navy-900 text-white ring-2 ring-white transition group-hover:bg-accent-500">
+                <Camera className="h-3 w-3" />
+              </span>
+            </button>
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-navy-900">{session.name}</p>
               <p className="truncate text-xs text-slate-500">{session.email}</p>
             </div>
           </div>
           <div className="p-1.5">
+            <button
+              type="button"
+              disabled={uploadingPhoto}
+              onClick={() => photoInputRef.current?.click()}
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-medium text-navy-800 transition hover:bg-navy-50 disabled:opacity-50"
+            >
+              <Camera className="h-4 w-4 text-accent-500" />
+              {uploadingPhoto ? 'Enviando foto...' : user?.avatarUrl ? 'Trocar foto de perfil' : 'Enviar foto de perfil'}
+            </button>
+            {user?.avatarUrl && (
+              <button
+                type="button"
+                disabled={uploadingPhoto}
+                onClick={() => void handleRemovePhoto()}
+                className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs font-medium text-slate-500 transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Remover foto
+              </button>
+            )}
             {routes.profile && (
               <button
                 type="button"

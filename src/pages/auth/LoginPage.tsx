@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -6,6 +6,7 @@ import { z } from 'zod'
 import {
   ArrowRight,
   BuildingComplex,
+  Camera,
   ChartColumn,
   Eye,
   EyeOff,
@@ -15,6 +16,7 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Trash2,
   UserCheck,
   Users,
 } from 'lucide-react'
@@ -29,7 +31,10 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useToast } from '@/contexts/ToastContext'
 import { useQuery } from '@/hooks/useQuery'
 import { repositories } from '@/repositories'
+import { companyService } from '@/services/companies/companyService'
 import { settingsService } from '@/services/settings/settingsService'
+import { storageService } from '@/services/storage/storageService'
+import { userService } from '@/services/users/userService'
 import { cn } from '@/utils/cn'
 import { formatCurrency } from '@/utils/format'
 import { strongPasswordSchema } from '@/utils/password'
@@ -104,7 +109,7 @@ type LoginValues = z.infer<typeof loginSchema>
 type SignupValues = z.infer<typeof signupSchema>
 
 export function LoginPage() {
-  const { session, user, login, loginAs, signUp } = useAuth()
+  const { session, user, login, loginAs, signUp, refreshUser } = useAuth()
   const { toast } = useToast()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -115,6 +120,32 @@ export function LoginPage() {
   const [mode, setMode] = useState<'login' | 'signup'>(() => (wantsSignup && settingsService.get().allowPublicSignup ? 'signup' : 'login'))
   const [showPassword, setShowPassword] = useState(false)
   const [pendingDemo, setPendingDemo] = useState<string | null>(null)
+  const [avatarFile, setAvatarFile] = useState<File | null>(null)
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null)
+  const signupPhotoInputRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (avatarPreview) URL.revokeObjectURL(avatarPreview)
+    }
+  }, [avatarPreview])
+
+  const handleSelectSignupPhoto = (file: File | undefined) => {
+    if (!file) return
+    if (!file.type.startsWith('image/')) {
+      toast.warning('Selecione um arquivo de imagem válido (JPG, PNG ou WebP).')
+      return
+    }
+    if (avatarPreview) URL.revokeObjectURL(avatarPreview)
+    setAvatarFile(file)
+    setAvatarPreview(URL.createObjectURL(file))
+  }
+
+  const clearSignupPhoto = () => {
+    if (avatarPreview) URL.revokeObjectURL(avatarPreview)
+    setAvatarFile(null)
+    setAvatarPreview(null)
+  }
 
   const switchMode = (next: 'login' | 'signup') => {
     setMode(next)
@@ -236,6 +267,25 @@ export function LoginPage() {
         facebookUrl: values.facebookUrl.trim() || undefined,
         tiktokUrl: values.tiktokUrl.trim() || undefined,
       })
+
+      if (avatarFile) {
+        try {
+          const uploaded = await storageService.uploadImage(avatarFile, {
+            folder: values.role === 'company' ? 'companies' : 'avatars',
+            maxDimension: 400,
+            maxBytes: 45_000,
+            ownerId: next.userId,
+          })
+          await userService.updateProfile(next.userId, { avatarUrl: uploaded.url }, next)
+          if (next.role === 'company' && next.companyId) {
+            await companyService.update(next.companyId, { logoUrl: uploaded.url }, next).catch(() => undefined)
+          }
+          await refreshUser()
+        } catch {
+          toast.info('Conta criada! Você pode enviar sua foto depois em Meu perfil.')
+        }
+      }
+
       toast.success('Conta criada com sucesso! Sua assinatura já está configurada.')
       navigate(ROLE_HOME[next.role], { replace: true })
     } catch (error) {
@@ -497,6 +547,63 @@ export function LoginPage() {
                         {opt.label}
                       </button>
                     ))}
+                  </div>
+                </div>
+
+                {/* Foto de perfil / logotipo opcional */}
+                <div className="flex items-center gap-3.5 rounded-xl border border-line bg-slate-50/70 p-3">
+                  <input
+                    ref={signupPhotoInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      handleSelectSignupPhoto(e.target.files?.[0])
+                      e.target.value = ''
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => signupPhotoInputRef.current?.click()}
+                    title="Clique para enviar sua foto"
+                    className="group relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-dashed border-navy-200 bg-white text-navy-600 transition hover:border-accent-500"
+                  >
+                    {avatarPreview ? (
+                      <img src={avatarPreview} alt="Prévia da foto" className="h-full w-full object-cover" />
+                    ) : (
+                      <Camera className="h-5 w-5 text-slate-400 transition group-hover:text-accent-500" />
+                    )}
+                    <span className="absolute inset-0 flex items-center justify-center bg-navy-950/45 text-white opacity-0 transition group-hover:opacity-100">
+                      <Camera className="h-4 w-4" />
+                    </span>
+                  </button>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-bold text-navy-900">
+                      {signupRole === 'company' ? 'Foto ou logotipo (opcional)' : 'Foto de perfil (opcional)'}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-slate-500">
+                      Clique no ícone ao lado para enviar uma foto agora ou adicione depois no seu perfil.
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => signupPhotoInputRef.current?.click()}
+                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2.5 py-1 text-[11px] font-semibold text-navy-800 transition hover:border-navy-300 hover:bg-navy-50"
+                      >
+                        <Camera className="h-3 w-3" />
+                        {avatarPreview ? 'Trocar foto' : 'Escolher foto'}
+                      </button>
+                      {avatarPreview && (
+                        <button
+                          type="button"
+                          onClick={clearSignupPhoto}
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold text-red-600 transition hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                          Remover
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 
