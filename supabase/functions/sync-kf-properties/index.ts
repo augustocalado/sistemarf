@@ -203,6 +203,8 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Método não permitido." }, 405, req);
   }
 
+  try {
+
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
   if (!supabaseUrl || !serviceRoleKey) {
@@ -395,9 +397,9 @@ Deno.serve(async (req: Request) => {
   let removedCount = 0;
   const errors: string[] = [];
 
-  // Inserções em lotes de 50
-  for (let i = 0; i < toInsert.length; i += 50) {
-    const chunk = toInsert.slice(i, i + 50);
+  // Inserções em lotes de 100
+  for (let i = 0; i < toInsert.length; i += 100) {
+    const chunk = toInsert.slice(i, i + 100);
     const { error } = await adminClient.from("properties").insert(chunk);
     if (error) {
       errors.push(`Lote insert ${i}: ${error.message}`);
@@ -466,4 +468,11 @@ Deno.serve(async (req: Request) => {
     200,
     req,
   );
+  } catch (err) {
+    return json(
+      { error: err instanceof Error ? err.message : "Erro inesperado ao sincronizar imóveis externos." },
+      500,
+      req,
+    );
+  }
 });
