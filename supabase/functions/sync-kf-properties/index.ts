@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const EXTERNAL_SOURCE = "kfimoveis";
-const DEFAULT_KF_URL = "https://fucipsehqjnpafhqjnyo.supabase.co";
+const DEFAULT_KF_URL = "https://fuoipsehqjnpafhqjnyo.supabase.co";
 const DEFAULT_KF_WHATSAPP = "(13) 99782-6694";
 
 const ALLOWED_ORIGINS = new Set([
