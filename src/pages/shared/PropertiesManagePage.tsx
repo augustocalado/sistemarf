@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { ArrowRightLeft, BellRing, Clock, Eye, FileSpreadsheet, FileText, House, ImageOff, Link2, Pencil, Plus, Search, Trash } from 'lucide-react'
+import { ArrowRightLeft, BellRing, Clock, Eye, FileSpreadsheet, FileText, House, ImageOff, Link2, Pencil, Plus, RefreshCw, Search, Trash } from 'lucide-react'
 import { Badge } from '@/components/ui/Badge'
 import { Button, buttonStyles } from '@/components/ui/Button'
 import { DataTable, Pagination, type Column } from '@/components/ui/DataTable'
@@ -59,6 +59,7 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set())
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [syncingKf, setSyncingKf] = useState(false)
 
   const companyId = scope === 'company' ? (session?.companyId ?? undefined) : undefined
   const createdByUserId = scope === 'broker' ? (session?.userId ?? undefined) : undefined
@@ -104,6 +105,24 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
   const openCreate = () => {
     setEditing(null)
     setFormOpen(true)
+  }
+
+  const handleSyncKf = async () => {
+    setSyncingKf(true)
+    try {
+      const res = await propertyService.syncExternalKf()
+      toast.success(
+        `KF Imóveis sincronizado: ${res.inserted} novos, ${res.updated} atualizados, ${res.removed} removidos (${res.fetched} disponíveis na origem).`,
+      )
+      if (res.errors && res.errors.length > 0) {
+        toast.warning(`Alguns lotes retornaram avisos: ${res.errors[0]}`)
+      }
+      reload()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Não foi possível sincronizar os imóveis da KF Imóveis.')
+    } finally {
+      setSyncingKf(false)
+    }
   }
 
   const openEdit = async (row: PropertyView) => {
@@ -428,6 +447,16 @@ export function PropertiesManagePage({ scope }: PropertiesManagePageProps) {
         }
         actions={
           <div className="flex flex-wrap gap-2">
+            {scope === 'master' && (
+              <Button
+                variant="outline"
+                loading={syncingKf}
+                leftIcon={<RefreshCw className="h-4 w-4" />}
+                onClick={() => void handleSyncKf()}
+              >
+                Sincronizar KF Imóveis
+              </Button>
+            )}
             <Button variant="outline" leftIcon={<Link2 className="h-4 w-4" />} onClick={() => setPdfLinkOpen(true)}>
               Cadastrar link PDF
             </Button>

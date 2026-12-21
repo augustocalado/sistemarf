@@ -1,4 +1,6 @@
+import { env } from '@/config/env'
 import { canManageProperty, canViewPropertyPrivateInfo } from '@/config/permissions'
+import { getSupabaseAccessToken } from '@/lib/supabase'
 import { repositories } from '@/repositories'
 import type { PropertyQuery } from '@/repositories'
 import type {
@@ -565,6 +567,59 @@ export const propertyService = {
 
   async clearHistory(userId: string): Promise<void> {
     await repositories.searchHistory.clear(userId)
+  },
+
+  async syncExternalKf(): Promise<{
+    ok: boolean
+    fetched: number
+    inserted: number
+    updated: number
+    removed: number
+    skipped: number
+    errors?: string[]
+  }> {
+    if (env.dataProvider !== 'supabase' || !env.supabaseUrl || !env.supabaseAnonKey) {
+      throw new Error('Sincronização externa disponível apenas com Supabase ativo.')
+    }
+    const token = await getSupabaseAccessToken()
+    if (!token) throw new Error('Sessão expirada. Faça login novamente.')
+
+    const res = await fetch(`${env.supabaseUrl.replace(/\/+$/, '')}/functions/v1/sync-kf-properties`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: env.supabaseAnonKey,
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({}),
+    })
+
+    const data = (await res.json().catch(() => null)) as
+      | {
+          ok?: boolean
+          error?: string
+          fetched?: number
+          inserted?: number
+          updated?: number
+          removed?: number
+          skipped?: number
+          errors?: string[]
+        }
+      | null
+
+    if (!res.ok || !data) {
+      throw new Error(data?.error || 'Não foi possível sincronizar os imóveis externos.')
+    }
+
+    return {
+      ok: Boolean(data.ok),
+      fetched: Number(data.fetched ?? 0),
+      inserted: Number(data.inserted ?? 0),
+      updated: Number(data.updated ?? 0),
+      removed: Number(data.removed ?? 0),
+      skipped: Number(data.skipped ?? 0),
+      errors: Array.isArray(data.errors) ? data.errors : undefined,
+    }
   },
 }
 
