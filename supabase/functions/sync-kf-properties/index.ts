@@ -171,13 +171,17 @@ async function fetchAllKfAvailableProperties(kfUrl: string, kfAnonKey: string): 
 
   for (let offset = 0; offset < maxRows; offset += pageSize) {
     const endpoint = `${kfUrl.replace(/\/+$/, "")}/rest/v1/properties?select=${encodeURIComponent(PUBLIC_SELECT)}&status=eq.disponivel&order=created_at.desc`;
+    const reqHeaders: Record<string, string> = {
+      apikey: kfAnonKey,
+      Accept: "application/json",
+      Range: `${offset}-${offset + pageSize - 1}`,
+    };
+    // Chaves novas sb_publishable_... NÃO devem ir no header Authorization: Bearer (somente JWTs legacy eyJ...)
+    if (kfAnonKey.split(".").length === 3) {
+      reqHeaders.Authorization = `Bearer ${kfAnonKey}`;
+    }
     const res = await fetch(endpoint, {
-      headers: {
-        apikey: kfAnonKey,
-        Authorization: `Bearer ${kfAnonKey}`,
-        Accept: "application/json",
-        Range: `${offset}-${offset + pageSize - 1}`,
-      },
+      headers: reqHeaders,
       signal: AbortSignal.timeout(20_000),
     });
 
@@ -252,12 +256,14 @@ Deno.serve(async (req: Request) => {
     );
   }
 
-  let kfRows: KfPropertyRow[] = [];
-  try {
-    kfRows = await fetchAllKfAvailableProperties(kfUrl, kfAnonKey);
-  } catch (err) {
-    return json({ error: err instanceof Error ? err.message : "Erro ao conectar ao banco externo." }, 502, req);
-  }
+    let kfRows: KfPropertyRow[] = [];
+    try {
+      kfRows = await fetchAllKfAvailableProperties(kfUrl, kfAnonKey);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Erro ao conectar ao banco externo.";
+      console.error("[sync-kf-properties] upstream error:", msg);
+      return json({ error: msg }, 400, req);
+    }
 
   const { data: existingRows, error: existingErr } = await adminClient
     .from("properties")
