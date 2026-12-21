@@ -1,28 +1,15 @@
 import { SITE_URL, buildPropertyUrl, escapeXml, isHttpUrl, supabaseSelect } from './_seo.js'
 
 const STATIC_PAGES = [
-  { path: '/', changefreq: 'daily', priority: '1.0' },
-  { path: '/imoveis', changefreq: 'daily', priority: '0.95' },
-  { path: '/lancamentos', changefreq: 'daily', priority: '0.9' },
-  { path: '/parceiros', changefreq: 'weekly', priority: '0.8' },
-  { path: '/planos', changefreq: 'weekly', priority: '0.9' },
-  { path: '/cidades', changefreq: 'daily', priority: '0.9' },
-  { path: '/sobre', changefreq: 'weekly', priority: '0.8' },
-  { path: '/contato', changefreq: 'monthly', priority: '0.8' },
-  { path: '/privacidade', changefreq: 'monthly', priority: '0.5' },
-]
-
-const CORE_CITIES = [
-  'Santos',
-  'Praia Grande',
-  'Cubatão',
-  'Guarujá',
-  'São Vicente',
-  'Balneário Camboriú',
-  'Florianópolis',
-  'Itapema',
-  'Porto Belo',
-  'Itajaí',
+  { path: '/', changefreq: 'daily', priority: '1.0', dynamicLastmod: true },
+  { path: '/imoveis', changefreq: 'daily', priority: '0.95', dynamicLastmod: true },
+  { path: '/lancamentos', changefreq: 'daily', priority: '0.9', dynamicLastmod: true },
+  { path: '/cidades', changefreq: 'daily', priority: '0.9', dynamicLastmod: true },
+  { path: '/planos', changefreq: 'weekly', priority: '0.85', dynamicLastmod: false },
+  { path: '/parceiros', changefreq: 'weekly', priority: '0.8', dynamicLastmod: false },
+  { path: '/sobre', changefreq: 'monthly', priority: '0.7', dynamicLastmod: false },
+  { path: '/contato', changefreq: 'monthly', priority: '0.7', dynamicLastmod: false },
+  { path: '/privacidade', changefreq: 'yearly', priority: '0.4', dynamicLastmod: false },
 ]
 
 export default async function handler(_req, res) {
@@ -31,7 +18,11 @@ export default async function handler(_req, res) {
     'select=id,code,title,type,purpose,bedrooms,city,neighborhood,state,images,updated_at,created_at&order=updated_at.desc&limit=5000',
   ).catch(() => [])
 
-  const today = new Date().toISOString().slice(0, 10)
+  const latestCatalogDate =
+    properties.length > 0
+      ? String(properties[0].updated_at || properties[0].created_at || new Date().toISOString()).slice(0, 10)
+      : new Date().toISOString().slice(0, 10)
+
   const urls = []
   const seenLocs = new Set()
 
@@ -55,37 +46,45 @@ export default async function handler(_req, res) {
   for (const page of STATIC_PAGES) {
     pushUrl({
       loc: `${SITE_URL}${page.path}`,
-      lastmod: today,
+      lastmod: page.dynamicLastmod ? latestCatalogDate : undefined,
       changefreq: page.changefreq,
       priority: page.priority,
     })
   }
 
-  // 2. Cidades principais + todas as cidades e bairros que possuem imóveis reais publicados
-  const citySet = new Set(CORE_CITIES)
-  const neighborhoodPairs = new Set()
+  // 2. Apenas cidades e bairros que realmente possuem imóveis publicados (evita páginas vazias/duplicadas no Google)
+  const cityLastmod = new Map()
+  const neighborhoodLastmod = new Map()
 
   for (const p of properties) {
-    if (p.city) citySet.add(String(p.city).trim())
-    if (p.city && p.neighborhood) {
-      neighborhoodPairs.add(`${String(p.city).trim()}||${String(p.neighborhood).trim()}`)
+    const pDate = String(p.updated_at || p.created_at || latestCatalogDate).slice(0, 10)
+    const city = p.city ? String(p.city).trim() : ''
+    const neighborhood = p.neighborhood ? String(p.neighborhood).trim() : ''
+    if (city) {
+      const prev = cityLastmod.get(city)
+      if (!prev || pDate > prev) cityLastmod.set(city, pDate)
+    }
+    if (city && neighborhood) {
+      const key = `${city}||${neighborhood}`
+      const prev = neighborhoodLastmod.get(key)
+      if (!prev || pDate > prev) neighborhoodLastmod.set(key, pDate)
     }
   }
 
-  for (const city of citySet) {
+  for (const [city, lastmod] of cityLastmod.entries()) {
     pushUrl({
       loc: `${SITE_URL}/imoveis?cidade=${encodeURIComponent(city)}`,
-      lastmod: today,
+      lastmod,
       changefreq: 'daily',
       priority: '0.85',
     })
   }
 
-  for (const pair of neighborhoodPairs) {
+  for (const [pair, lastmod] of neighborhoodLastmod.entries()) {
     const [city, neighborhood] = pair.split('||')
     pushUrl({
       loc: `${SITE_URL}/imoveis?cidade=${encodeURIComponent(city)}&bairro=${encodeURIComponent(neighborhood)}`,
-      lastmod: today,
+      lastmod,
       changefreq: 'daily',
       priority: '0.8',
     })
@@ -93,7 +92,7 @@ export default async function handler(_req, res) {
 
   // 3. Cada imóvel publicado com URL amigável (slug SEO) + Google Image Sitemap
   for (const p of properties) {
-    const lastmod = String(p.updated_at || p.created_at || today).slice(0, 10)
+    const lastmod = String(p.updated_at || p.created_at || latestCatalogDate).slice(0, 10)
     pushUrl({
       loc: buildPropertyUrl(p),
       lastmod,
