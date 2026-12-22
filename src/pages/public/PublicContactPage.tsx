@@ -323,7 +323,7 @@ export function PublicContactPage() {
                   </span>
                   <div>
                     <p className="text-xs font-bold text-navy-900 uppercase">Sede operacional</p>
-                    <p>Balneário Camboriú · SC</p>
+                    <p>{siteSettings.headquarters || 'Praia Grande · SP'}</p>
                   </div>
                 </li>
               </ul>

@@ -25,6 +25,7 @@ export interface PlatformSettings {
   slogan: string
   supportEmail: string
   supportPhone: string
+  headquarters: string
   logoUrl: string
   pwaIconUrl: string
   pwaThemeColor: string
@@ -92,6 +93,7 @@ const DEFAULTS: PlatformSettings = {
   slogan: 'Seu novo imóvel, pertinho de você!',
   supportEmail: 'contato@portallitoraneo.com.br',
   supportPhone: '(47) 3366-1200',
+  headquarters: 'Praia Grande · SP',
   logoUrl: DEFAULT_LOGO_URL,
   pwaIconUrl: DEFAULT_PWA_ICON_URL,
   pwaThemeColor: '#0b1f3c',

@@ -30,6 +30,7 @@ const schema = z.object({
   slogan: z.string().trim().min(3, 'Informe o slogan'),
   supportEmail: z.string().email('E-mail inválido'),
   supportPhone: z.string().trim().min(8, 'Informe o telefone'),
+  headquarters: z.string().trim().min(2, 'Informe a cidade e o estado da sede'),
   logoUrl: z.string(),
   pwaIconUrl: z.string(),
   pwaThemeColor: z.string().trim().min(4, 'Informe uma cor hexadecimal'),
@@ -60,6 +61,7 @@ function toFormValues(s: PlatformSettings): FormValues {
     slogan: s.slogan,
     supportEmail: s.supportEmail,
     supportPhone: s.supportPhone,
+    headquarters: s.headquarters || 'Praia Grande · SP',
     logoUrl: s.logoUrl || DEFAULT_LOGO_URL,
     pwaIconUrl: s.pwaIconUrl || DEFAULT_PWA_ICON_URL,
     pwaThemeColor: s.pwaThemeColor || '#0b1f3c',
@@ -186,6 +188,7 @@ export function SettingsPage() {
       slogan: values.slogan.trim(),
       supportEmail: values.supportEmail.trim(),
       supportPhone: values.supportPhone.trim(),
+      headquarters: values.headquarters.trim(),
       logoUrl: values.logoUrl || DEFAULT_LOGO_URL,
       pwaIconUrl: values.pwaIconUrl || DEFAULT_PWA_ICON_URL,
       pwaThemeColor: values.pwaThemeColor.trim() || '#0b1f3c',
@@ -271,6 +274,13 @@ export function SettingsPage() {
               <Input label="Slogan" required error={errors.slogan?.message} {...register('slogan')} />
               <Input label="E-mail de suporte" type="email" required error={errors.supportEmail?.message} {...register('supportEmail')} />
               <Input label="Telefone de suporte" required error={errors.supportPhone?.message} {...register('supportPhone')} />
+              <Input
+                label="Sede operacional (exibida na página Contato)"
+                required
+                placeholder="Ex.: Praia Grande · SP"
+                error={errors.headquarters?.message}
+                {...register('headquarters')}
+              />
             </div>
           </section>
 
