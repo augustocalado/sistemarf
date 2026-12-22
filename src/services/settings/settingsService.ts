@@ -62,29 +62,10 @@ export const DEFAULT_PWA_ICON_URL = '/pwa-icon.png'
 
 export const DEFAULT_COASTAL_REGIONS: CoastalRegionItem[] = [
   {
-    id: 'baixada-santista-sp',
-    region: 'Baixada Santista & Litoral de SP',
-    states: 'SP',
-    cities:
-      'Santos, Praia Grande, Cubatão, São Vicente, Guarujá, Bertioga, Mongaguá, Itanhaém, Peruíbe, Ilhabela, Ubatuba, Caraguatatuba e São Sebastião.',
-  },
-  {
     id: 'litoral-sul',
     region: 'Litoral Sul',
     states: 'SC · PR · RS',
     cities: 'Balneário Camboriú, Itapema, Porto Belo, Itajaí, Florianópolis, Bombinhas, Garopaba, Navegantes, Matinhos, Guaratuba e Torres.',
-  },
-  {
-    id: 'litoral-rj-es',
-    region: 'Litoral do Rio e Espírito Santo',
-    states: 'RJ · ES',
-    cities: 'Rio de Janeiro, Niterói, Búzios, Cabo Frio, Arraial do Cabo, Angra dos Reis, Paraty, Vitória, Vila Velha e Guarapari.',
-  },
-  {
-    id: 'litoral-nordeste-norte',
-    region: 'Litoral Nordeste e Norte',
-    states: 'BA · SE · AL · PE · PB · RN · CE · PI · MA · PA · AP',
-    cities: 'Salvador, Porto Seguro, Aracaju, Maceió, Recife, Porto de Galinhas, João Pessoa, Natal, Fortaleza, Jericoacoara e São Luís.',
   },
 ]
 
