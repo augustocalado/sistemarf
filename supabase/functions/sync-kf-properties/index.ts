@@ -121,13 +121,8 @@ interface KfPropertyRow {
   area_total?: number | string | null;
   condo_fee?: number | string | null;
   features?: unknown;
-  accepts_direct_financing?: boolean | null;
-  accepts_financing?: boolean | null;
-  accepts_mcmv?: boolean | null;
   down_payment?: number | string | null;
-  accepts_exchange?: boolean | null;
   created_at?: string | null;
-  last_edited_at?: string | null;
 }
 
 const PUBLIC_SELECT = [
@@ -155,13 +150,8 @@ const PUBLIC_SELECT = [
   "area_total",
   "condo_fee",
   "features",
-  "accepts_direct_financing",
-  "accepts_financing",
-  "accepts_mcmv",
   "down_payment",
-  "accepts_exchange",
   "created_at",
-  "last_edited_at",
 ].join(",");
 
 async function fetchAllKfAvailableProperties(kfUrl: string, kfAnonKey: string): Promise<KfPropertyRow[]> {
@@ -170,7 +160,8 @@ async function fetchAllKfAvailableProperties(kfUrl: string, kfAnonKey: string): 
   const all: KfPropertyRow[] = [];
 
   for (let offset = 0; offset < maxRows; offset += pageSize) {
-    const endpoint = `${kfUrl.replace(/\/+$/, "")}/rest/v1/properties?select=${encodeURIComponent(PUBLIC_SELECT)}&status=eq.disponivel&order=created_at.desc`;
+    const cityParam = encodeURIComponent("Praia Grande");
+    const endpoint = `${kfUrl.replace(/\/+$/, "")}/rest/v1/properties?select=${encodeURIComponent(PUBLIC_SELECT)}&status=eq.disponivel&city=ilike.*${cityParam}*&order=created_at.desc`;
     const reqHeaders: Record<string, string> = {
       apikey: kfAnonKey,
       Accept: "application/json",
@@ -350,11 +341,11 @@ Deno.serve(async (req: Request) => {
       images,
       features,
       advertiser_whatsapp: kfWhatsapp,
-      payment_direct_financing: Boolean(src.accepts_direct_financing),
-      payment_bank_financing: Boolean(src.accepts_financing),
-      payment_mcmv: Boolean(src.accepts_mcmv),
+      payment_direct_financing: false,
+      payment_bank_financing: false,
+      payment_mcmv: false,
       direct_financing_down_payment: downPayment,
-      accepts_exchange: Boolean(src.accepts_exchange),
+      accepts_exchange: false,
       external_source: EXTERNAL_SOURCE,
       external_id: extId,
       updated_at: new Date().toISOString(),
