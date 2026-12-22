@@ -62,10 +62,11 @@ export const DEFAULT_PWA_ICON_URL = '/pwa-icon.png'
 
 export const DEFAULT_COASTAL_REGIONS: CoastalRegionItem[] = [
   {
-    id: 'litoral-sul',
-    region: 'Litoral Sul',
-    states: 'SC · PR · RS',
-    cities: 'Balneário Camboriú, Itapema, Porto Belo, Itajaí, Florianópolis, Bombinhas, Garopaba, Navegantes, Matinhos, Guaratuba e Torres.',
+    id: 'litoral-sul-sp',
+    region: 'Litoral Sul de São Paulo',
+    states: 'SP',
+    cities:
+      'Praia Grande, Santos, São Vicente, Cubatão, Guarujá, Bertioga, Mongaguá, Itanhaém, Peruíbe, Iguape, Ilha Comprida e Cananéia.',
   },
 ]
 
@@ -83,10 +84,10 @@ const DEFAULTS: PlatformSettings = {
   googleTagId: '',
   metaPixelId: '',
   aboutLead:
-    'Trabalhamos com todas as cidades do litoral brasileiro, conectando compradores, investidores, corretores autônomos, imobiliárias e construtoras do Sul ao Norte do Brasil com privacidade e agilidade comercial.',
-  aboutCoverageTitle: 'Presentes em todas as cidades do litoral brasileiro',
+    'Atuamos no Litoral Sul de São Paulo, conectando compradores, investidores, corretores e imobiliárias em Praia Grande, Santos, São Vicente e toda a região com privacidade e agilidade comercial.',
+  aboutCoverageTitle: 'Presentes no Litoral Sul de São Paulo',
   aboutCoverageDescription:
-    'Não importa em qual município costeiro você atua ou procura um imóvel: nossa vitrine permite cadastrar empreendimentos, casas, apartamentos e terrenos em toda a faixa litorânea do país, organizando automaticamente cidades e bairros para os buscadores e clientes.',
+    'Do Guarujá a Cananéia, nossa vitrine permite cadastrar empreendimentos, casas, apartamentos e terrenos em todas as cidades do Litoral Sul paulista, organizando automaticamente cidades e bairros para os buscadores e clientes.',
   coastalRegions: DEFAULT_COASTAL_REGIONS,
   bannerPackages: [
     { id: 'pkg_15', days: 15, label: '15 dias', price: 0, active: true },

@@ -83,19 +83,52 @@ export function PublicAboutPage() {
               </div>
             </div>
 
-            <div className="grid gap-4 p-6 sm:p-8 lg:col-span-7">
-              {siteSettings.coastalRegions.map((item) => (
-                <div key={item.id} className="rounded-2xl border border-line bg-surface/65 p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="flex items-center gap-2 text-sm font-extrabold text-navy-900">
-                      <Compass className="h-4 w-4 text-accent-500" />
-                      {item.region}
-                    </h3>
-                    <span className="rounded-full bg-navy-900 px-2.5 py-0.5 text-[10px] font-bold text-white">{item.states}</span>
+            <div className="flex flex-col gap-4 p-6 sm:p-8 lg:col-span-7">
+              {siteSettings.coastalRegions.map((item) => {
+                const cityList = item.cities
+                  .split(',')
+                  .map((city) => city.trim())
+                  .filter(Boolean)
+                return (
+                  <div key={item.id} className="rounded-2xl border border-line bg-surface/65 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <h3 className="flex items-center gap-2 text-sm font-extrabold text-navy-900">
+                        <Compass className="h-4 w-4 text-accent-500" />
+                        {item.region}
+                      </h3>
+                      <span className="rounded-full bg-navy-900 px-2.5 py-0.5 text-[10px] font-bold text-white">{item.states}</span>
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {cityList.map((city) => (
+                        <span
+                          key={city}
+                          className="inline-flex items-center gap-1 rounded-full border border-line bg-white px-2.5 py-1 text-[11px] font-semibold text-navy-800"
+                        >
+                          <MapPin className="h-3 w-3 text-accent-500" />
+                          {city}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{item.cities}</p>
+                )
+              })}
+              {siteSettings.coastalRegions.length === 1 && (
+                <div className="flex flex-1 flex-col justify-center gap-4 rounded-2xl border border-accent-100 bg-accent-50/60 p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-sm font-extrabold text-navy-900">Atendimento focado no Litoral Sul de São Paulo</p>
+                    <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                      Encontre imóveis à venda, para locação e lançamentos em Praia Grande e nas demais cidades da região.
+                    </p>
+                  </div>
+                  <Link
+                    to="/imoveis?cidade=Praia%20Grande"
+                    className="inline-flex h-10 shrink-0 items-center gap-2 rounded-xl bg-accent-500 px-4 text-xs font-bold text-white transition hover:bg-accent-600"
+                  >
+                    Ver imóveis em Praia Grande
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
                 </div>
-              ))}
+              )}
             </div>
           </div>
         </section>
